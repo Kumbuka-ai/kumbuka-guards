@@ -13,6 +13,8 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -24,7 +26,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Reads a guard profile from the class path and refuses one the kit cannot trust.
+ * Reads a guard profile from the class path, or from a file, and refuses one the kit cannot trust.
  *
  * <p>Every refusal is a {@link GuardProfileException} naming the resource and
  * the field: a missing resource, a key the profile format does not know, an empty
@@ -51,7 +53,27 @@ public final class GuardProfiles {
 
     /** The profile in the class path resource {@code resource}. */
     public static GuardProfile load(String resource) {
-        JsonNode root = read(resource);
+        return parse(resource, read(resource));
+    }
+
+    /**
+     * The profile in the file {@code file}, refused as a class path resource is:
+     * for a tool that runs in a service's module directory rather than on its
+     * test class path, such as the sync tool of the canonical sources.
+     */
+    public static GuardProfile load(Path file) {
+        String resource = file.toString();
+        if (!Files.isRegularFile(file)) {
+            throw new GuardProfileException(resource, "no such file");
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            return parse(resource, tree(resource, in));
+        } catch (IOException e) {
+            throw new GuardProfileException(resource, "not readable: " + e.getMessage(), e);
+        }
+    }
+
+    private static GuardProfile parse(String resource, JsonNode root) {
         if (!root.isObject()) {
             throw new GuardProfileException(resource, "the profile must be a mapping of keys");
         }
@@ -78,14 +100,23 @@ public final class GuardProfiles {
             throw new GuardProfileException(resource, "not found on the class path");
         }
         try (InputStream in = url.openStream()) {
-            JsonNode root = new YAMLMapper().readTree(in);
-            if (root == null || root.isMissingNode()) {
-                throw new GuardProfileException(resource, "the profile is empty");
-            }
-            return root;
+            return tree(resource, in);
         } catch (IOException e) {
             throw new GuardProfileException(resource, "not readable as YAML: " + e.getMessage(), e);
         }
+    }
+
+    private static JsonNode tree(String resource, InputStream in) throws IOException {
+        JsonNode root;
+        try {
+            root = new YAMLMapper().readTree(in);
+        } catch (IOException e) {
+            throw new GuardProfileException(resource, "not readable as YAML: " + e.getMessage(), e);
+        }
+        if (root == null || root.isMissingNode()) {
+            throw new GuardProfileException(resource, "the profile is empty");
+        }
+        return root;
     }
 
     private static URL locate(String resource) {

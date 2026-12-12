@@ -89,6 +89,28 @@
             <groupId>io.quarkus.security</groupId>
             <artifactId>quarkus-security</artifactId>
         </dependency>
+        <!--
+            What the copies of the canonical sources are written against, beside
+            the above: Hibernate's tenant resolver SPI, the canonical form of
+            RFC 8785 and the JSON it reads, and the nullness annotations.
+        -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-hibernate-orm</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.erdtman</groupId>
+            <artifactId>java-json-canonicalization</artifactId>
+            <version>${java-json-canonicalization.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
 
         <!-- The kit, as a service pins it: one profile artefact, test scope. -->
         <dependency>

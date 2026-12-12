@@ -26,10 +26,18 @@
     <!--
         The canonical sources are resources under canonical/, listed with their
         SHA-256 in canonical/SHA256SUMS. ChecksumManifest verifies a directory
-        against its list; the drift guard of a service will use it.
+        against its list; CanonicalSources reads the sources through it, and
+        ServiceName holds the one rewriting between a source and its copy.
+        TemplateSync writes the copies into a service; the drift probe of
+        kumbuka-guards-static compares them with the sources.
     -->
 
     <dependencies>
+        <!-- The guard profile, from which the sync tool takes the base package and the service name. -->
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-core</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

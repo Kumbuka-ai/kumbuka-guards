@@ -35,6 +35,11 @@
             <groupId>ai.kumbuka</groupId>
             <artifactId>kumbuka-guards-core</artifactId>
         </dependency>
+        <!-- The canonical sources the drift probe compares a service's copies with. -->
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-templates</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit</artifactId>

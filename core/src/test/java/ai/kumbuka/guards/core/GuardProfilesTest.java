@@ -9,6 +9,7 @@ package ai.kumbuka.guards.core;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -113,5 +114,22 @@ class GuardProfilesTest {
             .isInstanceOf(GuardProfileException.class)
             .hasMessage("guard profile 'profiles/duplicate-exception.yaml': exceptions[2]: duplicate of "
                 + "exceptions[0] (guard NativeSqlProbe, target ai.kumbuka.memory.repository.EntryRepository)");
+    }
+
+    @Test
+    void reads_a_profile_from_a_file_as_from_the_class_path() {
+        GuardProfile profile = GuardProfiles.load(Path.of("src/test/resources/profiles/minimal.yaml"));
+
+        assertThat(profile).isEqualTo(GuardProfiles.load("profiles/minimal.yaml"));
+    }
+
+    @Test
+    void refuses_a_missing_file_and_a_defective_one_naming_the_file() {
+        assertThatThrownBy(() -> GuardProfiles.load(Path.of("src/test/resources/profiles/absent.yaml")))
+            .isInstanceOf(GuardProfileException.class)
+            .hasMessage("guard profile 'src/test/resources/profiles/absent.yaml': no such file");
+        assertThatThrownBy(() -> GuardProfiles.load(Path.of("src/test/resources/profiles/unknown-key.yaml")))
+            .isInstanceOf(GuardProfileException.class)
+            .hasMessageStartingWith("guard profile 'src/test/resources/profiles/unknown-key.yaml': exemptions: unknown key");
     }
 }

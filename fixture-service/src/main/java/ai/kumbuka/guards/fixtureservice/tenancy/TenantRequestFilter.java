@@ -1,0 +1,68 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.guards.fixtureservice.tenancy;
+
+import jakarta.annotation.Priority;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Priorities;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.container.ContainerRequestFilter;
+import jakarta.ws.rs.container.ContainerResponseContext;
+import jakarta.ws.rs.container.ContainerResponseFilter;
+import jakarta.ws.rs.ext.Provider;
+
+import java.util.UUID;
+
+/**
+ * Pins the tenant for the duration of a request and unbinds it after the
+ * response, including on the exception path.
+ *
+ * <p>Runs after authentication ({@code AUTHENTICATION + 100}) so the security
+ * identity is established before the tenant is resolved against it.
+ *
+ * <p>The database GUC is not set here. It belongs inside the transaction,
+ * which opens later, per transactional method — see
+ * {@link TenantBindingInterceptor}.
+ */
+@Provider
+@Priority(Priorities.AUTHENTICATION + 100)
+public class TenantRequestFilter implements ContainerRequestFilter, ContainerResponseFilter {
+
+    /**
+     * The request property that holds the handle until the response. Derived
+     * from this class, so that no second place spells the service's name.
+     */
+    static final String CONTEXT_HANDLE = TenantRequestFilter.class.getName() + ".bound-handle";
+
+    @Inject TenantContext context;
+    @Inject TenantResolver resolver;
+
+    @Override
+    public void filter(ContainerRequestContext requestContext) {
+        UUID tenant = resolver.currentTenant();
+        requestContext.setProperty(CONTEXT_HANDLE, context.bind(tenant));
+    }
+
+    @Override
+    public void filter(ContainerRequestContext requestContext,
+                       ContainerResponseContext responseContext) {
+        AutoCloseable handle = (AutoCloseable) requestContext.getProperty(CONTEXT_HANDLE);
+        if (handle == null) {
+            return;
+        }
+        try {
+            handle.close();
+        } catch (Exception e) {
+            // A failed unbind leaves a foreign tenant on a pooled thread.
+            // There is no quiet recovery from that, so it becomes a 500.
+            throw new IllegalStateException("tenant unbind failed", e);
+        } finally {
+            requestContext.removeProperty(CONTEXT_HANDLE);
+        }
+    }
+}

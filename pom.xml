@@ -73,6 +73,15 @@
         <!-- Not in the Quarkus BOM, so pinned here and nowhere else. -->
         <archunit.version>1.4.1</archunit.version>
         <assertj.version>3.27.7</assertj.version>
+        <!--
+            The established implementation of RFC 8785 the canonical form of the
+            declaration's version is computed by (C5.3), published by the
+            authors of the scheme. A service that carries the canonical source
+            declares it at this version.
+        -->
+        <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
+        <!-- Runs the sync tool of the canonical sources, in this kit and in a service. -->
+        <exec-plugin.version>3.5.0</exec-plugin.version>
     </properties>
 
     <!--
@@ -80,15 +89,18 @@
         each of them only gathers modules above it. `fixtures` is built and
         installed with the reactor but never deployed (see its POM), and so is
         `adoption`, which takes the kit in as a service does and proves that
-        Surefire and Failsafe find and run its probes, and `fixture-service`,
-        the service the black-box probes are seen red against.
+        Surefire and Failsafe find and run its probes, `fixture-service`,
+        the service the black-box probes are seen red against, and
+        `template-copies`, which compiles the canonical sources as the copies
+        of a service and runs their unit tests.
     -->
     <modules>
         <module>core</module>
+        <module>templates</module>
         <module>static</module>
         <module>probes</module>
-        <module>templates</module>
         <module>harness</module>
+        <module>template-copies</module>
         <module>fixtures</module>
         <module>fixture-service</module>
         <module>board</module>

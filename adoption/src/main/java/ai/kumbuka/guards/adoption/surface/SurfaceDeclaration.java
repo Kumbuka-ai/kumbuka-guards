@@ -7,8 +7,12 @@
  */
 package ai.kumbuka.guards.adoption.surface;
 
-/** The declaration of the verbs. */
+/** The declaration of the verbs, and the only place a verb's name comes from. */
 public final class SurfaceDeclaration {
+
+    /** The one verb of this service. */
+    static final VerbName READ = VerbName.of("read");
+
     private SurfaceDeclaration() {
     }
 }
