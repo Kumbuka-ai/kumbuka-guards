@@ -29,7 +29,7 @@ import jakarta.interceptor.InvocationContext;
  */
 @Interceptor
 @TenantBound
-@Priority(Interceptor.Priority.PLATFORM_BEFORE + 300)
+@Priority(Interceptor.Priority.PLATFORM_BEFORE + 100)
 public class TenantBindingInterceptor {
 
     @Inject TenantDatabaseBinding binding;
