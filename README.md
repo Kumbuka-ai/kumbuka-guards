@@ -70,11 +70,12 @@ The parts are Maven modules under the group `ai.kumbuka`:
 |---|---|
 | `kumbuka-guards-core` | The guard profile (`GuardProfile`), its loader for `kumbuka-guards.yaml`, and the JUnit extension that hands a probe its profile. |
 | `kumbuka-guards-static` | The static guards, and the import of the classes under the profile's base package that every one of them inspects. |
-| `kumbuka-guards-probes` | The black-box conformance probes, run against the service image with Testcontainers. |
+| `kumbuka-guards-probes` | The black-box conformance probes, run against the service image with Testcontainers, and their mechanism: the image and environment settings, the probe fixture and its loader, the kit's test realms. |
 | `kumbuka-guards-templates` | The canonical sources under `canonical/` and their checksum list `canonical/SHA256SUMS`. |
 | `kumbuka-guards-harness` | Runs a probe through the JUnit Platform Launcher against a fixture profile and reports passed or failed with the message. |
-| `kumbuka-guards-fixtures` | The planted fixtures and the red proof of every probe. Built in this repository, **never published**. |
-| `kumbuka-guards-adoption` | A small service that takes the kit in as a service does, and proves that Surefire finds and runs every probe. Built in this repository, **never published**. |
+| `kumbuka-guards-fixtures` | The planted fixtures and the red proof of every static probe. Built in this repository, **never published**. |
+| `kumbuka-guards-fixture-service` | A small Quarkus service with one switchable defect per black-box probe, and the red proof of every black-box probe against its image. Built in this repository, **never published**. |
+| `kumbuka-guards-adoption` | A small service that takes the kit in as a service does, and proves that Surefire finds and runs every static probe and Failsafe every black-box probe. Built in this repository, **never published**. |
 | `kumbuka-guards-board` | The conformance board. |
 | `kumbuka-guards-skeleton` | The service skeleton. |
 | `kumbuka-guards-service` | Profile artefact for a domain service: core, static, probes, templates. |
@@ -247,11 +248,163 @@ wrote and finds every probe of the artefact run green against it, the
 conditional ones with their condition set, and nothing else of the artefact
 run at all.
 
+### The black-box probes: Failsafe scans the probes artefact
+
+The black-box probes in `kumbuka-guards-probes`, package
+`ai.kumbuka.guards.probes.wire`, measure the service as a caller sees it:
+each starts the service's image with Testcontainers, beside a PostgreSQL 16
+and a Keycloak with the kit's test realms, reads its declaration at
+`GET /api/declaration`, and drives it over REST and MCP. A probe holds the
+rule; what is particular to the service stands in two places of the service:
+the guard profile, which names the image and its environment, and the probe
+fixture, which names the calls. [CATALOGUE.md](CATALOGUE.md) lists what each
+probe checks.
+
+**The image.** The probe starts the image the profile names, and no other;
+a profile without `settings.Image.name` fails loud, naming the key. The image
+carries a tag, never `latest`. Where the service's build makes the image
+itself, the profile names it; where it does not, the probe builds it from a
+Dockerfile the profile names, with a tag unique to the run:
+
+```yaml
+settings:
+  Image:
+    name: kumbuka-memory:probe                # required
+    dockerfile: src/main/docker/Dockerfile    # optional: the probe builds the image
+    context: target/quarkus-app               # optional, with dockerfile; default its directory
+```
+
+**The environment.** Every service names its variables its own way, so the
+probe sets none of them; the profile does, with placeholders for what only
+the probe knows:
+
+```yaml
+settings:
+  Environment:
+    MEMORY_DB_JDBC_URL: "{database.jdbc-url}"
+    MEMORY_DB_USERNAME: "{database.username}"
+    MEMORY_DB_PASSWORD: "{database.password}"
+    MEMORY_MIGRATOR_USERNAME: "{database.username}"
+    MEMORY_MIGRATOR_PASSWORD: "{database.password}"
+    MEMORY_OIDC_ISSUER: "{oidc.issuer}"
+    MEMORY_OIDC_AUDIENCE: "{oidc.audience}"
+    MEMORY_TENANT_ID: "{tenant.a}"
+  Identity:
+    audience: kumbuka-memory                  # optional; default kumbuka-<service>
+  McpProtocolProbe:
+    version: "${project.version}"             # the version the image is built as
+```
+
+| Placeholder | Value |
+|---|---|
+| `{database.jdbc-url}`, `{database.host}`, `{database.port}`, `{database.name}` | The service's own database in the shared PostgreSQL 16, as the service reaches it inside the network. |
+| `{database.username}`, `{database.password}` | The owner of that database. |
+| `{oidc.issuer}`, `{oidc.audience}` | The issuer of the kit realm the service is bound to, and the audience every token carries. |
+| `{tenant.a}`, `{tenant.b}` | The tenant the service is bound to, and another tenant. |
+| `{subject.writer}`, `{subject.second}`, `{subject.roleless}`, `{subject.other}` | The `sub` of the users of the kit realms (see below). |
+
+A placeholder the kit does not know is refused, naming where it stands.
+
+**The identities.** Keycloak imports two realms of the kit, one per tenant:
+`kumbuka-probe` with `probe-writer`, `probe-second` and `probe-roleless`, and
+`kumbuka-probe-other` with `probe-other`. Every user has a fixed `sub`; the
+realms carry no role of any service. The probes request real tokens by direct
+grant, with the audience of `settings.Identity`; nothing is fingered with
+`@TestSecurity`. Which rights an identity holds is the service's data, which
+the probe fixture lays down: the writer and the second writer may write in
+the visible scope, the identity without a role holds nothing.
+
+**The probe fixture.** The test resource `src/test/resources/kumbuka-guards-probe.yaml`
+names, per role, the call on both surfaces, written with the placeholders
+`{scope}`, `{address}`, `{path}` (the REST path of the address) and `{unique}`
+(a value unique to each rendering). The REST and the MCP form of a role are
+the same call with the same arguments. The probe adds what it varies itself:
+the conflict token (`If-Match`, `conflict_token`), the idempotency key
+(`Idempotency-Key`, `idempotency_key`) and the paging arguments.
+
+```yaml
+scopes:
+  visible: probe-notes                        # the writer sees it and may write in it
+  invisible: other-notes                      # it exists, and the writer does not see it
+addresses:
+  absent: notes://probe-notes/note/999999     # well formed, nothing there
+  invisible: notes://other-notes/note/1       # an object the writer does not see
+database:
+  before: [probe/roles.sql]                   # run as the database owner before the service starts
+  after: [probe/directory.sql]                # run once it is ready
+calls:
+  create:                                     # required, as are read, update and list
+    rest: {method: POST, path: "/api/{scope}/note", body: {fields: {title: "probe {unique}"}}}
+    mcp: {tool: notes_create, arguments: {scope: "{scope}", selector: note, fields: {title: "probe {unique}"}}}
+  read:
+    rest: {method: GET, path: "{path}"}
+    mcp: {tool: notes_read, arguments: {address: "{address}"}}
+  update:
+    rest: {method: PATCH, path: "{path}", body: {fields: {title: "changed {unique}"}}}
+    mcp: {tool: notes_update, arguments: {address: "{address}", fields: {title: "changed {unique}"}}}
+  list:
+    rest: {method: GET, path: "/api/{scope}/note"}
+    mcp: {tool: notes_query, arguments: {scope: "{scope}", selector: note}}
+  remove:                                     # optional
+    rest: {method: POST, path: "{path}:withdraw"}
+    mcp: {tool: notes_withdraw, arguments: {address: "{address}"}}
+```
+
+Data a service reads but the platform writes -- the scope directory, the
+grants -- is laid down by the fixture's SQL files, written with the
+placeholders of the environment table, never by the probe. The kit refuses a
+fixture with an unknown key at any level, a missing role or field, a method
+or path that cannot be a call, a placeholder it does not know, and an SQL
+file it cannot find, and names the field.
+
+**The execution.** A service runs the black-box probes with Failsafe, in one
+execution of its own, after its image exists:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-failsafe-plugin</artifactId>
+    <executions>
+        <execution>
+            <id>kumbuka-guards-probes</id>
+            <phase>integration-test</phase>
+            <goals>
+                <goal>integration-test</goal>
+                <goal>verify</goal>
+            </goals>
+            <configuration>
+                <dependenciesToScan>
+                    <dependency>ai.kumbuka:kumbuka-guards-probes</dependency>
+                </dependenciesToScan>
+                <includes>
+                    <include>ai/kumbuka/guards/probes/wire/*Probe.class</include>
+                </includes>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+`kumbuka-guards-probes` arrives through the profile artefact. The include
+pattern names the package of the probes, so no class of the service and no
+class of the mechanism is taken for a probe. One service is started per
+profile and image and shared by the probes; a probe that stops the database
+gets a service of its own. The probes need Docker: where none is reachable,
+each stands down with `@Testcontainers(disabledWithoutDocker = true)` and is
+reported as skipped, never as passed.
+
+The module `adoption` is the proof: it adds this execution unchanged, and its
+test `FailsafeRanTheProbesTest` reads the Failsafe reports and finds every
+probe of the artefact run green against its image, and nothing else of the
+artefact run at all. Its classes are no runnable application, so its image
+runs the sound service of the module `fixture-service`.
+
 ## How a guard enters the kit
 
 Each guard ships with a fixture project that plants the defect it detects, and is
 **observed red** against that fixture in this repository's CI before it is
-released. A release changes the yardstick for every service and is reviewed before
+released. A black-box probe is observed red against the image of the module
+`fixture-service`, with its defect switched on by `FIXTURE_DEFECT`. A release changes the yardstick for every service and is reviewed before
 it is published.
 
 ---
