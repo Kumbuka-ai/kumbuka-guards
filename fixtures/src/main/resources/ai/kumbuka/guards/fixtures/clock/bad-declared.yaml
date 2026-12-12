@@ -1,0 +1,26 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, each declared with its reason: the probe must be green.
+
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.clock.bad
+exceptions:
+  - guard: ClockUsageProbe
+    target: ai.kumbuka.guards.fixtures.clock.bad.domain.Lease
+    reason: A planted class whose reads of the time are the subject of the fixture.
+  - guard: ClockUsageProbe
+    target: task.updated_at default
+    reason: Kept for the image before the clock moved into the application, which inserts without a time.
+  - guard: ClockUsageProbe
+    target: task.updated_at trigger task_stamp
+    reason: Kept for the image before the clock moved into the application.
+settings:
+  SourceTree:
+    mainResources: src/test/resources/trees/clock/bad
+  ClockUsageProbe:
+    tokenColumns: task.updated_at

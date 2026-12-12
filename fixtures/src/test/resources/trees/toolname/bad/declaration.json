@@ -1,0 +1,252 @@
+{
+  "version": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "shape_version": "3",
+  "service": "fixture",
+  "scheme": "fixture",
+  "address_form": "fixture://<scope>/<selector>/<id>",
+  "technical_address_form": "fixture://<uuid>",
+  "effect_classes": [
+    "COLLECTION_READ",
+    "ITEM_READ"
+  ],
+  "rule_carrying": [],
+  "calls": [
+    {
+      "identity": "fixture_query",
+      "call": "fixture_query",
+      "rest_name": "query",
+      "effect_class": "COLLECTION_READ",
+      "at_scope_depth": "COLLECTION_READ",
+      "description": "Lists the objects of a scope.",
+      "arguments": [
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "placement": "TOP",
+          "description": "The scope to list."
+        },
+        {
+          "name": "page_size",
+          "type": "integer",
+          "required": false,
+          "placement": "TOP",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 200,
+          "description": "The objects per page."
+        },
+        {
+          "name": "selector",
+          "type": "string",
+          "required": false,
+          "placement": "TOP",
+          "description": "The selector to list.",
+          "values": [
+            "decision",
+            "open-question"
+          ],
+          "value_descriptions": [
+            {
+              "value": "decision",
+              "description": "A choice made."
+            },
+            {
+              "value": "open-question",
+              "description": "A question open."
+            }
+          ]
+        },
+        {
+          "name": "items",
+          "type": "array",
+          "required": false,
+          "placement": "FIELDS",
+          "min_items": 1,
+          "description": "The members.",
+          "items": [
+            {
+              "name": "label",
+              "type": "string",
+              "required": true,
+              "description": "The label."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "shape": "PAGE"
+      },
+      "refusals": [
+        "NOT_FOUND",
+        "PAGE_SIZE_REJECTED"
+      ]
+    },
+    {
+      "identity": "fixture_send",
+      "call": "fixture_send",
+      "rest_name": "send",
+      "effect_class": "COLLECTION_READ",
+      "at_scope_depth": "COLLECTION_READ",
+      "description": "Lists the objects of a scope.",
+      "arguments": [
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "placement": "TOP",
+          "description": "The scope to list."
+        },
+        {
+          "name": "page_size",
+          "type": "integer",
+          "required": false,
+          "placement": "TOP",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 200,
+          "description": "The objects per page."
+        },
+        {
+          "name": "selector",
+          "type": "string",
+          "required": false,
+          "placement": "TOP",
+          "description": "The selector to list.",
+          "values": [
+            "decision",
+            "open-question"
+          ],
+          "value_descriptions": [
+            {
+              "value": "decision",
+              "description": "A choice made."
+            },
+            {
+              "value": "open-question",
+              "description": "A question open."
+            }
+          ]
+        },
+        {
+          "name": "items",
+          "type": "array",
+          "required": false,
+          "placement": "FIELDS",
+          "min_items": 1,
+          "description": "The members.",
+          "items": [
+            {
+              "name": "label",
+              "type": "string",
+              "required": true,
+              "description": "The label."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "shape": "PAGE"
+      },
+      "refusals": [
+        "NOT_FOUND",
+        "PAGE_SIZE_REJECTED"
+      ]
+    },
+    {
+      "identity": "other_claim",
+      "call": "other_claim",
+      "rest_name": "claim",
+      "effect_class": "COLLECTION_READ",
+      "at_scope_depth": "COLLECTION_READ",
+      "description": "Lists the objects of a scope.",
+      "arguments": [
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "placement": "TOP",
+          "description": "The scope to list."
+        },
+        {
+          "name": "page_size",
+          "type": "integer",
+          "required": false,
+          "placement": "TOP",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 200,
+          "description": "The objects per page."
+        },
+        {
+          "name": "selector",
+          "type": "string",
+          "required": false,
+          "placement": "TOP",
+          "description": "The selector to list.",
+          "values": [
+            "decision",
+            "open-question"
+          ],
+          "value_descriptions": [
+            {
+              "value": "decision",
+              "description": "A choice made."
+            },
+            {
+              "value": "open-question",
+              "description": "A question open."
+            }
+          ]
+        },
+        {
+          "name": "items",
+          "type": "array",
+          "required": false,
+          "placement": "FIELDS",
+          "min_items": 1,
+          "description": "The members.",
+          "items": [
+            {
+              "name": "label",
+              "type": "string",
+              "required": true,
+              "description": "The label."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "shape": "PAGE"
+      },
+      "refusals": [
+        "NOT_FOUND",
+        "PAGE_SIZE_REJECTED"
+      ]
+    }
+  ],
+  "reasons": [
+    {
+      "reason": "NOT_FOUND",
+      "message_pattern": "Nothing is there.",
+      "messages": [
+        {
+          "key": "notFound",
+          "template": "Nothing is there."
+        }
+      ],
+      "remedy": "Read another address."
+    },
+    {
+      "reason": "PAGE_SIZE_REJECTED",
+      "message_pattern": "The page size is outside its bounds.",
+      "messages": [
+        {
+          "key": "pageSize",
+          "template": "The page size is outside its bounds."
+        }
+      ],
+      "remedy": "Ask for 1 to 200 objects."
+    }
+  ]
+}

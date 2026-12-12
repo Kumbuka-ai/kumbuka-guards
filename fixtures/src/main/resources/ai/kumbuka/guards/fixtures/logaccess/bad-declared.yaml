@@ -1,0 +1,20 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, declared with their reasons: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.logaccess.bad
+exceptions:
+  - guard: LogFacadeAccessProbe
+    target: ai.kumbuka.guards.fixtures.logaccess.bad.domain.NoteService
+    reason: A planted class whose logging past the facades is the subject of the fixture.
+  - guard: LogFacadeAccessProbe
+    target: ai.kumbuka.guards.fixtures.logaccess.bad.repository.NoteRepository
+    reason: A planted class whose logger field is the subject of the fixture.
+  - guard: LogFacadeAccessProbe
+    target: ai.kumbuka.guards.fixtures.logaccess.bad.surface.PlatformLog
+    reason: A planted facade whose exception is the subject of the fixture.
