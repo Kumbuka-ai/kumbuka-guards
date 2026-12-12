@@ -8,10 +8,12 @@
 package ai.kumbuka.guards.probes;
 
 import ai.kumbuka.guards.core.GuardProfile;
+import org.testcontainers.containers.Container;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.output.ToStringConsumer;
 import org.testcontainers.images.builder.ImageFromDockerfile;
+import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.io.IOException;
@@ -22,10 +24,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -165,7 +163,7 @@ public final class Environments {
             postgres = database();
             alias = KitContainers.DATABASE_ALIAS;
             name = "probe_" + n;
-            execute(postgres, postgres.getDatabaseName(), "CREATE DATABASE " + name);
+            create(postgres, name);
         }
         Map<String, String> values = new LinkedHashMap<>(Placeholders.realm());
         values.put("database.jdbc-url", "jdbc:postgresql://" + alias + ":5432/" + name);
@@ -178,7 +176,7 @@ public final class Environments {
         values.put("oidc.audience", settings.audience());
         Placeholders placeholders = Placeholders.of(values);
         for (String file : fixture.database().before()) {
-            execute(postgres, name, placeholders.resolve(file, read(file)));
+            execute(postgres, name, file, placeholders.resolve(file, read(file)));
         }
         Map<String, String> environment = new LinkedHashMap<>();
         settings.environment().forEach((variable, value) ->
@@ -198,7 +196,7 @@ public final class Environments {
                 + "the profile: " + e.getMessage() + "\nIts output:\n" + tail(logs), e);
         }
         for (String file : fixture.database().after()) {
-            execute(postgres, name, placeholders.resolve(file, read(file)));
+            execute(postgres, name, file, placeholders.resolve(file, read(file)));
         }
         URI base = URI.create("http://" + service.getHost() + ":" + service.getMappedPort(KitContainers.SERVICE_PORT));
         Tokens tokens = new Tokens("http://" + keycloak.getHost() + ":" + keycloak.getMappedPort(8080));
@@ -236,15 +234,34 @@ public final class Environments {
         }
     }
 
-    private static void execute(PostgreSQLContainer postgres, String database, String sql) {
-        String url = "jdbc:postgresql://" + postgres.getHost() + ":"
-            + postgres.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT) + "/" + database;
-        try (Connection connection = DriverManager.getConnection(url, postgres.getUsername(), postgres.getPassword());
-             Statement statement = connection.createStatement()) {
-            statement.execute(sql);
-        } catch (SQLException e) {
-            throw new IllegalStateException("the SQL of the probe fixture failed in " + database + ": "
-                + e.getMessage(), e);
+    /** Creates the database {@code name} with the container's own client, as its owner. */
+    private static void create(PostgreSQLContainer postgres, String name) {
+        run(postgres, "the database " + name + " cannot be created", "createdb", "-U", postgres.getUsername(), name);
+    }
+
+    /**
+     * Runs the SQL file {@code file}, its placeholders resolved, in {@code database}
+     * with the container's own client, as the owner of the database; stops at the
+     * first error.
+     */
+    private static void execute(PostgreSQLContainer postgres, String database, String file, String text) {
+        String inside = "/tmp/probe-fixture-" + COUNTER.incrementAndGet() + ".sql";
+        postgres.copyFileToContainer(Transferable.of(text), inside);
+        run(postgres, "the SQL file " + file + " of the probe fixture failed in " + database, "psql", "-U",
+            postgres.getUsername(), "-d", database, "-v", "ON_ERROR_STOP=1", "-q", "-f", inside);
+    }
+
+    private static void run(PostgreSQLContainer postgres, String failure, String... command) {
+        try {
+            Container.ExecResult result = postgres.execInContainer(command);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException(failure + ": " + result.getStderr().strip());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(failure, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(failure, e);
         }
     }
 
