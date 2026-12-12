@@ -22,7 +22,7 @@ class RequestIdRedProofIT {
     @Test
     void red_against_request_id() {
         RedProof.red(RequestIdProbe.class, "profiles/request-id.yaml",
-            "REST list with the request id 'zzprobe7781': returned zzprobe7781 where a fresh UUID is due",
+            "REST list with the request id 'zzprobe7781': returned a fresh UUID where zzprobe7781 is due",
             "REST list with the request id");
     }
 

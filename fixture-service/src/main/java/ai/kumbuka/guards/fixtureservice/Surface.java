@@ -346,7 +346,7 @@ public class Surface {
             if (token == null) {
                 throw Refused.of(Code.CONFLICT_TOKEN_MISSING);
             }
-            if (!token(note).equals(token) && defect != Defect.TOKEN_UNCHECKED) {
+            if (!token(note).equals(token)) {
                 throw stale(note, caller);
             }
             String title = note.title();
@@ -385,7 +385,7 @@ public class Surface {
             if (token == null) {
                 throw Refused.of(Code.CONFLICT_TOKEN_MISSING);
             }
-            if (!token(note).equals(token) && defect != Defect.TOKEN_UNCHECKED) {
+            if (!token(note).equals(token)) {
                 throw stale(note, caller);
             }
             store.delete(connection, note.id());
