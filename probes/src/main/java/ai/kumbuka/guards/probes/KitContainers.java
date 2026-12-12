@@ -15,6 +15,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -54,14 +55,14 @@ public final class KitContainers {
     }
 
     /**
-     * Keycloak in {@code network}, with both realms of the kit and
-     * {@code audience} in every token, not started.
+     * Keycloak in {@code network}, with both realms of the kit, {@code audience}
+     * in every token and {@code writerRoles} held by the writers, not started.
      *
      * <p>The hostname is fixed to the network alias, so that a token the probe
      * requests through the mapped port carries the issuer the service, inside
      * the network, is configured with.
      */
-    public static GenericContainer<?> keycloak(Network network, String audience) {
+    public static GenericContainer<?> keycloak(Network network, String audience, List<String> writerRoles) {
         GenericContainer<?> keycloak = new GenericContainer<>(DockerImageName.parse(KEYCLOAK_IMAGE))
             .withNetwork(network)
             .withNetworkAliases(KEYCLOAK_ALIAS)
@@ -74,7 +75,7 @@ public final class KitContainers {
             .waitingFor(Wait.forHttp("/realms/" + KitRealm.OTHER_REALM + "/.well-known/openid-configuration")
                 .forPort(8080).withStartupTimeout(Duration.ofMinutes(4)));
         for (String realm : KitRealm.RESOURCES) {
-            keycloak.withCopyToContainer(Transferable.of(KitRealm.render(realm, audience)),
+            keycloak.withCopyToContainer(Transferable.of(KitRealm.render(realm, audience, writerRoles)),
                 "/opt/keycloak/data/import/" + realm);
         }
         return keycloak;

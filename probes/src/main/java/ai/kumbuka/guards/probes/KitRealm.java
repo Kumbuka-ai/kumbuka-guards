@@ -7,6 +7,11 @@
  */
 package ai.kumbuka.guards.probes;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -22,9 +27,10 @@ import java.util.List;
  * role. The second realm, {@value #OTHER_REALM}, is another tenant with one
  * member. Every user has a fixed id, which is the {@code sub} of its tokens, so
  * the SQL file of a service's probe fixture can grant it rights by name
- * ({@code {subject.writer}} and the like, see {@link Placeholders}). Which
- * rights an identity holds in a service is the service's data, never the
- * token's: the realms carry no role of any service.
+ * ({@code {subject.writer}} and the like, see {@link Placeholders}). The realms
+ * carry no role of any service, unless the profile names the roles the writers
+ * hold, for a service that reads permissions from the token; the identity
+ * without a role never holds one.
  *
  * <p>The credentials below are test credentials of the kit's realms and of
  * nothing else; the realms are imported into a container that lives as long as
@@ -57,6 +63,8 @@ public final class KitRealm {
     static final List<String> RESOURCES = List.of("kit-realm.json", "kit-realm-other.json");
 
     static final String AUDIENCE = "@AUDIENCE@";
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     /** The users of the two realms. */
     public enum Identity {
@@ -102,17 +110,49 @@ public final class KitRealm {
 
     /** The realm file {@code resource}, with {@code audience} as the audience its tokens carry. */
     public static String render(String resource, String audience) {
+        return render(resource, audience, List.of());
+    }
+
+    /**
+     * The realm file {@code resource}, with {@code audience} as the audience its
+     * tokens carry, and {@code writerRoles} as realm roles every user but the
+     * identity without a role holds: for a service that still reads a
+     * caller's permissions from the roles of the token rather than from the
+     * security resolver (C15.3), the roles its profile names under
+     * {@code settings.Identity.writerRoles}.
+     */
+    public static String render(String resource, String audience, List<String> writerRoles) {
         if (!RESOURCES.contains(resource)) {
             throw new IllegalArgumentException("no realm of the kit is named " + resource);
         }
         if (audience == null || audience.isBlank() || audience.contains("\"") || audience.contains("\\")) {
             throw new IllegalArgumentException("the audience must be a plain text, not '" + audience + "'");
         }
+        String text;
         try (InputStream in = KitRealm.class.getResourceAsStream(resource)) {
             if (in == null) {
                 throw new IllegalStateException("the realm " + resource + " is not beside " + KitRealm.class.getName());
             }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace(AUDIENCE, audience);
+            text = new String(in.readAllBytes(), StandardCharsets.UTF_8).replace(AUDIENCE, audience);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (writerRoles.isEmpty()) {
+            return text;
+        }
+        try {
+            ObjectNode realm = (ObjectNode) JSON.readTree(text);
+            ArrayNode roles = realm.withObject("roles").withArray("realm");
+            for (String role : writerRoles) {
+                roles.addObject().put("name", role).put("description", "A role the profile names for the writers.");
+            }
+            for (JsonNode user : realm.withArray("users")) {
+                if (!Identity.ROLELESS.username().equals(user.get("username").asText())) {
+                    ArrayNode held = ((ObjectNode) user).withArray("realmRoles");
+                    writerRoles.forEach(held::add);
+                }
+            }
+            return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(realm);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

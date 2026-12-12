@@ -12,6 +12,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,7 +40,7 @@ class KitContainersTest {
 
     @Test
     void keycloak_imports_both_realms_and_names_one_issuer_inside_and_outside_the_network() {
-        GenericContainer<?> keycloak = KitContainers.keycloak(network, "kumbuka-notes");
+        GenericContainer<?> keycloak = KitContainers.keycloak(network, "kumbuka-notes", List.of("owner"));
 
         assertThat(image(keycloak)).isEqualTo("quay.io/keycloak/keycloak:26.0");
         assertThat(keycloak.getNetwork()).isSameAs(network);

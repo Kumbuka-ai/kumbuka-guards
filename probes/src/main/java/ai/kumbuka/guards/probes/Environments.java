@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Starts the service of a black-box probe from its profile and probe fixture,
  * and keeps it for the probes after it.
  *
- * <p>One network, one Keycloak per audience and one PostgreSQL 16 serve every
+ * <p>One network, one Keycloak per audience and writer roles, and one PostgreSQL 16 serve every
  * service of the run; each service gets a database of its own, the SQL of its
  * probe fixture, and its environment from the profile. A service is started
  * once per profile and image and reused by every probe against the same
@@ -61,7 +61,8 @@ public final class Environments {
     public static synchronized ServiceUnderTest shared(GuardProfile profile, ProbeFixture fixture) {
         ServiceSettings settings = ServiceSettings.of(profile);
         String image = image(settings);
-        String key = image + "|" + settings.environment() + "|" + settings.audience() + "|" + fixture.resource()
+        String key = image + "|" + settings.environment() + "|" + settings.audience() + "|" + settings.writerRoles()
+            + "|" + fixture.resource()
             + "|" + fixture.database();
         Running running = SERVICES.get(key);
         if (running == null) {
@@ -132,9 +133,9 @@ public final class Environments {
         return network;
     }
 
-    private static GenericContainer<?> keycloak(String audience) {
-        return KEYCLOAKS.computeIfAbsent(audience, a -> {
-            GenericContainer<?> keycloak = KitContainers.keycloak(network(), a);
+    private static GenericContainer<?> keycloak(String audience, List<String> writerRoles) {
+        return KEYCLOAKS.computeIfAbsent(audience + "|" + writerRoles, key -> {
+            GenericContainer<?> keycloak = KitContainers.keycloak(network(), audience, writerRoles);
             keycloak.start();
             return keycloak;
         });
@@ -150,7 +151,7 @@ public final class Environments {
 
     private static Running start(ServiceSettings settings, String image, ProbeFixture fixture, boolean isolated) {
         int n = COUNTER.incrementAndGet();
-        GenericContainer<?> keycloak = keycloak(settings.audience());
+        GenericContainer<?> keycloak = keycloak(settings.audience(), settings.writerRoles());
         PostgreSQLContainer postgres;
         String alias;
         String name;

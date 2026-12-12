@@ -34,6 +34,18 @@ class ServiceSettingsTest {
         assertThat(settings.context()).contains(Path.of("target/quarkus-app"));
         assertThat(settings.environment()).containsEntry("NOTES_TENANT_ID", "{tenant.a}");
         assertThat(settings.audience()).as("the default audience").isEqualTo("kumbuka-notes");
+        assertThat(settings.writerRoles()).as("no role by default").isEmpty();
+    }
+
+    @Test
+    void reads_the_roles_the_writers_hold_and_refuses_one_that_is_no_name() {
+        ServiceSettings settings = ServiceSettings.of(profile(Map.of("Image", Map.of("name", "kumbuka-notes:probe"),
+            "Identity", Map.of("writerRoles", "owner, notes-reader"))));
+        assertThat(settings.writerRoles()).containsExactly("owner", "notes-reader");
+
+        assertThatThrownBy(() -> ServiceSettings.of(profile(Map.of("Image", Map.of("name", "kumbuka-notes:probe"),
+                "Identity", Map.of("writerRoles", "owner; admin")))))
+            .hasMessageContaining("settings.Identity.writerRoles names 'owner; admin', which is no role name");
     }
 
     @Test

@@ -307,12 +307,21 @@ A placeholder the kit does not know is refused, naming where it stands.
 
 **The identities.** Keycloak imports two realms of the kit, one per tenant:
 `kumbuka-probe` with `probe-writer`, `probe-second` and `probe-roleless`, and
-`kumbuka-probe-other` with `probe-other`. Every user has a fixed `sub`; the
-realms carry no role of any service. The probes request real tokens by direct
-grant, with the audience of `settings.Identity`; nothing is fingered with
-`@TestSecurity`. Which rights an identity holds is the service's data, which
-the probe fixture lays down: the writer and the second writer may write in
-the visible scope, the identity without a role holds nothing.
+`kumbuka-probe-other` with `probe-other`. Every user has a fixed `sub`. The
+probes request real tokens by direct grant, with the audience of
+`settings.Identity`; nothing is fingered with `@TestSecurity`. Which rights an
+identity holds is the service's data, which the probe fixture lays down: the
+writer and the second writer may write in the visible scope, the identity
+without a role holds nothing. A service that still reads a caller's
+permissions from the roles of the token, which C15.3 leaves to the security
+resolver, names the realm roles the writers hold; the identity without a role
+never holds one:
+
+```yaml
+settings:
+  Identity:
+    writerRoles: owner                        # realm roles, separated by commas
+```
 
 **The probe fixture.** The test resource `src/test/resources/kumbuka-guards-probe.yaml`
 names, per role, the call on both surfaces, written with the placeholders

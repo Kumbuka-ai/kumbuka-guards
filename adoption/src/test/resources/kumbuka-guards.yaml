@@ -44,5 +44,9 @@ settings:
     FIXTURE_OIDC_ISSUER: "{oidc.issuer}"
     FIXTURE_OIDC_AUDIENCE: "{oidc.audience}"
     FIXTURE_TENANT_ID: "{tenant.a}"
+  # The image reads no role from the token; the writers hold one anyway, so
+  # that the kit realm is imported with the roles a profile names.
+  Identity:
+    writerRoles: notes-writer
   McpProtocolProbe:
     version: "${project.version}"

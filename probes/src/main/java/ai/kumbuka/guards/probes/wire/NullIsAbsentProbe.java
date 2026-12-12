@@ -37,8 +37,9 @@ import java.util.Set;
  * under {@code fields}, and the answer is compared with the create that leaves
  * it out. Every member of the fixture's change is sent once as {@code null} and
  * once left out, each against a fresh object, and the two answers are compared;
- * on REST the same, inside the body's {@code fields}, and {@code fields} itself
- * as {@code null} against an empty body. What a write changes between two
+ * on REST the same for every member of the fixture's body, under its
+ * {@code fields} or, where the body is flat, at its top level, and
+ * {@code fields} itself as {@code null} against an empty body. What a write changes between two
  * otherwise equal calls -- the address, the conflict token, the instants and
  * the unique value of the fixture -- is taken out before the comparison. A
  * required argument sent as {@code null} is {@code ARGUMENT_MISSING}.
@@ -85,6 +86,8 @@ public final class NullIsAbsentProbe {
         Map<String, Object> update = service.arguments(Role.UPDATE, Bindings.in(scope).at("unused"));
         for (String name : fields(update).keySet()) {
             mcpChange(findings, service, writer, scope, name);
+        }
+        for (String name : members(service.restBody(Role.UPDATE, Bindings.in(scope).at("unused"))).keySet()) {
             restChange(findings, service, writer, scope, name);
         }
         restFieldsNull(findings, service, writer, scope);
@@ -134,14 +137,15 @@ public final class NullIsAbsentProbe {
         Bindings atOne = first.at(String.valueOf(one.get("address")));
         Bindings atTwo = second.at(String.valueOf(two.get("address")));
         Map<String, Object> leftOut = service.restBody(Role.UPDATE, atOne);
-        fields(leftOut).remove(name);
+        members(leftOut).remove(name);
         Map<String, Object> asNull = service.restBody(Role.UPDATE, atTwo);
-        fields(asNull).put(name, null);
+        members(asNull).put(name, null);
         Answer absent = service.rest(writer, Role.UPDATE, atOne).json(leftOut)
             .header("If-Match", "\"" + one.get("conflict_token") + "\"").send();
         Answer nulled = service.rest(writer, Role.UPDATE, atTwo).json(asNull)
             .header("If-Match", "\"" + two.get("conflict_token") + "\"").send();
-        compareRest(findings, "REST update with fields." + name + " sent as null", first.unique(), absent,
+        String path = service.restBody(Role.UPDATE, atOne).get("fields") instanceof Map<?, ?> ? "fields." + name : name;
+        compareRest(findings, "REST update with " + path + " sent as null", first.unique(), absent,
             second.unique(), nulled);
     }
 
@@ -203,6 +207,12 @@ public final class NullIsAbsentProbe {
             return text.replace(unique, "<unique>");
         }
         return value == null ? "null" : value;
+    }
+
+    /** The members of a REST body that name the object's fields: those under fields, or the body itself where it is flat. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> members(Map<String, Object> body) {
+        return body.get("fields") instanceof Map<?, ?> map ? (Map<String, Object>) map : body;
     }
 
     @SuppressWarnings("unchecked")

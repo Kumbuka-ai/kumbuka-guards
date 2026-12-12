@@ -55,6 +55,21 @@ class KitRealmTest {
     }
 
     @Test
+    void the_roles_a_profile_names_are_held_by_every_user_but_the_identity_without_a_role() throws Exception {
+        JsonNode realm = JSON.readTree(KitRealm.render("kit-realm.json", "kumbuka-notes", List.of("owner", "notes-reader")));
+        JsonNode other = JSON.readTree(KitRealm.render("kit-realm-other.json", "kumbuka-notes", List.of("owner")));
+
+        assertThat(users(realm)).containsExactly(
+            "probe-writer " + KitRealm.Identity.WRITER.subject() + " [member, owner, notes-reader]",
+            "probe-second " + KitRealm.Identity.SECOND.subject() + " [member, owner, notes-reader]",
+            "probe-roleless " + KitRealm.Identity.ROLELESS.subject() + " []");
+        List<String> declared = new ArrayList<>();
+        realm.get("roles").get("realm").forEach(role -> declared.add(role.get("name").asText()));
+        assertThat(declared).containsExactly("member", "owner", "notes-reader");
+        assertThat(users(other)).containsExactly("probe-other " + KitRealm.Identity.OTHER.subject() + " [member, owner]");
+    }
+
+    @Test
     void refuses_an_audience_that_would_break_the_realm_and_a_realm_it_does_not_hold() {
         assertThatThrownBy(() -> KitRealm.render("kit-realm.json", "a\"b")).hasMessageContaining("plain text");
         assertThatThrownBy(() -> KitRealm.render("master.json", "x")).hasMessageContaining("no realm of the kit");

@@ -12,6 +12,7 @@ import ai.kumbuka.guards.statics.ProbeSettings;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -32,6 +33,7 @@ import java.util.regex.Pattern;
  *     MEMORY_OIDC_ISSUER: "{oidc.issuer}"
  *   Identity:
  *     audience: kumbuka-memory                # optional; default kumbuka-&lt;service&gt;
+ *     writerRoles: owner                      # optional: realm roles the writers hold
  * </pre>
  *
  * <p>The image comes from the profile and nowhere else; a profile without
@@ -43,16 +45,20 @@ import java.util.regex.Pattern;
  * @param context     the build context of {@code dockerfile}
  * @param environment the variables of the service, each value with its placeholders unresolved
  * @param audience    the audience the kit realm writes into every token
+ * @param writerRoles the realm roles the writers of the kit realm hold, for a service that reads permissions from
+ *                    the token's roles; empty by default
  */
 public record ServiceSettings(String image, Optional<Path> dockerfile, Optional<Path> context,
-                              Map<String, String> environment, String audience) {
+                              Map<String, String> environment, String audience, List<String> writerRoles) {
 
     private static final Pattern IMAGE = Pattern.compile(
         "[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]+)?(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}");
     private static final Pattern VARIABLE = Pattern.compile("[A-Z][A-Z0-9_]*");
+    private static final Pattern ROLE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
 
     public ServiceSettings {
         environment = Map.copyOf(environment);
+        writerRoles = List.copyOf(writerRoles);
     }
 
     /** The settings of {@code profile}, refused where a key is unknown, the image absent or a placeholder foreign. */
@@ -85,8 +91,15 @@ public record ServiceSettings(String image, Optional<Path> dockerfile, Optional<
             Placeholders.check("settings.Environment." + variable, value, Placeholders.ENVIRONMENT);
             environment.put(variable, value);
         });
-        String audience = ProbeSettings.of(profile, "Identity", "audience")
-            .string("audience", "kumbuka-" + profile.service());
-        return new ServiceSettings(name, dockerfile, context, environment, audience);
+        ProbeSettings identity = ProbeSettings.of(profile, "Identity", "audience", "writerRoles");
+        String audience = identity.string("audience", "kumbuka-" + profile.service());
+        List<String> writerRoles = identity.list("writerRoles", List.of());
+        for (String role : writerRoles) {
+            if (!ROLE.matcher(role).matches()) {
+                throw new IllegalStateException("settings.Identity.writerRoles names '" + role + "', which is no role "
+                    + "name; write the realm roles separated by commas");
+            }
+        }
+        return new ServiceSettings(name, dockerfile, context, environment, audience, writerRoles);
     }
 }
