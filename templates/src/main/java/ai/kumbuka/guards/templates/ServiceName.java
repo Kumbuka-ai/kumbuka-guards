@@ -142,9 +142,8 @@ public final class ServiceName {
                                       String toSite) {
         String ending = ending(line);
         String body = line.substring(0, line.length() - ending.length());
-        String fromValue = fromSite.substring(fromSite.indexOf('"'));
-        if (body.endsWith(fromValue)) {
-            return body.substring(0, body.length() - fromValue.length()) + toSite.substring(toSite.indexOf('"')) + ending;
+        if (body.equals(fromSite)) {
+            return toSite + ending;
         }
         Matcher declaration = DECLARATION.matcher(body);
         if (declaration.matches() && declaration.group(2).startsWith(fromPackage + ".")) {
