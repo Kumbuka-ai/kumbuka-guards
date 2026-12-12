@@ -7,19 +7,56 @@ repository root for the full licence text.
 -->
 # canonical
 
-The canonical sources of the code every service must carry byte-identical:
-production code that cannot be a dependency of a service, so each service holds
-a copy and the kit checks every copy against the source here.
+The canonical sources of the code every service must carry byte-identical
+after its service name (C19.1, ADR-0027): production code that cannot be a
+dependency of a service, so each service holds a copy and the kit checks every
+copy against the source here.
 
 ## Format
 
-- Each canonical source is a file under this directory, in a subdirectory per
-  family (for example `tenancy/`, `logging/`). The path below `canonical/` is the
-  name the copy in a service is checked under.
-- A source is stored exactly as a service carries it, licence header included.
-  Nothing is generated or rewritten on the way into a service.
+- Each canonical source is a Java file under this directory, at
+  `<family>/<package below the base package>/<Class>.java`, for example
+  `tenancy/tenancy/TenantBound.java` or `logging/surface/Count.java`. The
+  family groups the sources and is no part of the copy's path: the copy stands
+  at `<package below the base package>/<Class>.java` under the directory of the
+  service's base package, `src/main/java/ai/kumbuka/memory/tenancy/TenantBound.java`
+  for memory.
+- A source is stored with its licence header, as a service carries it.
 - This `README.md` and `SHA256SUMS` are the only files here that are not
   canonical sources.
+
+## The service name
+
+A canonical source is written for a placeholder service: the base package
+`ai.kumbuka.template` and the service name `template`. The sync tool writes the
+copy of a service by exactly one rewriting, and the drift probe takes a copy
+back by exactly its reversal (`ai.kumbuka.guards.templates.ServiceName`):
+
+1. **Package and import declarations.** A line that begins with
+   `package ai.kumbuka.template.`, `import ai.kumbuka.template.` or
+   `import static ai.kumbuka.template.` carries the service's base package in
+   place of `ai.kumbuka.template`, and is otherwise unchanged.
+2. **The named site.** The one line
+
+   ```
+       public static final String SERVICE = "template";
+   ```
+
+   -- the constant `SERVICE` of `tenancy/TenancyConfigurationGuard.java`, from
+   which the configuration key `<service>.tenant-id` and the variable
+   `<SERVICE>_TENANT_ID` are derived -- carries the service's name in place of
+   `template`.
+
+Nothing else is rewritten on the way into a service, and nothing else may
+differ: a copy whose text, taken back by the reversal of these two rules, is
+not the canonical source byte for byte has drifted -- whitespace, comments,
+the order of imports and line endings included. A source that needs a name of
+the service elsewhere derives it from these two places (a key from
+`SERVICE`, a key of a request property from its own class name), so the kit
+refuses a source that names `ai.kumbuka.template` outside a package or import
+declaration, and a set with no named site or with two. The base package of a
+service starts with `ai.kumbuka.`; the sync tool refuses any other, and an
+empty one.
 
 ## Checksums
 
@@ -39,7 +76,10 @@ cd templates/src/main/resources/canonical
 find . -type f ! -name README.md ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -r sha256sum > SHA256SUMS
 ```
 
-The build of the kit verifies the list against the files
-(`ChecksumManifestTest`): a file whose content differs from its line, a line
-whose file is missing, a file without a line and a malformed line each fail the
-build. The list is empty until the first canonical source enters.
+The checksum is the canonical source's, never a copy's: a copy differs from the
+source in its service name and so in its hash. The build of the kit verifies the
+list against the files (`ChecksumManifestTest`): a file whose content differs
+from its line, a line whose file is missing, a file without a line and a
+malformed line each fail the build. The sync tool and the drift probe read the
+sources through the list (`CanonicalSources`) and refuse a source whose hash is
+not the listed one.
