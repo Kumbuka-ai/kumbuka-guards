@@ -72,6 +72,14 @@ public final class FailClosedProbe {
                             + " rows, and tenant A holds " + ofA);
                     }
                 });
+            Measured.of(findings, target, "the runtime role reading with no binding",
+                () -> database.as(runtime, c -> unbound(c, table))).filter(seen -> seen != 0).ifPresent(seen ->
+                    findings.add(target, "the runtime role " + runtime + " sees " + seen + " rows with the binding "
+                        + "never set in its transaction"));
+            Measured.of(findings, target, "the runtime role reading with the empty binding",
+                () -> database.as(runtime, c -> database.countBound(c, table, ""))).filter(seen -> seen != 0)
+                .ifPresent(seen -> findings.add(target, "the runtime role " + runtime + " sees " + seen + " rows with "
+                    + "the binding set to the empty text"));
             Measured.of(findings, target, "the write of a row of tenant A with the empty binding",
                 () -> database.as(runtime, c -> database.writeCopy(c, table, A, "", A)))
                 .filter(result -> !result.startsWith("42501") && !result.equals("no row")).ifPresent(result ->
