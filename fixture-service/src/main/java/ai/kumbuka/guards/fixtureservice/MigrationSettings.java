@@ -56,7 +56,7 @@ public class MigrationSettings implements FlywayConfigurationCustomizer {
             case BINDING_OPEN -> "CREATE POLICY note_unbound_read ON note FOR SELECT "
                 + "USING (NULLIF(current_setting('app.tenant_id', true), '') IS NULL);";
             case TABLE_UNBOUND -> "CREATE TABLE note_cache (scope text NOT NULL, title text NOT NULL);";
-            case GRANT_EXCESS -> "SELECT 1;";
+            case GRANT_EXCESS -> "GRANT TRUNCATE ON note TO \"" + runtime + "\";";
             default -> "SELECT 1;";
         };
     }
