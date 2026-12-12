@@ -13,6 +13,7 @@ import ai.kumbuka.guards.statics.Findings;
 import ai.kumbuka.guards.statics.GuardedClasses;
 import ai.kumbuka.guards.statics.ServiceClasses;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -56,16 +57,17 @@ public final class RefusalReasonFormProbe {
     void every_refusal_code_names_a_subject_and_a_state(GuardProfile profile) {
         Findings findings = Findings.of(profile, RefusalReasonFormProbe.class, "C8.6");
         Map<String, Class<?>> enums = new LinkedHashMap<>();
-        for (JavaClass type : GuardedClasses.of(profile)) {
+        JavaClasses classes = GuardedClasses.of(profile);
+        for (JavaClass type : classes) {
             if (!type.getSimpleName().endsWith("Exception")) {
                 continue;
             }
-            ServiceClasses.find(type.getName() + "$Reason").filter(Class::isEnum)
+            ServiceClasses.find(classes, type.getName() + "$Reason").filter(Class::isEnum)
                 .ifPresent(reason -> enums.put(reason.getName(), reason));
             reasonAnswered(ServiceClasses.load(type)).ifPresent(reason -> enums.put(reason.getName(), reason));
         }
         String catalogue = profile.basePackage() + ".surface.RefusalCode";
-        Optional<Class<?>> codes = ServiceClasses.find(catalogue).filter(Class::isEnum);
+        Optional<Class<?>> codes = ServiceClasses.find(classes, catalogue).filter(Class::isEnum);
         if (codes.isEmpty()) {
             findings.add(catalogue, "is absent or no enum; C8.5 keeps the catalogue of every service there");
         } else {

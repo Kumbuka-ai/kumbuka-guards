@@ -10,6 +10,7 @@ package ai.kumbuka.guards.statics.declaration;
 import ai.kumbuka.guards.core.GuardProfile;
 import ai.kumbuka.guards.core.GuardProfileExtension;
 import ai.kumbuka.guards.statics.Findings;
+import ai.kumbuka.guards.statics.GuardedClasses;
 import ai.kumbuka.guards.statics.ProbeSettings;
 import ai.kumbuka.guards.statics.ServiceClasses;
 import org.junit.jupiter.api.Test;
@@ -132,7 +133,7 @@ public final class ToolNameProbe {
                 + "class#method relative to the base package");
         }
         String className = profile.basePackage() + "." + binding.substring(0, hash);
-        Class<?> type = ServiceClasses.find(className).orElseThrow(() -> new AssertionError(
+        Class<?> type = ServiceClasses.find(GuardedClasses.of(profile), className).orElseThrow(() -> new AssertionError(
             ToolNameProbe.class.getSimpleName() + " against " + profile.service() + ": no class " + className
                 + " lists the tools. Carry the tool list there, or set settings.ToolNameProbe.toolNames to the "
                 + "static method that lists them"));

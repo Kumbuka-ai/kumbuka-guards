@@ -10,8 +10,10 @@ package ai.kumbuka.guards.statics.logging;
 import ai.kumbuka.guards.core.GuardProfile;
 import ai.kumbuka.guards.core.GuardProfileExtension;
 import ai.kumbuka.guards.statics.Findings;
+import ai.kumbuka.guards.statics.GuardedClasses;
 import ai.kumbuka.guards.statics.ProbeSettings;
 import ai.kumbuka.guards.statics.ServiceClasses;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -81,11 +83,12 @@ public final class LogFacadeTypeProbe {
         allowed.addAll(settings.list("problemTypes", List.of("StartProblem")));
         Findings findings = Findings.of(profile, LogFacadeTypeProbe.class, "C13.2");
 
+        JavaClasses classes = GuardedClasses.of(profile);
         Set<Class<?>> parameterTypes = new LinkedHashSet<>();
         int methods = 0;
         for (String relative : LogFacadeAccessProbe.FACADES) {
             String name = profile.basePackage() + "." + relative;
-            Optional<Class<?>> facade = ServiceClasses.find(name);
+            Optional<Class<?>> facade = ServiceClasses.find(classes, name);
             if (facade.isEmpty()) {
                 findings.add(name, "is absent; C13.1 has every service log through it");
                 continue;
