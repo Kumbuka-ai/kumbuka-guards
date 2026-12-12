@@ -90,6 +90,12 @@
             <artifactId>kumbuka-guards-harness</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The probe of the packaged program, which this module runs against its own (README.md). -->
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-static</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -142,6 +148,32 @@
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                     </systemPropertyVariables>
                 </configuration>
+                <executions>
+                    <!--
+                        The program this module packs is the image the black-box
+                        probes start, here and in adoption: the probe of the
+                        packaged program holds it free of the kit (ADR-0027 C9),
+                        after package, against target/quarkus-app and this
+                        module's POM, with the profile src/test/resources/kumbuka-guards.yaml.
+                    -->
+                    <execution>
+                        <id>kumbuka-guards-packaged</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <dependenciesToScan>
+                                <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                            </dependenciesToScan>
+                            <includes>
+                                <include>ai/kumbuka/guards/statics/packaged/*Probe.class</include>
+                            </includes>
+                            <failIfNoTests>true</failIfNoTests>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-packaged</reportsDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
