@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+    SPDX-License-Identifier: AGPL-3.0-only
+    This file is part of Kumbuka and is licensed under the GNU Affero
+    General Public License v3.0 only. See the LICENSE file in the
+    repository root for the full licence text.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        The root of the conformance kit: a Maven multi-module project whose
+        modules are test-scoped artefacts a service repository pins in its own
+        build. The kit carries no product code, no schema and no image.
+
+        DELIBERATELY NO MODULES YET. This file only fixes what every module
+        will share: the Java level, the Quarkus BOM version, the test plugin
+        versions, where releases are published and how a release is versioned.
+        The modules themselves are added with the first probe.
+
+        THE VERSION COMES FROM THE TAG. `revision` carries a -SNAPSHOT that is
+        never published; the release workflow sets it from the tag
+        (-Drevision=X.Y.Z). The flatten plugin writes the resolved version
+        into the POMs that are installed and deployed, so a consumer never sees
+        an unresolved ${revision}. Modules declare the parent as
+        <version>${revision}</version> and inherit the same mechanism.
+    -->
+
+    <groupId>ai.kumbuka</groupId>
+    <artifactId>kumbuka-guards-parent</artifactId>
+    <version>${revision}</version>
+    <packaging>pom</packaging>
+
+    <name>kumbuka-guards-parent</name>
+    <description>The conformance kit: guards a Kumbuka service runs in its own tests.</description>
+    <url>https://github.com/Kumbuka-ai/kumbuka-guards</url>
+
+    <licenses>
+        <license>
+            <name>AGPL-3.0-only</name>
+            <url>https://www.gnu.org/licenses/agpl-3.0.txt</url>
+        </license>
+    </licenses>
+
+    <scm>
+        <connection>scm:git:https://github.com/Kumbuka-ai/kumbuka-guards.git</connection>
+        <developerConnection>scm:git:git@github.com:Kumbuka-ai/kumbuka-guards.git</developerConnection>
+        <url>https://github.com/Kumbuka-ai/kumbuka-guards</url>
+    </scm>
+
+    <properties>
+        <revision>0.0.0-SNAPSHOT</revision>
+
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- The same Quarkus platform the services build against. -->
+        <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
+        <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
+        <quarkus.platform.version>3.33.4</quarkus.platform.version>
+
+        <surefire-plugin.version>3.5.0</surefire-plugin.version>
+        <failsafe-plugin.version>3.5.0</failsafe-plugin.version>
+        <flatten-plugin.version>1.7.0</flatten-plugin.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>${quarkus.platform.group-id}</groupId>
+                <artifactId>${quarkus.platform.artifact-id}</artifactId>
+                <version>${quarkus.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${surefire-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <version>${failsafe-plugin.version}</version>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>integration-test</goal>
+                                <goal>verify</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <version>${flatten-plugin.version}</version>
+                <configuration>
+                    <updatePomFile>true</updatePomFile>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>flatten</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>flatten</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>flatten-clean</id>
+                        <phase>clean</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <distributionManagement>
+        <repository>
+            <id>github</id>
+            <name>GitHub Packages — Kumbuka-ai/kumbuka-guards</name>
+            <url>https://maven.pkg.github.com/Kumbuka-ai/kumbuka-guards</url>
+        </repository>
+        <snapshotRepository>
+            <id>github</id>
+            <name>GitHub Packages — Kumbuka-ai/kumbuka-guards</name>
+            <url>https://maven.pkg.github.com/Kumbuka-ai/kumbuka-guards</url>
+        </snapshotRepository>
+    </distributionManagement>
+</project>
