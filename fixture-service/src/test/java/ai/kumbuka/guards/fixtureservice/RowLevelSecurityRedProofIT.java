@@ -23,7 +23,7 @@ class RowLevelSecurityRedProofIT {
     @Test
     void red_against_rls_not_forced() {
         RedProof.red(RowLevelSecurityProbe.class, "profiles/rls-not-forced.yaml",
-            "fixture.note: row level security is not enabled",
+            "fixture.note: row level security is not forced",
             "fixture.note");
     }
 
