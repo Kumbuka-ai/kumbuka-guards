@@ -39,14 +39,21 @@ settings:
     context: ../fixture-service/target/quarkus-app
   Environment:
     FIXTURE_DB_JDBC_URL: "{database.jdbc-url}"
-    FIXTURE_DB_USERNAME: "{database.username}"
-    FIXTURE_DB_PASSWORD: "{database.password}"
+    FIXTURE_DB_USERNAME: kumbuka_fixture
+    FIXTURE_DB_PASSWORD: kit-test-only-runtime
+    FIXTURE_MIGRATOR_USERNAME: fixture_migrator
+    FIXTURE_MIGRATOR_PASSWORD: kit-test-only-migrator
     FIXTURE_OIDC_ISSUER: "{oidc.issuer}"
     FIXTURE_OIDC_AUDIENCE: "{oidc.audience}"
     FIXTURE_TENANT_ID: "{tenant.a}"
-  # The image reads no role from the token; the writers hold one anyway, so
-  # that the kit realm is imported with the roles a profile names.
+  # The image reads no role from the token; the writers and the reader hold one
+  # anyway, so that the kit realm is imported with the roles a profile names.
   Identity:
     writerRoles: notes-writer
+    readerRoles: notes-reader
+  # The schema the image migrates; the binding, the tenant column and the
+  # roles are the defaults of the kit and derived from the database.
+  Database:
+    schemas: fixture
   McpProtocolProbe:
     version: "${project.version}"

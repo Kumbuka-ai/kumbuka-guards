@@ -43,7 +43,13 @@ class FailsafeRanTheProbesTest {
         "wire.NullIsAbsentProbe", "wire.RequestIdProbe", "wire.SerialisationProbe", "wire.McpProtocolProbe",
         "wire.ConflictTokenProbe", "wire.SurfaceHeaderProbe", "wire.DeclarationAccessProbe",
         "wire.HealthAndWhoamiProbe", "wire.AnswerShapeConformanceProbe", "wire.UnexpectedFailureProbe",
-        "wire.UnknownArgumentProbe");
+        "wire.UnknownArgumentProbe",
+        "isolation.ScopeIsolationProbe", "isolation.ForeignTenantCursorProbe", "isolation.RowLevelSecurityProbe",
+        "isolation.FailClosedProbe", "isolation.TenancyCompletenessProbe", "isolation.ServiceRoleConformanceProbe",
+        "isolation.ServiceRolePrivilegeProbe", "isolation.MissingGrantProbe",
+        "isolation.ServiceRoleAttributeGuardProbe", "isolation.MigratorAttributeProbe", "isolation.ColdStartProbe",
+        "isolation.MigrationCallbackWitnessProbe", "isolation.PermissionBeforeLockProbe",
+        "isolation.ReadOnlySurfaceHeaderProbe", "isolation.PermissionRefusalProbe");
 
     /** The probes with more than one test, and how many; the probe fixture names a remove, so none is aborted. */
     static final Map<String, Integer> TESTS = Map.of("wire.IdempotencyProbe", 2);

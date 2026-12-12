@@ -25,13 +25,19 @@ import java.util.UUID;
 
 /**
  * The notes, the scope directory and the idempotency ledger of the fixture
- * service, in plain JDBC under the tenant the service is bound to.
+ * service, in plain JDBC under the tenant the service is bound to. Every
+ * transaction binds that tenant first, transaction-local, under
+ * {@code app.tenant_id}, which the policies of the schema read (C19.4).
  */
 @ApplicationScoped
 public class Store {
 
     /** One note as the store keeps it. */
     public record Note(long id, String scope, String title, String body, Instant createdAt, Instant updatedAt) {
+    }
+
+    /** A scope the caller sees: its id, whether it is locked, and whether the caller may only read in it. */
+    public record Scope(UUID id, boolean locked, boolean readOnly) {
     }
 
     /** One spent idempotency key. */
@@ -46,21 +52,29 @@ public class Store {
 
     private final AgroalDataSource data;
     private final UUID tenant;
+    private final Defect defect;
 
-    public Store(AgroalDataSource data, @ConfigProperty(name = "fixture.tenant-id") String tenant) {
+    public Store(AgroalDataSource data, @ConfigProperty(name = "fixture.tenant-id") String tenant,
+                 @ConfigProperty(name = "fixture.defect", defaultValue = "none") String defect) {
         this.data = data;
         this.tenant = UUID.fromString(tenant);
+        this.defect = Defect.of(defect);
     }
 
     public UUID tenant() {
         return tenant;
     }
 
-    /** Runs {@code work} in one transaction, committed where it returns. */
+    /** Runs {@code work} in one transaction, with the tenant bound, committed where it returns. */
     public <T> T transaction(Work<T> work) {
         try (Connection connection = data.getConnection()) {
             connection.setAutoCommit(false);
             try {
+                try (PreparedStatement bind =
+                         connection.prepareStatement("SELECT set_config('app.tenant_id', ?, true)")) {
+                    bind.setString(1, tenant.toString());
+                    bind.executeQuery().close();
+                }
                 T result = work.in(connection);
                 connection.commit();
                 return result;
@@ -73,16 +87,22 @@ public class Store {
         }
     }
 
-    /** The id of the scope {@code slug} where the subject sees it in this service's tenant. */
-    public Optional<UUID> visibleScope(Connection connection, String slug, String subject) throws SQLException {
+    /** The scope {@code slug} where the subject sees it in this service's tenant. */
+    public Optional<Scope> visibleScope(Connection connection, String slug, String subject) throws SQLException {
+        boolean open = defect == Defect.SCOPE_OPEN;
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT d.id FROM scope_directory d JOIN scope_access a ON a.slug = d.slug "
-                    + "WHERE d.slug = ? AND d.tenant_id = ? AND a.subject = ?")) {
+                "SELECT d.id, d.locked, a.permission = 'read' FROM scope_directory d JOIN scope_access a "
+                    + "ON a.slug = d.slug AND a.tenant_id = d.tenant_id "
+                    + "WHERE d.slug = ? AND d.tenant_id = ? AND (a.subject = ? OR ?) "
+                    + "ORDER BY a.permission DESC LIMIT 1")) {
             statement.setString(1, slug);
             statement.setObject(2, tenant);
             statement.setString(3, subject);
+            statement.setBoolean(4, open);
             try (ResultSet rows = statement.executeQuery()) {
-                return rows.next() ? Optional.of(rows.getObject(1, UUID.class)) : Optional.empty();
+                return rows.next()
+                    ? Optional.of(new Scope(rows.getObject(1, UUID.class), rows.getBoolean(2), rows.getBoolean(3)))
+                    : Optional.empty();
             }
         }
     }

@@ -23,14 +23,15 @@ class KitRealmTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
-    void the_first_realm_holds_the_writers_and_the_identity_without_a_role() throws Exception {
+    void the_first_realm_holds_the_writers_the_reader_and_the_identity_without_a_role() throws Exception {
         JsonNode realm = JSON.readTree(KitRealm.render("kit-realm.json", "kumbuka-notes"));
 
         assertThat(realm.get("realm").asText()).isEqualTo(KitRealm.REALM);
         assertThat(users(realm)).containsExactly(
             "probe-writer " + KitRealm.Identity.WRITER.subject() + " [member]",
             "probe-second " + KitRealm.Identity.SECOND.subject() + " [member]",
-            "probe-roleless " + KitRealm.Identity.ROLELESS.subject() + " []");
+            "probe-roleless " + KitRealm.Identity.ROLELESS.subject() + " []",
+            "probe-reader " + KitRealm.Identity.READER.subject() + " [member]");
     }
 
     @Test
@@ -55,17 +56,19 @@ class KitRealmTest {
     }
 
     @Test
-    void the_roles_a_profile_names_are_held_by_every_user_but_the_identity_without_a_role() throws Exception {
-        JsonNode realm = JSON.readTree(KitRealm.render("kit-realm.json", "kumbuka-notes", List.of("owner", "notes-reader")));
+    void the_writer_roles_are_held_by_the_writers_and_the_reader_roles_by_the_reader() throws Exception {
+        JsonNode realm = JSON.readTree(KitRealm.render("kit-realm.json", "kumbuka-notes",
+            List.of("owner", "notes-editor"), List.of("notes-reader")));
         JsonNode other = JSON.readTree(KitRealm.render("kit-realm-other.json", "kumbuka-notes", List.of("owner")));
 
         assertThat(users(realm)).containsExactly(
-            "probe-writer " + KitRealm.Identity.WRITER.subject() + " [member, owner, notes-reader]",
-            "probe-second " + KitRealm.Identity.SECOND.subject() + " [member, owner, notes-reader]",
-            "probe-roleless " + KitRealm.Identity.ROLELESS.subject() + " []");
+            "probe-writer " + KitRealm.Identity.WRITER.subject() + " [member, owner, notes-editor]",
+            "probe-second " + KitRealm.Identity.SECOND.subject() + " [member, owner, notes-editor]",
+            "probe-roleless " + KitRealm.Identity.ROLELESS.subject() + " []",
+            "probe-reader " + KitRealm.Identity.READER.subject() + " [member, notes-reader]");
         List<String> declared = new ArrayList<>();
         realm.get("roles").get("realm").forEach(role -> declared.add(role.get("name").asText()));
-        assertThat(declared).containsExactly("member", "owner", "notes-reader");
+        assertThat(declared).containsExactly("member", "owner", "notes-editor", "notes-reader");
         assertThat(users(other)).containsExactly("probe-other " + KitRealm.Identity.OTHER.subject() + " [member, owner]");
     }
 

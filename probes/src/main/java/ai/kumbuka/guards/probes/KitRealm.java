@@ -23,14 +23,15 @@ import java.util.List;
  * Keycloak of a black-box probe imports.
  *
  * <p>The first realm, {@value #REALM}, is the tenant the service under test is
- * bound to; it holds the writer, a second writer and an identity without any
- * role. The second realm, {@value #OTHER_REALM}, is another tenant with one
+ * bound to; it holds the writer, a second writer, a reader whom the fixture
+ * grants reading alone, and an identity without any role. The second realm, {@value #OTHER_REALM}, is another tenant
+ * with one
  * member. Every user has a fixed id, which is the {@code sub} of its tokens, so
  * the SQL file of a service's probe fixture can grant it rights by name
  * ({@code {subject.writer}} and the like, see {@link Placeholders}). The realms
  * carry no role of any service, unless the profile names the roles the writers
- * hold, for a service that reads permissions from the token; the identity
- * without a role never holds one.
+ * and the reader hold, for a service that reads permissions from the token;
+ * the identity without a role never holds one.
  *
  * <p>The credentials below are test credentials of the kit's realms and of
  * nothing else; the realms are imported into a container that lives as long as
@@ -75,6 +76,9 @@ public final class KitRealm {
         /** A second caller of the same tenant: the fixture grants it the visible scope as well. */
         SECOND("probe-second", "2c8e4a6b-3d5f-4a7c-9e1b-6d4c2b0a8f7e", REALM),
 
+        /** A caller of the same tenant whom the fixture grants reading the visible scope, and nothing else. */
+        READER("probe-reader", "5d7f9b1c-3e5a-4c7e-9f2b-8a6c4e2d0b3f", REALM),
+
         /** A valid token of the tenant with no role, which the fixture grants nothing. */
         ROLELESS("probe-roleless", "9e1d3b5f-7a2c-4e6b-8d0f-1a3c5e7b9d2f", REALM),
 
@@ -110,18 +114,25 @@ public final class KitRealm {
 
     /** The realm file {@code resource}, with {@code audience} as the audience its tokens carry. */
     public static String render(String resource, String audience) {
-        return render(resource, audience, List.of());
+        return render(resource, audience, List.of(), List.of());
+    }
+
+    /** The realm file {@code resource} with the roles of the writers and none for the reader. */
+    public static String render(String resource, String audience, List<String> writerRoles) {
+        return render(resource, audience, writerRoles, List.of());
     }
 
     /**
      * The realm file {@code resource}, with {@code audience} as the audience its
-     * tokens carry, and {@code writerRoles} as realm roles every user but the
+     * tokens carry, and {@code writerRoles} as realm roles every user but the reader and the
      * identity without a role holds: for a service that still reads a
      * caller's permissions from the roles of the token rather than from the
      * security resolver (C15.3), the roles its profile names under
-     * {@code settings.Identity.writerRoles}.
+     * {@code settings.Identity.writerRoles}. The reader holds
+     * {@code readerRoles} instead, the roles of {@code settings.Identity.readerRoles}.
      */
-    public static String render(String resource, String audience, List<String> writerRoles) {
+    public static String render(String resource, String audience, List<String> writerRoles,
+                                List<String> readerRoles) {
         if (!RESOURCES.contains(resource)) {
             throw new IllegalArgumentException("no realm of the kit is named " + resource);
         }
@@ -137,7 +148,7 @@ public final class KitRealm {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        if (writerRoles.isEmpty()) {
+        if (writerRoles.isEmpty() && readerRoles.isEmpty()) {
             return text;
         }
         try {
@@ -146,9 +157,17 @@ public final class KitRealm {
             for (String role : writerRoles) {
                 roles.addObject().put("name", role).put("description", "A role the profile names for the writers.");
             }
+            for (String role : readerRoles) {
+                if (!writerRoles.contains(role)) {
+                    roles.addObject().put("name", role).put("description", "A role the profile names for the reader.");
+                }
+            }
             for (JsonNode user : realm.withArray("users")) {
-                if (!Identity.ROLELESS.username().equals(user.get("username").asText())) {
-                    ArrayNode held = ((ObjectNode) user).withArray("realmRoles");
+                String username = user.get("username").asText();
+                ArrayNode held = ((ObjectNode) user).withArray("realmRoles");
+                if (Identity.READER.username().equals(username)) {
+                    readerRoles.forEach(held::add);
+                } else if (!Identity.ROLELESS.username().equals(username)) {
                     writerRoles.forEach(held::add);
                 }
             }

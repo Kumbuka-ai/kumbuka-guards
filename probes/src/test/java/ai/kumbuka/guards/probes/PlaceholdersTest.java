@@ -43,9 +43,10 @@ class PlaceholdersTest {
     }
 
     @Test
-    void names_the_two_tenants_and_the_four_subjects_of_the_kit_realm() {
+    void names_the_two_tenants_and_the_five_subjects_of_the_kit_realm() {
         assertThat(Placeholders.realm()).containsOnlyKeys("tenant.a", "tenant.b", "subject.writer", "subject.second",
-            "subject.roleless", "subject.other");
+            "subject.reader", "subject.roleless", "subject.other");
+        assertThat(Placeholders.realm().get("subject.reader")).isEqualTo(KitRealm.Identity.READER.subject());
         assertThat(Placeholders.realm().get("tenant.a")).isNotEqualTo(Placeholders.realm().get("tenant.b"));
     }
 

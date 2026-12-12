@@ -9,6 +9,7 @@ package ai.kumbuka.guards.fixtureservice;
 
 import ai.kumbuka.guards.core.GuardProfile;
 import ai.kumbuka.guards.core.GuardProfiles;
+import ai.kumbuka.guards.probes.DatabaseSettings;
 import ai.kumbuka.guards.probes.ProbeFixture;
 import ai.kumbuka.guards.probes.ProbeFixtures;
 import ai.kumbuka.guards.probes.ServiceSettings;
@@ -37,13 +38,15 @@ class ProfilesTest {
             profiles = files.filter(f -> f.toString().endsWith(".yaml")).map(f -> root.relativize(f).toString())
                 .sorted().toList();
         }
-        assertThat(profiles).as("the sound profile, one per planted defect, one declared per probe").hasSize(29);
+        assertThat(profiles).as("the sound profile, one per planted defect, one declared per probe").hasSize(60);
         for (String resource : profiles) {
             GuardProfile profile = GuardProfiles.load(resource);
             ServiceSettings settings = ServiceSettings.of(profile);
             assertThat(settings.image()).isEqualTo("kumbuka-guards-fixture-service:probe");
-            assertThat(settings.environment()).containsKeys("FIXTURE_DB_JDBC_URL", "FIXTURE_OIDC_ISSUER",
-                "FIXTURE_OIDC_AUDIENCE", "FIXTURE_TENANT_ID");
+            assertThat(settings.environment()).containsKeys("FIXTURE_DB_JDBC_URL", "FIXTURE_DB_USERNAME",
+                "FIXTURE_MIGRATOR_USERNAME", "FIXTURE_OIDC_ISSUER", "FIXTURE_OIDC_AUDIENCE", "FIXTURE_TENANT_ID");
+            assertThat(DatabaseSettings.of(profile).schemas()).as("the schema the fixture service migrates")
+                .containsExactly("fixture");
             assertThat(profile.settingsFor("McpProtocolProbe").get("version")).as("filtered from the POM")
                 .doesNotContain("${");
             String defect = profile.settingsFor("Environment").getOrDefault("FIXTURE_DEFECT", "none");
@@ -52,9 +55,15 @@ class ProfilesTest {
     }
 
     @Test
-    void both_probe_fixtures_are_ones_the_kit_reads() {
-        assertThat(ProbeFixtures.load().call(ProbeFixture.Role.REMOVE)).isPresent();
+    void every_probe_fixture_is_one_the_kit_reads() {
+        ProbeFixture sound = ProbeFixtures.load();
+        assertThat(sound.call(ProbeFixture.Role.REMOVE)).isPresent();
+        assertThat(sound.scopes().locked()).contains("locked-notes");
+        assertThat(sound.database().grants()).containsOnlyKeys("fixture.note", "fixture.idempotency_key",
+            "fixture.scope_directory", "fixture.scope_access");
         assertThat(ProbeFixtures.load("kumbuka-guards-probe-without-remove.yaml").call(ProbeFixture.Role.REMOVE))
             .isEmpty();
+        assertThat(ProbeFixtures.load("kumbuka-guards-probe-exempt-migrator.yaml").database().before())
+            .containsExactly("probe/roles-exempt-migrator.sql");
     }
 }

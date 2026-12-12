@@ -50,9 +50,15 @@ public record ProbeFixture(String resource, Scopes scopes, Addresses addresses, 
 
     /**
      * The scope the writer of the kit realm sees and may write in, and a scope
-     * that exists and that the writer does not see (another tenant's).
+     * that exists and that the writer does not see (another tenant's, which the
+     * member of the other tenant sees); and, where the fixture names one, a
+     * locked scope that the writer and the reader see.
      */
-    public record Scopes(String visible, String invisible) {
+    public record Scopes(String visible, String invisible, Optional<String> locked) {
+
+        public Scopes(String visible, String invisible) {
+            this(visible, invisible, Optional.empty());
+        }
     }
 
     /**
@@ -66,13 +72,25 @@ public record ProbeFixture(String resource, Scopes scopes, Addresses addresses, 
      * Class path resources of SQL, run as the owner of the service's database:
      * {@code before} ahead of the service's start (roles, the platform's
      * schema), {@code after} once it is ready (rows in tables its migrations
-     * made). Both are written with the placeholders of {@link Placeholders}.
+     * made, the seed of the database probes). Both are written with the
+     * placeholders of {@link Placeholders}. {@code grants} names, per relation
+     * {@code schema.name}, the table privileges the service's runtime role
+     * holds on it: the enumerated grants of C19.4, against which the catalogue
+     * is held in both directions. A relation it does not name is one the runtime
+     * role holds nothing on.
      */
-    public record Database(List<String> before, List<String> after) {
+    public record Database(List<String> before, List<String> after, Map<String, java.util.Set<String>> grants) {
 
         public Database {
             before = List.copyOf(before);
             after = List.copyOf(after);
+            java.util.Map<String, java.util.Set<String>> copy = new java.util.TreeMap<>();
+            grants.forEach((relation, privileges) -> copy.put(relation, java.util.Set.copyOf(privileges)));
+            grants = java.util.Collections.unmodifiableMap(copy);
+        }
+
+        public Database(List<String> before, List<String> after) {
+            this(before, after, Map.of());
         }
     }
 

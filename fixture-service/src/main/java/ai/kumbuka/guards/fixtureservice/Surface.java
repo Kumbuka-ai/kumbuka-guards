@@ -195,7 +195,9 @@ public class Surface {
                 }
                 if (args.get("after") instanceof String cursor) {
                     Cursor read = Cursor.read(cursor);
-                    if (!read.scope().equals(args.get("scope"))) {
+                    boolean foreign = !read.tenant().equals(store.tenant().toString())
+                        || !read.scope().equals(args.get("scope"));
+                    if (foreign && defect != Defect.CURSOR_UNBOUND) {
                         throw Refused.of(Code.CURSOR_FOREIGN, "offenders", List.of("after"));
                     }
                     args.put("after", read);
@@ -266,16 +268,16 @@ public class Surface {
         }
     }
 
-    /** The cursor of a page: the scope it belongs to and the last id it handed out. */
-    record Cursor(String scope, long last) {
+    /** The cursor of a page: the tenant and the scope it belongs to, and the last id it handed out (C9.1). */
+    record Cursor(String tenant, String scope, long last) {
 
         static Cursor read(String text) {
             try {
                 String[] parts = new String(Base64.getUrlDecoder().decode(text), StandardCharsets.UTF_8).split("\\|");
-                if (parts.length != 3 || !parts[0].equals("v1")) {
+                if (parts.length != 4 || !parts[0].equals("v2")) {
                     throw Refused.of(Code.CURSOR_MALFORMED, "offenders", List.of("after"));
                 }
-                return new Cursor(parts[1], Long.parseLong(parts[2]));
+                return new Cursor(parts[1], parts[2], Long.parseLong(parts[3]));
             } catch (IllegalArgumentException e) {
                 throw Refused.of(Code.CURSOR_MALFORMED, "offenders", List.of("after"));
             }
@@ -283,7 +285,7 @@ public class Surface {
 
         String write() {
             return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(("v1|" + scope + "|" + last).getBytes(StandardCharsets.UTF_8));
+                .encodeToString(("v2|" + tenant + "|" + scope + "|" + last).getBytes(StandardCharsets.UTF_8));
         }
     }
 
@@ -303,7 +305,9 @@ public class Surface {
         String key = defect == Defect.IDEMPOTENCY ? null : (String) args.get("idempotency_key");
         String fingerprint = scope + "\n" + SELECTOR + "\n" + title + "\n" + (body == null ? "" : "=" + body);
         return store.transaction(connection -> {
-            UUID scopeId = visible(connection, scope, caller, Verb.CREATE);
+            Store.Scope visible = visible(connection, scope, caller, Verb.CREATE);
+            UUID scopeId = visible.id();
+            entitled(visible, caller);
             Instant now = now();
             if (key != null) {
                 Optional<Store.Spent> spent = store.spent(connection, caller.subject(), key, now);
@@ -327,9 +331,11 @@ public class Surface {
 
     private Map<String, Object> read(Map<String, Object> args, Caller caller) {
         Address address = (Address) args.get("address");
-        return store.transaction(connection -> {
+        return swallowed(() -> store.transaction(connection -> {
             visible(connection, address.scope(), caller, Verb.READ);
             return view(found(connection, address, false), caller);
+        }), () -> {
+            throw Refused.of(Code.NOT_FOUND);
         });
     }
 
@@ -341,8 +347,10 @@ public class Surface {
             if (defect == Defect.CHECK_ORDER && token == null) {
                 throw Refused.of(Code.CONFLICT_TOKEN_MISSING);
             }
-            UUID scopeId = visible(connection, address.scope(), caller, Verb.UPDATE);
+            Store.Scope visible = visible(connection, address.scope(), caller, Verb.UPDATE);
+            UUID scopeId = visible.id();
             Store.Note note = found(connection, address, true);
+            entitled(visible, caller);
             if (token == null) {
                 throw Refused.of(Code.CONFLICT_TOKEN_MISSING);
             }
@@ -380,8 +388,10 @@ public class Surface {
             if (defect == Defect.CHECK_ORDER && token == null) {
                 throw Refused.of(Code.CONFLICT_TOKEN_MISSING);
             }
-            UUID scopeId = visible(connection, address.scope(), caller, Verb.WITHDRAW);
+            Store.Scope visible = visible(connection, address.scope(), caller, Verb.WITHDRAW);
+            UUID scopeId = visible.id();
             Store.Note note = found(connection, address, true);
+            entitled(visible, caller);
             if (token == null) {
                 throw Refused.of(Code.CONFLICT_TOKEN_MISSING);
             }
@@ -400,7 +410,7 @@ public class Surface {
         String scope = (String) args.get("scope");
         int size = (Integer) args.getOrDefault("page_size", 50);
         long after = args.get("after") instanceof Cursor cursor ? cursor.last() : 0;
-        return store.transaction(connection -> {
+        return swallowed(() -> store.transaction(connection -> {
             visible(connection, scope, caller, Verb.QUERY);
             List<Store.Note> notes = store.page(connection, scope, after, size + 1);
             Map<String, Object> page = new LinkedHashMap<>();
@@ -408,26 +418,68 @@ public class Surface {
             notes.stream().limit(size).forEach(note -> objects.add(view(note, caller)));
             page.put("objects", objects);
             if (notes.size() > size) {
-                page.put("next_cursor", new Cursor(scope, notes.get(size - 1).id()).write());
+                page.put("next_cursor", new Cursor(store.tenant().toString(), scope, notes.get(size - 1).id()).write());
             }
             if (defect == Defect.ANSWER_SHAPE) {
                 page.put("total", objects.size());
             }
             return page;
+        }), () -> {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("objects", List.of());
+            return empty;
         });
     }
 
     // ---------------------------------------------------------------------
 
-    private UUID visible(Connection connection, String scope, Caller caller, Verb verb) throws java.sql.SQLException {
-        Optional<UUID> id = store.visibleScope(connection, scope, caller.subject());
-        if (id.isEmpty()) {
+    private Store.Scope visible(Connection connection, String scope, Caller caller, Verb verb)
+            throws java.sql.SQLException {
+        Optional<Store.Scope> visible = store.visibleScope(connection, scope, caller.subject());
+        if (visible.isEmpty()) {
             if (defect == Defect.NOT_FOUND_DATA) {
                 throw Refused.of(Code.NOT_FOUND, "attempted", caller.name(verb));
             }
             throw Refused.of(Code.NOT_FOUND);
         }
-        return id.get();
+        return visible.get();
+    }
+
+    /**
+     * Whether the caller may write in the scope: the permission first, then
+     * the lock, an object rule (C8.7, permission before object rules). A
+     * caller whose permission there is reading alone is refused with
+     * SCOPE_READ_ONLY; a write to a locked scope by a caller who may write is
+     * refused with SCOPE_LOCKED.
+     */
+    private void entitled(Store.Scope scope, Caller caller) {
+        if (defect == Defect.LOCK_FIRST && scope.locked()) {
+            throw Refused.of(Code.SCOPE_LOCKED);
+        }
+        boolean checked = !(defect == Defect.READ_ONLY_HEADER && caller.assistant());
+        if (scope.readOnly() && checked) {
+            throw Refused.of(defect == Defect.REFUSAL_CODE ? Code.ROLE_INSUFFICIENT : Code.SCOPE_READ_ONLY);
+        }
+        if (scope.locked()) {
+            throw Refused.of(Code.SCOPE_LOCKED);
+        }
+    }
+
+    /**
+     * The result of {@code work}; where the defect GRANT_SWALLOWED is planted
+     * and the database refused a statement for a missing grant (42501), the
+     * answer of {@code nothing} instead, as if nothing were there.
+     */
+    private <T> T swallowed(java.util.function.Supplier<T> work, java.util.function.Supplier<T> nothing) {
+        try {
+            return work.get();
+        } catch (IllegalStateException failure) {
+            if (defect == Defect.GRANT_SWALLOWED && failure.getCause() instanceof java.sql.SQLException sql
+                    && "42501".equals(sql.getSQLState())) {
+                return nothing.get();
+            }
+            throw failure;
+        }
     }
 
     private Store.Note found(Connection connection, Address address, boolean lock) throws java.sql.SQLException {

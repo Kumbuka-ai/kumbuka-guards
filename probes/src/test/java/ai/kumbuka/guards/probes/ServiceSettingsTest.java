@@ -49,6 +49,24 @@ class ServiceSettingsTest {
     }
 
     @Test
+    void reads_the_roles_the_reader_holds_apart_from_the_writers_and_refuses_one_that_is_no_name() {
+        ServiceSettings settings = ServiceSettings.of(profile(Map.of("Image", Map.of("name", "kumbuka-notes:probe"),
+            "Identity", Map.of("writerRoles", "owner", "readerRoles", "notes-reader"))));
+        assertThat(settings.writerRoles()).containsExactly("owner");
+        assertThat(settings.readerRoles()).containsExactly("notes-reader");
+        assertThat(ServiceSettings.of(profile(Map.of("Image", Map.of("name", "kumbuka-notes:probe")))).readerRoles())
+            .as("no role by default").isEmpty();
+
+        assertThatThrownBy(() -> ServiceSettings.of(profile(Map.of("Image", Map.of("name", "kumbuka-notes:probe"),
+                "Identity", Map.of("readerRoles", "reader/x")))))
+            .hasMessageContaining("settings.Identity.readerRoles names 'reader/x', which is no role name");
+        assertThatThrownBy(() -> ServiceSettings.of(profile(Map.of("Image", Map.of("name", "kumbuka-notes:probe"),
+                "Identity", Map.of("readRoles", "reader")))))
+            .hasMessageContaining("settings.Identity of the guard profile of notes sets [readRoles], which Identity "
+                + "does not read");
+    }
+
+    @Test
     void takes_the_dockerfile_s_directory_as_the_context_and_an_audience_that_is_set() {
         ServiceSettings settings = ServiceSettings.of(profile(Map.of(
             "Image", Map.of("name", "registry.example:5000/kumbuka/notes:1.2.3", "dockerfile", "docker/Dockerfile"),

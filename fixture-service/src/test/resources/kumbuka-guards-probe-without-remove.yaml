@@ -10,12 +10,20 @@
 scopes:
   visible: probe-notes
   invisible: other-notes
+  locked: locked-notes
 addresses:
   absent: fixture://probe-notes/note/999999999
   invisible: fixture://other-notes/note/900000001
 database:
+  before:
+    - probe/roles.sql
   after:
     - probe/directory.sql
+  grants:
+    fixture.note: SELECT, INSERT, UPDATE, DELETE
+    fixture.idempotency_key: SELECT, INSERT, UPDATE, DELETE
+    fixture.scope_directory: SELECT
+    fixture.scope_access: SELECT
 calls:
   create:
     rest:

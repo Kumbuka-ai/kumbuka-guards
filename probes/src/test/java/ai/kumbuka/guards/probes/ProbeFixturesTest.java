@@ -53,6 +53,31 @@ class ProbeFixturesTest {
     }
 
     @Test
+    void reads_the_locked_scope_and_the_grants_of_the_runtime_role() {
+        ProbeFixture fixture = ProbeFixtures.load("fixtures/with-database.yaml");
+
+        assertThat(fixture.scopes().locked()).contains("locked-notes");
+        assertThat(fixture.database().grants()).containsOnlyKeys("notes.note", "platform.scope_access");
+        assertThat(fixture.database().grants().get("notes.note")).containsExactlyInAnyOrder("SELECT", "INSERT",
+            "UPDATE", "DELETE");
+        assertThat(fixture.database().grants().get("platform.scope_access")).containsExactly("SELECT");
+        ProbeFixture plain = ProbeFixtures.load("fixtures/good.yaml");
+        assertThat(plain.scopes().locked()).as("optional").isEmpty();
+        assertThat(plain.database().grants()).as("no grant named: the runtime role holds nothing").isEmpty();
+    }
+
+    @Test
+    void refuses_a_grant_that_is_no_privilege_on_no_relation_and_a_scope_key_it_does_not_know() {
+        refused("fixtures/bad-grant-privilege.yaml", "probe fixture 'fixtures/bad-grant-privilege.yaml': "
+            + "database.grants.notes.note: 'WRITE' is not one of [SELECT, INSERT, UPDATE, DELETE, TRUNCATE, "
+            + "REFERENCES, TRIGGER]");
+        refused("fixtures/bad-grant-relation.yaml", "database.grants.note: 'note' is no relation; write it as "
+            + "<schema>.<name> in lower case");
+        refused("fixtures/unknown-scope-key.yaml", "scopes.archived: unknown key, expected one of invisible, locked, "
+            + "visible");
+    }
+
+    @Test
     void refuses_a_missing_role_or_field() {
         refused("fixtures/missing-read.yaml", "calls.read: required; the probes need the call that plays this role");
         refused("fixtures/missing-visible.yaml", "scopes.visible: required and must not be empty");
