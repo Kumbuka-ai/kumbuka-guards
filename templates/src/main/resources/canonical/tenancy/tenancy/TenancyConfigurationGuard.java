@@ -109,7 +109,7 @@ public class TenancyConfigurationGuard {
     public static UUID requireConfigured(Config config) {
         String value = read(config);
 
-        if (value == null) {
+        if (value == null || value.isBlank()) {
             throw refused(value == null
                 ? TenancyLog.StartProblem.TENANT_NOT_SET
                 : TenancyLog.StartProblem.TENANT_EMPTY, new IllegalStateException(
