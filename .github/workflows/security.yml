@@ -1,0 +1,46 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The security gates: Semgrep OSS, Trivy and Gitleaks.
+#
+# The definition lives once, in Kumbuka-ai/workflows, and this file calls it.
+# Copied into each repository the checks drift apart, and a rule change has to
+# be made once per repository rather than once. An exception this repository
+# needs belongs to its own tool configuration (.semgrepignore, .trivyignore.yaml,
+# .gitleaksignore) — never to the shared workflow, which must keep asking every
+# repository the same question.
+#
+# Each tool runs as a job that turns the run RED on a finding. A check whose
+# result lands somewhere nobody looks is not a check.
+
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Weekly, Mondays, so a tree nobody pushes to still learns about a newly
+  # published CVE against something it declares.
+  schedule:
+    - cron: "19 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    uses: Kumbuka-ai/workflows/.github/workflows/reusable-security.yml@main
+    with:
+      # Own branches run on apollo, fork pull requests on a hosted runner.
+      runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'apollo' || 'ubuntu-latest' }}
+
+  # NO IMAGE SCAN. The kit is a test-scoped library and never ships in an
+  # image, so there is no image to build or scan.

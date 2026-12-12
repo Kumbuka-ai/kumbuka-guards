@@ -1,0 +1,151 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+name: Release
+
+# ---------------------------------------------------------------------------
+# Releases are cut from a TAG and from nothing else.
+#
+# There is deliberately no trigger on a branch push. A release built from a
+# moving branch has no stable name for what it contains. A tag is an immutable
+# pointer, so the published artefacts, the release notes and the source agree
+# by construction rather than by convention.
+#
+# workflow_dispatch takes the tag as an explicit input for the one case that
+# is not a fresh cut — re-running a release whose publish step failed. It
+# still names a tag; it does not build from a branch.
+#
+# THE VERSION IS DERIVED FROM THE TAG AND FROM NOWHERE ELSE. The POM carries
+# revision=0.0.0-SNAPSHOT, which is never published; this workflow sets
+# -Drevision from the tag, and the flatten plugin writes that version into
+# every POM it deploys. Releasing is setting a tag — no file changes.
+# ---------------------------------------------------------------------------
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (vX.Y.Z)'
+        required: true
+        type: string
+
+# ONE RUN PER TAG AT A TIME, AND NONE IS CANCELLED.
+#
+# The group is the workflow plus the RESOLVED tag, so a tag push and a dispatch
+# for the same tag share one group and the second waits for the first instead
+# of racing it to the registry. A release half way through its deploy must
+# finish; what the waiting run finds when it starts is the version gate's
+# business.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # -------------------------------------------------------------------------
+  # ONE JOB, ONE BUILD. The version gate runs first, then `deploy` runs the
+  # whole suite at the tag under the release version and publishes the very
+  # build it tested.
+  # -------------------------------------------------------------------------
+  release:
+    name: release · suite at the tag, deploy to GitHub Packages
+    runs-on: apollo
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          # No GitHub cache on apollo: up- and downloading it over the runner's uplink costs
+          # minutes, more than fetching the dependencies fresh (organisation rule, see
+          # Kumbuka-ai/workflows reusable-security-image.yml).
+          # setup-java writes a settings.xml that authenticates the `github`
+          # server — the id distributionManagement names — with the GITHUB_TOKEN.
+          server-id: github
+          server-username: GITHUB_ACTOR_FOR_MAVEN
+          server-password: GITHUB_TOKEN_FOR_MAVEN
+
+      - id: meta
+        name: derive tag and version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          REF="${GITHUB_REF#refs/tags/}"
+          if [ -z "$REF" ] || [ "$REF" = "$GITHUB_REF" ]; then
+            REF="$INPUT_TAG"
+          fi
+          if ! printf '%s' "$REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$REF' is not a release tag of the form vX.Y.Z — nothing to release"
+            exit 1
+          fi
+          echo "tag=$REF" >> "$GITHUB_OUTPUT"
+          echo "version=${REF#v}" >> "$GITHUB_OUTPUT"
+
+      # A PUBLISHED VERSION IS NEVER PUBLISHED AGAIN. A second run on the same
+      # tag — a retry, a re-run of a failed job, a dispatch after the tag push —
+      # stops here, before anything is compiled. Only "not found" is green; a
+      # refusal or an error is UNKNOWN and red (see the script).
+      - name: version gate (the version is not yet published)
+        env:
+          GATE_USER: ${{ github.actor }}
+          GATE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bash .github/scripts/release-version-gate.sh \
+            "https://maven.pkg.github.com/${{ github.repository }}" \
+            ai.kumbuka kumbuka-guards-parent "${{ steps.meta.outputs.version }}"
+
+      # `deploy` runs the full lifecycle: the suite runs again at the tag,
+      # under the version it is published with, and what is deployed is the
+      # build that passed it.
+      - name: mvn deploy (the suite at the tag, then publish)
+        env:
+          GITHUB_ACTOR_FOR_MAVEN: ${{ github.actor }}
+          GITHUB_TOKEN_FOR_MAVEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mvn -B -ntp -Drevision=${{ steps.meta.outputs.version }} deploy
+
+  # -------------------------------------------------------------------------
+  # The GitHub release, last — so a release never points at an artefact that
+  # was not published.
+  # -------------------------------------------------------------------------
+  github-release:
+    name: github release
+    needs: [release]
+    runs-on: apollo
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: gh release create
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          if [ -z "$TAG" ] || [ "$TAG" = "$GITHUB_REF" ]; then
+            TAG="$INPUT_TAG"
+          fi
+          VERSION="${TAG#v}"
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "$TAG" \
+            --generate-notes \
+            --notes "
+          ## Maven artefacts in GitHub Packages
+
+          Published under \`ai.kumbuka\` at version \`$VERSION\` in https://maven.pkg.github.com/${{ github.repository }}, parent \`ai.kumbuka:kumbuka-guards-parent:$VERSION\`.
+
+          The kit is test-scoped: a service pins it in its own build and runs its guards in its own tests. It ships in no image.
+          "
