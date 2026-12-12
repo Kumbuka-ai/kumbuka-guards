@@ -1,0 +1,30 @@
+{
+  "tools": [
+    {
+      "name": "notes_read",
+      "description": "Reads one note.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The address of the note."
+          },
+          "view": {
+            "type": "string",
+            "description": "How much of the note to answer.",
+            "enum": [
+              "full",
+              "summary"
+            ],
+            "default": "full"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

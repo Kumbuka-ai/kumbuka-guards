@@ -1,0 +1,17 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# A departure declared from a probe that admits none: the probe must be red and say so.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.cataloguegate.bad
+settings:
+  SourceTree:
+    declaration: src/test/resources/trees/cataloguegate/bad/declaration.json
+exceptions:
+  - guard: RefusalCatalogueGuardProbe
+    target: CLAIM_HELD
+    reason: The code is worded with the next change of the texts.

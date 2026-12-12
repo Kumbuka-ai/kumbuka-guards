@@ -1,0 +1,23 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, declared with their reasons: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.refusaltype.bad
+exceptions:
+  - guard: RefusalTypeProbe
+    target: ai.kumbuka.guards.fixtures.refusaltype.bad.surface.Refused
+    reason: Folded into the surface refusal in the next step.
+  - guard: RefusalTypeProbe
+    target: ai.kumbuka.guards.fixtures.refusaltype.bad.domain.NoteService$Lost
+    reason: Never leaves the service and carries no refusal.
+  - guard: RefusalTypeProbe
+    target: ai.kumbuka.guards.fixtures.refusaltype.bad.domain.FixtureException$Reason
+    reason: The reasons move into the domain refusal with the rebuild of the kernel.
+  - guard: RefusalTypeProbe
+    target: ai.kumbuka.guards.fixtures.refusaltype.bad.surface.SurfaceException
+    reason: The surface refusal is added with the rebuild of the kernel.

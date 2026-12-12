@@ -1,0 +1,43 @@
+{
+  "tools": [
+    {
+      "name": "fixture_query",
+      "description": "A tool.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "string",
+            "enum": [
+              "id",
+              "created_at",
+              "title"
+            ]
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "part": {
+                "type": "string",
+                "enum": [
+                  "dispatch"
+                ]
+              }
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

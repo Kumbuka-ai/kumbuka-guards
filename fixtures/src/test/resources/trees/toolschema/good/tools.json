@@ -1,0 +1,67 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "fixture_query",
+        "description": "A tool.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sort": {
+              "type": "string",
+              "enum": [
+                "id",
+                "created_at",
+                "rank"
+              ]
+            },
+            "fields": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "return",
+                    "dispatch"
+                  ]
+                }
+              }
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b"
+                ]
+              }
+            },
+            "direction": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "fixture_read",
+        "description": "A tool.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "full"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}

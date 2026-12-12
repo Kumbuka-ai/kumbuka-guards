@@ -7,14 +7,19 @@
  */
 package ai.kumbuka.guards.adoption.domain;
 
+import ai.kumbuka.guards.binding.ScopePermission;
 import ai.kumbuka.guards.adoption.repository.NoteRepository;
+import io.quarkus.security.PermissionsAllowed;
 
 import java.time.Clock;
 import java.time.Instant;
 
-/** The domain service: it reads the time from the injected clock. */
+/**
+ * The domain service, the gate of every call: each method checks the
+ * permission the catalogue gives it over the scope it addresses, and reads
+ * the time from the injected clock.
+ */
 public class NoteService {
-
     private final NoteRepository notes;
     private final Clock clock;
 
@@ -23,13 +28,20 @@ public class NoteService {
         this.clock = clock;
     }
 
-    public Note read(long id) {
+    @PermissionsAllowed(value = "notes.note.read", permission = ScopePermission.class, params = "scope")
+    public Note read(String scope, long id) {
         return notes.find(id).orElseThrow(() -> new NotesException(NotesException.Reason.SCOPE_LOCKED));
     }
 
-    public Note touch(long id) {
+    @PermissionsAllowed(value = "notes.note.update", permission = ScopePermission.class, params = "scope")
+    public Note touch(String scope, long id) {
         Note note = notes.lock(id);
         note.touch(Instant.now(clock));
         return note;
+    }
+
+    @PermissionsAllowed(value = "notes.vocabulary.manage", permission = ScopePermission.class, params = "scope")
+    public int statuses(String scope) {
+        return notes.statuses();
     }
 }

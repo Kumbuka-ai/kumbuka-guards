@@ -13,6 +13,7 @@ import org.w3c.dom.Element;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -38,7 +39,25 @@ class SurefireRanTheProbesTest {
         "migrations.MigrationNamingProbe", "layers.NamingConventionProbe", "layers.PackageDirectionProbe",
         "layers.PackageStructureProbe", "layers.PayloadShapeProbe", "layers.PersistenceBoundaryProbe",
         "texts.PositivePhrasingLintProbe", "tests.RedStateAnnotationProbe", "refusals.RefusalReasonFormProbe",
-        "tests.TestTaxonomyProbe", "declaration.ToolNameProbe", "layers.ValidationPlacementProbe");
+        "tests.TestTaxonomyProbe", "declaration.ToolNameProbe", "layers.ValidationPlacementProbe",
+        // The second build order of step K2.
+        "layers.EntryPathProbe", "layers.SharedClassNamesProbe", "refusals.RefusalTypeProbe",
+        "refusals.RefusalCatchProbe", "refusals.UnmintedReferenceProbe", "refusals.RefusalCoverageProbe",
+        "permissions.PermissionConformanceProbe", "tenancy.RawSqlArchitectureProbe",
+        "tenancy.TransactionalReadArchitectureProbe", "configuration.TenancyConfigurationGuardProbe",
+        "configuration.IdentityConfigurationGuardProbe", "surface.VerbSurfaceConformanceProbe",
+        "edition.EnterpriseCatalogueAbsenceProbe", "declaration.VocabularyFormProbe",
+        "declaration.ToolSchemaProjectionProbe", "declaration.SurfaceDeclarationGuardProbe",
+        "declaration.RefusalCatalogueGuardProbe");
+
+    /**
+     * The probes with more than one test, and how many. The two conditional
+     * probes run with their condition set (the profile switches the
+     * administration surface on, names a role source, and is a service), so
+     * none of their tests is skipped: a skipped test is counted below and
+     * fails the comparison.
+     */
+    static final Map<String, Integer> TESTS = Map.of("permissions.PermissionConformanceProbe", 2);
 
     @Test
     void surefire_found_every_probe_in_the_artefact_and_ran_it_green_against_the_profile() throws Exception {
@@ -48,7 +67,8 @@ class SurefireRanTheProbesTest {
             assertThat(report).as("Surefire ran %s from the artefact and wrote its report", probe).exists();
             Element suite = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(report.toFile())
                 .getDocumentElement();
-            assertThat(Integer.parseInt(suite.getAttribute("tests"))).as("%s ran its test", probe).isEqualTo(1);
+            assertThat(Integer.parseInt(suite.getAttribute("tests"))).as("%s ran its tests", probe)
+                .isEqualTo(TESTS.getOrDefault(probe, 1));
             assertThat(suite.getAttribute("failures") + "/" + suite.getAttribute("errors") + "/"
                 + suite.getAttribute("skipped")).as("%s passed against the profile of this module", probe)
                 .isEqualTo("0/0/0");

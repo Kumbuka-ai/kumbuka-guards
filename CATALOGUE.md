@@ -27,16 +27,25 @@ planted fixture in `fixtures` on every build of the kit (ADR-0027 C10).
 - **Fixture**: the case under `fixtures`, package
   `ai.kumbuka.guards.fixtures.<case>`, with its red proof
   `<Probe without the suffix>RedProofTest`.
-- **Origin**: the service guards the probe merges. All three services carried
-  each of these guards under the name in the column, in
-  `backend/src/test/java/ai/kumbuka/<service>/architecture/` of kumbuka-memory
-  (m), kumbuka-worklist (w) and kumbuka-dispatch (d).
+- **Origin**: the service guards the probe merges, with the services that
+  carried them: kumbuka-memory (m), kumbuka-worklist (w) and kumbuka-dispatch
+  (d), each under `backend/src/test/java/ai/kumbuka/<service>/` in the
+  directory the column names (`architecture/` where it names none).
+- **Condition**: whether the probe runs for every repository of its profile or
+  only where a condition holds. A conditional probe that does not run is
+  aborted with its reason, which Surefire reports as skipped and the harness
+  as failed: it never counts as passed (see "Conditional probes" below).
 
 **Names.** Each probe keeps the name of the guard it merges, with the suffix
 `Test` replaced by `Probe`. The suffix is the kit's convention (README.md): no
 default Surefire pattern matches it, so a probe runs only where a build scans
-the artefact for it on purpose, against a profile. No probe is renamed beyond
-the suffix, none is merged with another and none is split. The helper
+the artefact for it on purpose, against a profile. Where the services carried
+one rule under different names, the probe takes the name the contract gives
+its guard or class (`TenancyConfigurationGuardProbe` for worklist's
+`TenantConfigurationGuardTest` and dispatch's `TenancyConfigurationRefusalTest`);
+where two guards check one rule, they are merged into one probe and the
+column Origin names both. The probes of the first build order are neither
+merged nor split. The helper
 `SourceTree` that all three services carried is the kit helper
 `ai.kumbuka.guards.statics.SourceTree`, and no probe.
 
@@ -66,19 +75,95 @@ the suffix, none is merged with another and none is split. The helper
 | `declaration.ToolNameProbe` | C4.2 | In the declaration the build writes, every REST name is a verb, every identity and call is `<service>_<rest name>`; the tool list of the service equals the identities, each once; where a catalogue is set, both equal it. | `toolNames` (default `adapter.mcp.McpTools#names`), `catalogue`; `SourceTree.declaration` | yes: the identity or tool name | `toolname` | `ToolNameTest` m, w, d |
 | `layers.ValidationPlacementProbe` | C1.2 (with C1.3) | Bean Validation constraints, as written in the main sources, only in `adapter.payload` and `adapter.mcp`; none whose arguments name a scope, selector, vocabulary, term or axis. | none | yes: the class (fully qualified) | `validation` | `ValidationPlacementTest` m, w, d |
 
+## Probes of the second build order of step K2
+
+| Probe | Contract rule | What it checks | Settings | Departures | Condition | Fixture | Origin |
+|---|---|---|---|---|---|---|---|
+| `layers.EntryPathProbe` | C1.1, C1.6, C4.8 | No class of `surface` but `VerbSurface` and `AdministrationSurface` makes a call (depends on a `domain` class named `…Service` or on an entry class); no adapter depends on such a class; no class of `adapter.mcp` depends on `AdministrationSurface`; `VerbSurface` is present. Read from the compiled dependencies, nested classes as their top-level class. | none | yes: `surface.X`, `adapter.….Y -> surface.X` | none | `entrypath` | `EntryPathTest` w, d (w's three statements) |
+| `layers.SharedClassNamesProbe` | C2.4, C9.3 | Every class of C2.4 and the tenancy template of C19.1 is present by its simple name, nested classes included; `AdministrationSurface` where the profile keeps scope vocabulary; `KeysetClause` in `repository`. | reads `VerbSurfaceConformanceProbe.administrationSurface` | yes: the simple class name | `AdministrationSurface` only with the switch | `sharedclasses` | `SharedClassNamesTest` d |
+| `refusals.RefusalTypeProbe` | C8.1 | Exactly two exception types exist in the main tree: `domain.<Service>Exception` (the service name in upper camel case) with its nested enum `Reason`, and `surface.SurfaceException`; every other type assignable to `Throwable`, nested ones included, is a third. | none | yes: the class (fully qualified) | none | `refusaltype` | `RefusalTypeTest` d |
+| `refusals.RefusalCatchProbe` | C8.2 | No catch clause outside `adapter.rest.RefusalMapper` and `adapter.mcp.McpAdapter` names `<Service>Exception`, `SurfaceException`, `RuntimeException`, `Exception` or `Throwable`; multi-catch read type by type; comments and literals left out. | none | yes: the class (fully qualified, top level); the tenancy aspect is a declared departure, not a granted one | none | `refusalcatch` | `RefusalCatchTest` d |
+| `refusals.UnmintedReferenceProbe` | C8.3 | `surface.UnexpectedFailures` exists and draws the reference itself (`UUID.randomUUID`); every bare factory of the envelope the profile names is called by the mint and by no class but the mint and its own. | `bareFactories` (`Class#method`, default none) | no: C8.3 holds for every service | none | `unminted` | `UnmintedReferenceTest` d |
+| `refusals.RefusalCoverageProbe` | C8.8 | Every constant of `surface.RefusalCode` is raised by the marked test (read by the profile's pattern) or registered with the test that raises it; a registered code the marked test raises, a registered test that does not name its code, and a registered code the service does not declare are reported. | `marked`, `marker`, `raised` (required), `elsewhere` (`CODE=path`), `minimumRaised` (default 1) | yes: the code no call raises, with its reason (REA-0010 D45) | none | `refusalcoverage` | `RefusalCoverageTest` m, d |
+| `permissions.PermissionConformanceProbe` | ADR-0053, DEC-0052, DEC-0054 (contract: "permission before object rules", under C8.7) | Gate half: every public method of the profile's gates carries `@PermissionsAllowed` with exactly one permission (`name:action` names `name`), the permission of its row, a permission of the service, checked as `ScopePermission` over the scope parameter; every row has its method. Role half: the role source grants each role of the table exactly its row, every role of `rolesWithoutPermission` nothing, and maps no other role. | `gates`, `catalogue` (`Gate.method=permission`, required), `scopeParameter` (default `scope`), `roleSource`, `roles` (`role=permission …; …`), `rolesWithoutPermission` | gate half yes: `Gate.method`, `Gate.method scope`; role half no | role half only with `roleSource` | `permissions` | `PermissionConformanceTest` d; `FacadeConformanceTest` m, w (merged: the same rule over the class every call passes); `PermissionCatalogueTest` m, w (role half) |
+| `tenancy.RawSqlArchitectureProbe` | C17.2 (with C17.1, C19.4) | Raw SQL (`createNativeQuery`, `getConnection`, `createStatement`, `prepareStatement`) runs in a class bound by `tenancy.TenantBound` (class or method, read from the compiled class); native SQL lives in `repository` or the two tenancy classes of C17.1, which need no binding; every class with native statements is declared with its count and reason. | none | yes: `<class> native <count>` (the reason of C17.2), `<class> outside repository`, `<class> unbound` | none | `rawsql` | `RawSqlArchitectureTest` m, w, d (`tenancy/`) |
+| `tenancy.TransactionalReadArchitectureProbe` | C19.3 | Every public instance method of a `tenancy.TenantBound` class that declares an `EntityManager` field carries `jakarta.transaction.Transactional`, on itself or the class. | `minimumClasses` (default 1) | yes: `<class>.<method>` | none | `txread` | `TransactionalReadArchitectureTest` m, w, d (`tenancy/`) |
+| `configuration.TenancyConfigurationGuardProbe` | C19.2 (with C19.1) | Every key of `keys` is set in the main configuration, in any profile, to nothing but `${<VARIABLE>}` (no value, no default, no sentinel); the file names the variable; `tenancy.TenancyConfigurationGuard` exists and runs at the start (`@Observes StartupEvent` or `@Startup`). | `keys` (default `<service>.tenant-id`) | no: C19.2 holds for every service | none | `tenancyconfig` | `TenancyConfigurationGuardTest` m, `TenantConfigurationGuardTest` w, `TenancyConfigurationRefusalTest` d (`tenancy/`; the shipped-file half) |
+| `configuration.IdentityConfigurationGuardProbe` | C15.1, C15.2 | `quarkus.oidc.token.principal-claim` is `sub` in every profile; `quarkus.oidc.token.audience` is set from `<SERVICE>_OIDC_AUDIENCE`; `surface.IdentityConfigurationGuard` exists and runs at the start. | none | no: C15.2 holds for every service | none | `identityconfig` | `IdentityConfigurationGuardTest` m, w, d (`surface/`; the shipped-file half) |
+| `surface.VerbSurfaceConformanceProbe` | C1.6, C3.5 | Closure and coverage: every JAX-RS route of the compiled classes is a route of `verb-surface.tsv` (rows of `routeClasses`) or `administration-surface.tsv`, and every declared route is built; administration routes under `/api/{scope}/admin/`, verb routes not; `AdministrationSurface` present. | `administrationSurface` (the switch), `verbSurface`, `administrationDeclaration` (defaults `src/test/resources/…`), `routeClasses` (default `binding, extension`), `minimumRoutes` (default 1) | no: the contract closes the routes against both files | only with `administrationSurface: true`; red, not skipped, where the service carries `AdministrationSurface` without the switch | `verbsurface` | `VerbSurfaceConformanceTest` w (`surface/`; the static closure of both files) |
+| `edition.EnterpriseCatalogueAbsenceProbe` | DEC-0060/C11 (with C1; ADR-0018/C12) | The community code names neither enterprise type of the control field catalogue: no Java literal `"record"`/`"versioned_ref"` and no `versioned_ref` at all, no SQL literal in the migration lines, no type named in a bundle text (`argument`/`value` texts, and entries that list the types by naming `secret_ref`; "on record" is prose). | `MessageBundleProbe.messages` | no: C11 holds for every community build | only for profile `service`; skipped for `edition` and `router` | `edition` | `EnterpriseCatalogueAbsenceTest` d |
+| `declaration.VocabularyFormProbe` | C7.6 | Every `values` entry of every argument of the declaration the build writes, the members of `items` at every depth and a textual `default` of such an argument, is `[a-z0-9]+(-[a-z0-9]+)*`; for the arguments of `namingMembers` the member form or a member path (`fields.<name>`). | `namingMembers` (default `sort`), `minimumValues` (default 1); `SourceTree.declaration` | yes: `<call> <argument>: '<value>'` | none | `vocabulary` | `VocabularyFormTest` m, d |
+| `declaration.ToolSchemaProjectionProbe` | C4.7 | For every argument with `values`, the tool named by the call's identity carries the property (top level, or under `fields` by `placement`); where it enumerates (`enum`, or `items.enum`), it enumerates exactly the declared values; a call without a tool is reported. Public as `omissions` for a black-box probe. | `SourceTree.declaration`, `SourceTree.tools` (default `target/tools.json`) | no: C4.7 holds for every service | none | `toolschema` | `ToolSchemaProjectionTest` w, d |
+| `declaration.SurfaceDeclarationGuardProbe` | C5.6 | The declaration the build writes has distinct call names, a description for every call and argument, no call description over the budget, every refusal declared under `reasons`; `surface.DeclarationGuard` exists and runs at the start. | `descriptionBudget` (default 500); `SourceTree.declaration` | no: C5.6 holds for every service | none | `surfacedecl` | `SurfaceDeclarationGuardTest` m, w, d (`surface/`; the rule over the served document) |
+| `declaration.RefusalCatalogueGuardProbe` | C8.5 | Every constant of `surface.RefusalCode` has a reason in the declaration with a `message_pattern`, at least one message, no blank template and a remedy; `surface.RefusalCatalogueGuard` exists and runs at the start. | `SourceTree.declaration` | no: C8.5 holds for every service | none | `cataloguegate` | `RefusalCatalogueGuardTest` w, d (`surface/`) |
+
+The four probes of the package `declaration` read the files the build writes
+from the running application and run in the execution
+`kumbuka-guards-declaration`, with the two of the first build order. All
+other probes of this table run in `kumbuka-guards`.
+
+## Conditional probes
+
+Two probes, and one half of a third, run only where a condition holds:
+
+- `surface.VerbSurfaceConformanceProbe` runs where the profile sets
+  `settings.VerbSurfaceConformanceProbe.administrationSurface: true`, which a
+  service that keeps scope vocabulary through an administration surface sets
+  (C1.6). The same switch adds `AdministrationSurface` to the names of
+  `SharedClassNamesProbe`. A service that carries `surface.AdministrationSurface`
+  and does not set the switch is red, not skipped.
+- `edition.EnterpriseCatalogueAbsenceProbe` runs where the profile is
+  `service`, the community repository of a service. Against `edition`, an
+  enterprise edition repository that carries the enterprise part by design,
+  and `router`, which keeps no catalogue, it does not run.
+- The role half of `permissions.PermissionConformanceProbe` runs where the
+  profile names a role source under `roleSource`.
+
+Where the condition does not hold, the test is aborted with the reason
+(`Assumptions`), which Surefire reports as skipped with that reason and the
+kit's harness as failed: a probe that does not run is never reported as
+passed. The red proof of each conditional probe has a case with the
+condition not set.
+
+## Classified, not probed here
+
+The candidates of the second build order that are no probe of this kit, and
+where each belongs. (b) stays in the service: it checks the service's own
+surface or vocabulary. (c) is a unit test of production code every service
+carries as a copy: it belongs to the canonical sources and their drift probe
+(step K4). (d) needs the running application or its database: it belongs to
+the black-box probes (step K3).
+
+| Candidate | Services | Class | Target | Why |
+|---|---|---|---|---|
+| `SelectorTableAccessTest` | w | b | the service | Holds worklist's one write of a table it keeps for an image rollback, until its contraction release. |
+| `RefusalCodeTest` | d | b | the service | Holds which kernel reasons of dispatch are told under which code. |
+| `CallerActorTest` | m, d | b | the service | Unit test of the service's own derivation of the actor from the identity, with its own codes. |
+| `RouterFormTest` | m | b | the service | Holds memory's answer shapes against the shapes the router names for memory. |
+| `VocabularyPermissionTest` | w | b | the service | Holds worklist's doors of the administration surface against its roles. |
+| `InterimRolePermissionsTest` | d | b | the service | Holds dispatch's interim role source (an identity augmentor), which has not the form of the role half of `PermissionConformanceProbe`; it ends with the resolver of REA-0013 S6. |
+| `VerbSurfaceConformanceTest`, the service-specific part | w | b | the service | The colon verbs of its routing table, the count and classes of its verbs, its query selector and its tool list against its own verb set. The closure of both files is `VerbSurfaceConformanceProbe`. |
+| `DeclarationVersionTest` | m | c | K4 | Unit test of `CanonicalJson`, the canonical form of the declaration's version (C5.3), which every service carries as an identical class. |
+| `PermissionRefusalTest` | w | d | K3 | The code a permission refusal answers with (C8.7, REQ-0017) is decided by a class every service builds its own way; the kit probes it on the wire. |
+| `TenancyConfigurationGuardTest` m, `TenantConfigurationGuardTest` w, `TenancyConfigurationRefusalTest` d, the refusal cases | m, w, d | c | K4 | Unit tests of `TenancyConfigurationGuard`, a class of the tenancy template (C19.1). The shipped-file half is `TenancyConfigurationGuardProbe`. |
+| `IdentityConfigurationGuardTest`, the refusal cases | m, w, d | b | the service | Unit tests of the service's own start check refusing a wrong claim and an absent audience. The shipped-file half is `IdentityConfigurationGuardProbe`. |
+| `SurfaceDeclarationGuardTest`, the refusal cases | m, w, d | b | the service | Unit tests of the service's own `DeclarationGuard` against planted documents, through its own API. The rule over the served document is `SurfaceDeclarationGuardProbe`. |
+| `RefusalCatalogueGuardTest`, the refusal cases | w, d | b | the service | Unit tests of the service's own catalogue check. The rule over the served catalogue is `RefusalCatalogueGuardProbe`. |
+| `BundleKeyTest` | d | a | probed already | Every key of a bundle has its method and every method its key: `texts.MessageBundleProbe` of the first build order holds both directions. |
+| `RemedyWordingTest` | m | a | probed already | Every remedy is an instruction: `texts.PositivePhrasingLintProbe` reads `remedy.properties` with a word list that holds every word of this test's list. |
+
+Out of this order by its own terms: `SharedCodeTableTest` (m, d) and
+`TenancyTemplateDriftTest` (d) are drift probes of canonical sources (K4).
+
 ## Running order in a service
 
 All probes run in the Surefire execution `kumbuka-guards` in the `test` phase,
-except the two of the package `declaration`, which read the declaration the
-build writes and run in `kumbuka-guards-declaration` after the integration
-tests (README.md, "How a service uses it").
+except the six of the package `declaration`, which read the declaration (and
+the tool list) the build writes and run in `kumbuka-guards-declaration` after
+the integration tests (README.md, "How a service uses it").
 
 ## Still to come
 
-The second build order of step K2 adds the guards that only some services
-carry (among them `EntryPathTest`, `SharedClassNamesTest`,
-`RefusalCoverageTest`, `VocabularyFormTest`, the permission guards,
-`ToolSchemaProjectionTest`, the guards under `tenancy/` and `surface/` and the
-static tests under `contract/`). Steps K3 to K5 add the black-box probes, the
-canonical sources with their drift guard, and switch the guard column of the
-contract to the classes of this catalogue.
+Steps K3 to K5 add the black-box probes, the canonical sources with their
+drift probe, and switch the guard column of the contract to the classes of
+this catalogue.
