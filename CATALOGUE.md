@@ -17,7 +17,8 @@ planted fixture in `fixtures` on every build of the kit (ADR-0027 C10).
 - **Module**: the artefact the probe ships in. The probes of step K2 are in
   `kumbuka-guards-static`, package `ai.kumbuka.guards.statics` and the
   subpackage named in the probe column; the black-box probes of step K3 are in
-  `kumbuka-guards-probes`, package `ai.kumbuka.guards.probes.wire`.
+  `kumbuka-guards-probes`, package `ai.kumbuka.guards.probes.wire` (first
+  build order) and `ai.kumbuka.guards.probes.isolation` (second build order).
 - **Settings**: the keys the probe reads under `settings.<Probe>` of the
   profile. A key it does not read is refused. Paths of the module are read from
   `settings.SourceTree` (see README.md).
@@ -157,12 +158,75 @@ black-box form would need.
 | `contract/DeclarationConformanceIT` m, `surface/DeclarationConformanceIT` w, `contract/DeclarationConformanceIT` d | m, w, d | b | the service | Holds the declaration against the service's own contract copy or catalogue: its tool list, descriptions, arguments, reasons and next steps. The rules every service shares are probed already: names and identities (`ToolNameProbe`), the projection (`ToolSchemaProjectionProbe`, `McpProtocolProbe`), the shape (`DeclarationShapeProbe`, `DeclarationAccessProbe`). |
 | `contract/DeclarationEndpointIT` | m, d | b | the service | The counter-probe of ADR-0039 against the service's own transcription. Its shared part -- the version as `sha256:` and the one path -- is in `DeclarationAccessProbe`. |
 | `contract/DeclarationFileIT` | m, w, d | b | the service | Writes the release artefact of the declaration from the running service to the path Failsafe names and holds it byte for byte against the endpoint: the service's own release mechanics. The `ETag` equal to the version is in `DeclarationAccessProbe`. |
-| `contract/CheckOrderConformanceIT`, the lock and permission cases | m, w, d | c | K3, second order | Which refusal a write to a locked scope answers depends on the roles a caller holds in the service's data and on the permission check. |
-| `surface/SurfaceHeaderIT`, the case of a caller with read permissions only | m, w, d | c | K3, second order | Rests on a caller whose roles grant reading alone. |
+| `contract/CheckOrderConformanceIT`, the lock and permission cases | m, w, d | c | probed in the second order | Which refusal a write to a locked scope answers depends on the roles a caller holds in the service's data and on the permission check: `isolation.PermissionBeforeLockProbe`. |
+| `surface/SurfaceHeaderIT`, the case of a caller with read permissions only | m, w, d | c | probed in the second order | Rests on a caller whose roles grant reading alone: `isolation.ReadOnlySurfaceHeaderProbe`. |
 | `contract/IdempotencyIT`, the expiry after 24 hours | m, w, d | d | not built | Needs the ledger's rows set back or a settable clock. A black-box form needs a declared test clock of the service, which no service has; the fixture service could carry one, a service could not without a hook in its product code. |
 | `domain/ConflictTokenIT`, two writes in one microsecond and a clock set back | m, w, d | d | not built | Needs the service's clock held still or set back. A black-box form needs the same declared test clock. The wire part is `ConflictTokenProbe`. |
 | `contract/SerialisationIT`, an instant finer than a microsecond | m, w, d | d | not built | Asks the service's own mapper in the process; the store keeps microseconds, so no answer carries a finer instant from outside. |
 | `contract/UnexpectedFailureIT`, the failing commit and the failing second read | m, d | d | not built | Planted with CDI alternatives in the process. The answer and the log line of an unexpected failure are probed by `UnexpectedFailureProbe` with the database stopped. |
+
+## Black-box probes of the second build order of step K3
+
+The probes of tenant isolation, row level security, the database roles of the
+service and its migrations, package `ai.kumbuka.guards.probes.isolation`,
+and the permission cases the first build order left to it. Like the wire
+probes, every one starts the image the profile names, with its environment
+and the tokens of `settings.Identity`. The probes of the database read, beside
+it, the database that image migrated at its start (README.md, "The database
+probes"): as the superuser of the database container and as the service's
+roles assumed from there, with the settings of `settings.Database`, which every
+one of them reads and which are listed only where a probe reads a key beyond
+the defaults. The runtime role is derived from the service's sessions, the
+migrator from the migration history; neither comes from the profile.
+
+Each red proof runs the probe three times against the fixture service, as in
+the first build order: with its defect, sound, and with a departure declared.
+Where a probe admits a departure (per table), the declared case names a table
+that does not depart, and the probe must report the departure that no longer
+exists.
+
+| Probe | Contract rule | What it checks | Settings | Fixture keys | Departures | Condition | Fixture case | Origin |
+|---|---|---|---|---|---|---|---|---|
+| `isolation.ScopeIsolationProbe` | ADR-0006 C7, C1.3, C8.4, REQ-0017 | The writer lays down an object in the visible scope. The member of the tenant whom the fixture grants nothing reads it, changes it, removes it where the fixture names a removal, and lists the scope, REST and MCP: `NOT_FOUND`, the REST body byte for byte that of an absent address. The writer's listing of the scope, every page, holds the object and no address outside the scope. | none | `scopes.visible`, `addresses.absent`, `create`, `read`, `update`, `list`, `remove` where named | no: the visibility of a scope is the platform's answer for every service | none | `scope-open`: a scope visible to every member of the tenant | `surface/IsolationIT` m, `surface/ScopeIsolationIT` w, d (the shared part, merged; the scope kinds are the services') |
+| `isolation.ForeignTenantCursorProbe` | C9.1 (ADR-0049: the cursor bound to the technical identity of its scope), C19.4 | A second container of the image on the same database, bound to the other tenant (`{tenant.a}` and `{tenant.b}` exchanged) and the issuer of its realm. The writer's cursor of the visible scope, presented by the member of the other tenant on that container for the scope it sees there: `CURSOR_FOREIGN`, 400 on REST, no object, both surfaces. Control: the member's own cursor opens its next page. | none | `scopes.visible`, `scopes.invisible`, `create`, `list` | no | none | `cursor-unbound`: a cursor that binds neither tenant nor scope | `surface/ForeignTenantCursorIT` m |
+| `isolation.RowLevelSecurityProbe` | C19.4, ADR-0001 C1 | Every table of the schemas carrying the tenant column: row level security enabled and forced, at least one policy. Both halves: the table holds rows of both tenants; the runtime role bound to each tenant (transaction-local) sees exactly that tenant's rows, as many as the superuser counts; the owner bound to tenant A sees exactly A's rows, which only `FORCE` makes so; a copy of a row it sees, written under the binding of A with B in the tenant column, is refused (`42501`). | `Database` | `database.after`: rows of both tenants in every tenant-bound table | yes: the table, `schema.table` | none | `rls-not-forced`: row level security on the notes not forced | `tenancy/RowLevelSecurityProbeIT` m, w, d and `tenancy/TaskTagRowLevelSecurityProbeIT` d (merged: one probe over every tenant-bound table; the red halves of the services, policy dropped and switched off, become the fixture's defects) |
+| `isolation.FailClosedProbe` | C19.4 (the `NULLIF` of its predicate), ADR-0006 C8, C9 | Every tenant-bound table, as the runtime role: no row seen on a session where the binding was never set, none under the empty binding, a write under the empty binding refused; and, the second half on the same table, bound to tenant A, its rows seen, at least one, as many as A holds. | `Database` | `database.after`: rows of tenant A | yes: the table, `schema.table` | none | `binding-open`: a policy that lets an unbound session read every note | `tenancy/FailClosedProbeIT` m, w, d (the SQL halves; the ORM half is classified below) |
+| `isolation.TenancyCompletenessProbe` | C19.4, ADR-0001 C1 | Every table of the schemas but the migration history, read from the catalogue: carries the tenant column, row level security enabled and forced, at least one policy; `USING` and `WITH CHECK` of every policy name the tenant column and the binding variable (a policy for `SELECT` or `DELETE` takes no `WITH CHECK`; its `USING` is held). | `Database` | none | yes: the table, `schema.table` | none | `table-unbound`: a migration adds a table without tenant column and policy | `tenancy/TenancyCompletenessIT` w, d |
+| `isolation.ServiceRoleConformanceProbe` | C19.4, ADR-0005 C1, ADR-0006 C1, C2, C11 | The runtime role is not the migrator; no superuser, no `BYPASSRLS`, `CREATEROLE` or `CREATEDB`; owns no relation, sequence or schema anywhere; on every relation outside the service's schemas (the probe's own schema aside) it holds exactly the privileges `database.grants` names, nothing on any other. A role the profile names under `Database.runtimeRole` or `migratorRole` that differs from the derived one is reported. | `Database.runtimeRole`, `Database.migratorRole` (optional) | `database.grants` (the relations outside the schemas: the published contract) | no | none | `runtime-owner`: the pool connects as the migrator (planted by the profile) | `boundary/ServiceRoleConformanceIT` m, w, d |
+| `isolation.ServiceRolePrivilegeProbe` | C19.4, ADR-0005 C2, C3, C4, C7, C8 | For every table and view of the schemas, the table privileges of the runtime role (`has_table_privilege` over the seven privileges) equal `database.grants`, in both directions; nothing on the migration history whatever the fixture names; a relation the fixture names in the schemas that the database lacks is reported; USAGE and no CREATE on every schema, which the migrator owns. | `Database` | `database.grants` | no | none | `grant-excess`: TRUNCATE granted on the notes | `boundary/ServiceRolePrivilegeIT` m, w, d (table privileges; the column privileges of dispatch are classified below) |
+| `isolation.MissingGrantProbe` | ADR-0001 C1, C2, ADR-0006 C8, C11, C8.3 | On a service of its own. Every relation outside the schemas on which the runtime role holds nothing, a table of the probe's own among them so that the measurement is never empty: its read is refused with `42501`. No role but the runtime role and the migrator holds a privilege on a relation of the schemas (superusers and `pg_*` aside). With every privilege of the runtime role revoked: a read and a list answer `UNEXPECTED_FAILURE` 500 on REST and a tool error of that code on MCP, never an empty page or `NOT_FOUND`. | `Database` | `database.grants`, `scopes.visible`, `create`, `read`, `list` | no | none | `grant-swallowed`: a refused grant answered as nothing there | `boundary/MissingGrantProbeIT` m, w, d (the rule; the neighbour table and the provider role are facts of the services' substrate, which the probe reads from the catalogue) |
+| `isolation.ServiceRoleAttributeGuardProbe` | C19.4, ADR-0001 C1, ADR-0005 C5 | Three starts against a database container of their own, prepared before the image starts: the runtime role created ahead and administered by the migrator, carrying neither attribute: the image becomes ready (control); carrying `BYPASSRLS`, carrying `SUPERUSER`: the image does not become ready. | `Database` | `database.before` (creates the roles) | no | none | `runtime-attribute-unchecked`: the migration does not check the runtime role | `boundary/ServiceRoleAttributeGuardIT` m, w |
+| `isolation.MigratorAttributeProbe` | ADR-0005 C2, C5, ADR-0006 C10, C19.4 | Every installer of the migration history is no superuser and carries no `BYPASSRLS`; the migrator owns every table and view of the schemas; every view carries `security_invoker` or is owned by a role row level security binds. Two starts against a database of their own with the migrator given `BYPASSRLS`, then `SUPERUSER`: the image does not become ready. | `Database` | `database.before` | no | none | `migrator-unchecked` and `view-definer`, with the probe fixture `kumbuka-guards-probe-exempt-migrator.yaml`, whose migrator carries `BYPASSRLS` | `tenancy/MigratorAttributeProbeIT` d (and its store-line counterpart `tenancy/StoreLineRoleProbeIT` d), the ownership clauses of `tenancy/ColdStartIT` and `boundary/ServiceRolePrivilegeIT` m, w, d |
+| `isolation.ColdStartProbe` | C18.1, C18.2, C24.1, ADR-0005 C2 | Against a database container of its own holding only what `database.before` lays down: the image becomes ready; the history holds a versioned migration and no failed one; every schema exists and is owned by an installer of the history. A second container on the same database becomes ready and leaves the history as it was. Takes the probe fixture alone, so that a failing start is its finding. | `Database` | `database.before` | no | none | `cold-start`: the migration does not create its schema | `tenancy/ColdStartIT` m, w, d (the count of migration files and the named tables stay in the services) |
+| `isolation.MigrationCallbackWitnessProbe` | C18.1, C19.4 | Before the image starts against a database of its own, an event trigger records role and binding of every DDL command. Every command the migrator ran inside a migration (schema creation and migration history aside) saw the tenant the service is bound to; at least one is witnessed. | `Database` | `database.before` | no | none | `callback-unbound`: the callback binds no tenant | `tenancy/MigrationCallbackWitnessIT` m, w, d (black-box: a witness in the database instead of a test migration) |
+| `isolation.PermissionBeforeLockProbe` | C8.7 ("Permission before object rules"), C1.3 | In the locked scope the writer and the reader see: a create by the reader answers `SCOPE_READ_ONLY` 403, by the writer `SCOPE_LOCKED` 409, both surfaces. | `Identity.readerRoles` for a service that reads roles from the token | `scopes.locked`, `create` | no | the fixture must name `scopes.locked`; without it the probe fails naming the key | `lock-first`: the lock decided before the permission | `contract/CheckOrderConformanceIT`, the lock and permission cases m, w; the lock cases of `surface/ScopeIsolationIT` w, d |
+| `isolation.ReadOnlySurfaceHeaderProbe` | C14.4 (ADR-0034), C8.7 | The reader creates in the visible scope and changes the writer's object there, REST without and with `Kumbuka-Surface: assistant`: one status and one code, a permission refusal; `data.attempted` the REST name, then the tool name; the bodies otherwise equal; nothing laid down or changed. | `Identity.readerRoles` | `scopes.visible`, `create`, `update`, `read`, `list` | no | none | `read-only-header`: the read-only permission unchecked under the header | `surface/SurfaceHeaderIT`, the case of a caller with read permissions only, m |
+| `isolation.PermissionRefusalProbe` | C8.7 (rows `SCOPE_READ_ONLY`, `ROLE_INSUFFICIENT`, the 403 class), REQ-0017, C15.3 | The reader's create, change and removal in the visible scope: `SCOPE_READ_ONLY` 403, a message, nothing under `data` but `attempted`, both surfaces. The identity without a permission of the service: `NOT_FOUND`. Nothing laid down or changed. | `Identity.readerRoles` | `scopes.visible`, `create`, `update`, `read`, `list`, `remove` where named | no | none | `refusal-code`: a reader refused with `ROLE_INSUFFICIENT` | `surface/PermissionRefusalTest` w (the code on the wire; the unit test of the service's class stays with it) |
+
+The red proof of `MigratorAttributeProbe` has a fourth case: against the
+defect `view-definer`, the finding names the view read with the rights of a
+migrator carrying `BYPASSRLS`.
+
+### Classified, not probed in step K3's second build order
+
+The candidates of this build order that are no probe of it. (b) stays in the
+service: its tables, its migration line, its cutover, its own vocabulary.
+(c) is a unit test of a class of the tenancy template (C19.1): it belongs to
+the canonical sources of step K4. (d) is decidable only with a hook in the
+process; the column Why names what a black-box form would need.
+
+| Candidate | Services | Class | Target | Why |
+|---|---|---|---|---|
+| `surface/CheckOrderProbeIT` | w | a, b | probed already; the service | An invisible scope answers `NOT_FOUND` however broken the call: `wire.CheckOrderConformanceProbe`. Worklist's colon verbs, selector vocabulary and depth checks are its own. |
+| `tenancy/FailClosedProbeIT`, the ORM half | m, w, d | b | the service | The ORM filter that isolates on its own with the policy off is a construction of the services, not a rule of the contract (ADR-0001 C1 builds isolation from policies and absent grants). A black-box form exists -- the policy switched off by the superuser on a service of its own, the list read on the wire -- and is the service's to keep where it relies on that layer. |
+| `tenancy/TenantBindingEdgeCaseIT` | m, w, d | c | K4 | Unit tests of `TenantContext`, `TenantDatabaseBinding`, the Hibernate tenant resolver, `TenantMigrationCallback` and the tenant converter: classes of the tenancy template. Its one read under a binding is measured by `isolation.RowLevelSecurityProbe` and `isolation.ScopeIsolationProbe`. |
+| `tenancy/MigrationCallbackWitnessIT`, a binding that cannot be applied | m | d | not built | Hands the callback a closed connection. A black-box form would need the database to refuse `set_config` for the migrator alone, which no role attribute does. |
+| `boundary/ServiceRolePrivilegeIT`, the column privileges | d | b | the service | The table privileges are `isolation.ServiceRolePrivilegeProbe`; which columns of a table the runtime role may update is the service's fact, and the kit holds no column grants in the fixture. |
+| `tenancy/ItemAddendumIsolationIT`, `ItemCriterionIsolationIT`, `ItemDomainIsolationIT`, `ItemFulfilmentIsolationIT`, `ItemTagIsolationIT` | w | b | the service | Isolation of worklist's tables through its domain services, append-only tables by grant. The shared rules -- forced policies, both halves, the enumerated grants -- are measured on every table by the probes above. |
+| `tenancy/*TenancyIT`, `domain/TaskTenancyIT` | d | b | the service | The ORM filter and the policy on dispatch's tables through its services. |
+| `tenancy/PlatformDefaultRowIT` | m | b | the service | Memory's platform default row, readable by every tenant: a departure from `RowLevelSecurityProbe`, `FailClosedProbe` and `TenancyCompletenessProbe`, declared in memory's profile with its reason. |
+| `CheckConstraintProbeIT`, `AcyclicityProbeIT`, `ListingIndexIT`, `MigrationSurvivalIT` | m | b | the service | Memory's constraints, its supersedes trigger, its listing indexes and its migration line. |
+| `tenancy/StoreLine*IT`, `Cutover*IT`, `UpgradeFromOwnedSchemaIT` | d | b | the service | Dispatch's store line, its cutover from the old line and its legacy upgrade. The refusal of an exempt migrator on the store line is `isolation.MigratorAttributeProbe`. |
 
 ## Conditional probes
 
@@ -208,7 +272,7 @@ the black-box probes (step K3).
 | `InterimRolePermissionsTest` | d | b | the service | Holds dispatch's interim role source (an identity augmentor), which has not the form of the role half of `PermissionConformanceProbe`; it ends with the resolver of REA-0013 S6. |
 | `VerbSurfaceConformanceTest`, the service-specific part | w | b | the service | The colon verbs of its routing table, the count and classes of its verbs, its query selector and its tool list against its own verb set. The closure of both files is `VerbSurfaceConformanceProbe`. |
 | `DeclarationVersionTest` | m | c | K4 | Unit test of `CanonicalJson`, the canonical form of the declaration's version (C5.3), which every service carries as an identical class. |
-| `PermissionRefusalTest` | w | d | K3 | The code a permission refusal answers with (C8.7, REQ-0017) is decided by a class every service builds its own way; the kit probes it on the wire. |
+| `PermissionRefusalTest` | w | d | probed in K3 | The code a permission refusal answers with (C8.7, REQ-0017) is decided by a class every service builds its own way; the kit probes it on the wire: `isolation.PermissionRefusalProbe`. |
 | `TenancyConfigurationGuardTest` m, `TenantConfigurationGuardTest` w, `TenancyConfigurationRefusalTest` d, the refusal cases | m, w, d | c | K4 | Unit tests of `TenancyConfigurationGuard`, a class of the tenancy template (C19.1). The shipped-file half is `TenancyConfigurationGuardProbe`. |
 | `IdentityConfigurationGuardTest`, the refusal cases | m, w, d | b | the service | Unit tests of the service's own start check refusing a wrong claim and an absent audience. The shipped-file half is `IdentityConfigurationGuardProbe`. |
 | `SurfaceDeclarationGuardTest`, the refusal cases | m, w, d | b | the service | Unit tests of the service's own `DeclarationGuard` against planted documents, through its own API. The rule over the served document is `SurfaceDeclarationGuardProbe`. |
@@ -225,13 +289,13 @@ All static probes run in the Surefire execution `kumbuka-guards` in the
 `test` phase, except the six of the package `declaration`, which read the
 declaration (and the tool list) the build writes and run in
 `kumbuka-guards-declaration` after the integration tests. The black-box probes
-of the package `wire` run in the Failsafe execution `kumbuka-guards-probes` in
-the `integration-test` phase, against the image (README.md, "How a service
-uses it").
+of the packages `wire` and `isolation` run in the Failsafe execution
+`kumbuka-guards-probes` in the `integration-test` phase, against the image and
+the database it migrated (README.md, "How a service uses it").
 
 ## Still to come
 
-Step K3 adds the black-box probes of isolation, row level security, the
-service roles and the migrations in its second build order. Steps K4 and K5
-add the canonical sources with their drift probe, and switch the guard column
-of the contract to the classes of this catalogue.
+Step K3 is complete: its two build orders carry the black-box probes of the
+wire and of isolation, row level security, the database roles and the
+migrations. Steps K4 and K5 add the canonical sources with their drift probe,
+and switch the guard column of the contract to the classes of this catalogue.

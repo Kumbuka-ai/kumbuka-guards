@@ -58,7 +58,7 @@ pins, run green against it.
 | Part | What it is |
 |---|---|
 | **Static guards** | Architecture, reflection and source checks (package direction, naming, clock usage, log facades, native SQL, test taxonomy), parameterised per service by a guard profile instead of being copied into it. |
-| **Conformance probes** | Black-box tests that start the service image with Testcontainers (PostgreSQL, Keycloak) and drive it through its own declaration at `GET /api/declaration`: check order, conflict tokens, idempotency, serialisation, MCP protocol, tenant isolation. |
+| **Conformance probes** | Black-box tests that start the service image with Testcontainers (PostgreSQL, Keycloak) and drive it through its own declaration at `GET /api/declaration`: check order, conflict tokens, idempotency, serialisation, MCP protocol, tenant isolation; and that read the database the image migrated: row level security, the database roles and their grants, the migrations. |
 | **Canonical templates** | The code that must be byte-identical in every service (the tenancy template, the log facades, paging, the shared refusal code table), with checksums. Services copy these sources; a drift guard compares each copy against the kit. |
 | **Profiles** | `service` for the domain services, `router` for the platform router, `edition` for the enterprise edition repositories. |
 | **Service skeleton** | The starting point of a new service, with the complete guard set in place. |
@@ -250,8 +250,9 @@ run at all.
 
 ### The black-box probes: Failsafe scans the probes artefact
 
-The black-box probes in `kumbuka-guards-probes`, package
-`ai.kumbuka.guards.probes.wire`, measure the service as a caller sees it:
+The black-box probes in `kumbuka-guards-probes`, packages
+`ai.kumbuka.guards.probes.wire` and `ai.kumbuka.guards.probes.isolation`,
+measure the service as a caller sees it and as its database stands:
 each starts the service's image with Testcontainers, beside a PostgreSQL 16
 and a Keycloak with the kit's test realms, reads its declaration at
 `GET /api/declaration`, and drives it over REST and MCP. A probe holds the
@@ -301,26 +302,27 @@ settings:
 | `{database.username}`, `{database.password}` | The owner of that database. |
 | `{oidc.issuer}`, `{oidc.audience}` | The issuer of the kit realm the service is bound to, and the audience every token carries. |
 | `{tenant.a}`, `{tenant.b}` | The tenant the service is bound to, and another tenant. |
-| `{subject.writer}`, `{subject.second}`, `{subject.roleless}`, `{subject.other}` | The `sub` of the users of the kit realms (see below). |
+| `{subject.writer}`, `{subject.second}`, `{subject.reader}`, `{subject.roleless}`, `{subject.other}` | The `sub` of the users of the kit realms (see below). |
 
 A placeholder the kit does not know is refused, naming where it stands.
 
 **The identities.** Keycloak imports two realms of the kit, one per tenant:
-`kumbuka-probe` with `probe-writer`, `probe-second` and `probe-roleless`, and
-`kumbuka-probe-other` with `probe-other`. Every user has a fixed `sub`. The
-probes request real tokens by direct grant, with the audience of
-`settings.Identity`; nothing is fingered with `@TestSecurity`. Which rights an
-identity holds is the service's data, which the probe fixture lays down: the
-writer and the second writer may write in the visible scope, the identity
-without a role holds nothing. A service that still reads a caller's
-permissions from the roles of the token, which C15.3 leaves to the security
-resolver, names the realm roles the writers hold; the identity without a role
-never holds one:
+`kumbuka-probe` with `probe-writer`, `probe-second`, `probe-reader` and
+`probe-roleless`, and `kumbuka-probe-other` with `probe-other`. Every user has
+a fixed `sub`. The probes request real tokens by direct grant, with the
+audience of `settings.Identity`; nothing is fingered with `@TestSecurity`.
+Which rights an identity holds is the service's data, which the probe fixture
+lays down: the writer and the second writer may write in the visible scope,
+the reader may read it and nothing else, the identity without a role holds
+nothing. A service that still reads a caller's permissions from the roles of
+the token, which C15.3 leaves to the security resolver, names the realm roles
+the writers and the reader hold; the identity without a role never holds one:
 
 ```yaml
 settings:
   Identity:
     writerRoles: owner                        # realm roles, separated by commas
+    readerRoles: memory-reader                # the reader's roles: read permissions alone
 ```
 
 **The probe fixture.** The test resource `src/test/resources/kumbuka-guards-probe.yaml`
@@ -334,13 +336,17 @@ the conflict token (`If-Match`, `conflict_token`), the idempotency key
 ```yaml
 scopes:
   visible: probe-notes                        # the writer sees it and may write in it
-  invisible: other-notes                      # it exists, and the writer does not see it
+  invisible: other-notes                      # another tenant's: its member sees it, the writer does not
+  locked: locked-notes                        # a locked scope the writer and the reader see
 addresses:
   absent: notes://probe-notes/note/999999     # well formed, nothing there
   invisible: notes://other-notes/note/1       # an object the writer does not see
 database:
   before: [probe/roles.sql]                   # run as the database owner before the service starts
-  after: [probe/directory.sql]                # run once it is ready
+  after: [probe/directory.sql]                # run once it is ready: the directory and the seed
+  grants:                                     # the runtime role's privileges, per relation
+    notes.note: SELECT, INSERT, UPDATE, DELETE
+    platform.scope_access: SELECT
 calls:
   create:                                     # required, as are read, update and list
     rest: {method: POST, path: "/api/{scope}/note", body: {fields: {title: "probe {unique}"}}}
@@ -387,6 +393,7 @@ execution of its own, after its image exists:
                 </dependenciesToScan>
                 <includes>
                     <include>ai/kumbuka/guards/probes/wire/*Probe.class</include>
+                    <include>ai/kumbuka/guards/probes/isolation/*Probe.class</include>
                 </includes>
             </configuration>
         </execution>
@@ -395,12 +402,62 @@ execution of its own, after its image exists:
 ```
 
 `kumbuka-guards-probes` arrives through the profile artefact. The include
-pattern names the package of the probes, so no class of the service and no
+patterns name the packages of the probes, so no class of the service and no
 class of the mechanism is taken for a probe. One service is started per
 profile and image and shared by the probes; a probe that stops the database
 gets a service of its own. The probes need Docker: where none is reachable,
 each stands down with `@Testcontainers(disabledWithoutDocker = true)` and is
 reported as skipped, never as passed.
+
+### The database probes
+
+The probes of the package `ai.kumbuka.guards.probes.isolation` measure what a
+caller does not see and the image leaves in its database: roles and their
+attributes, grants, policies, the owners of tables and views, the migration
+history. Each reads the service's database in the shared PostgreSQL -- as the
+superuser of the database container, and as the service's own roles, assumed
+from there -- and writes there only what a measurement needs: helpers in a
+schema of its own, `kumbuka_probe`, and statements it rolls back. It never
+writes into the service's tables beyond the seed the probe fixture declares.
+Some start the image themselves, against a database container of their own:
+to prepare a role before the start, to witness the migrations, or to start a
+second container of the image on the same database. Every statement is
+prepared; an identifier taken from the catalogue is quoted inside the
+database with `format('%I')`.
+
+What the probes cannot derive from the catalogue stands in the profile:
+
+```yaml
+settings:
+  Database:
+    schemas: memory                           # optional; default the service name
+    binding: app.tenant_id                    # optional; the session variable the policies read
+    tenantColumn: tenant_id                   # optional; the column of a tenant-bound table
+    history: flyway_schema_history            # optional; the migration history table
+    runtimeRole: kumbuka_memory               # optional; derived from the service's sessions
+    migratorRole: kumbuka_memory_migrator     # optional; derived from the migration history
+```
+
+The runtime role is the role the service's sessions run under in its
+database, the migrator the installer of the migration history; a role the
+profile names states what it expects, and a derived role that differs is a
+finding. A table is tenant-bound where it carries the tenant column; a table
+that deliberately is not, or that shows a row to every tenant, is a
+departure, declared under `exceptions` with the target `schema.table` and its
+reason, for `RowLevelSecurityProbe`, `FailClosedProbe` or
+`TenancyCompletenessProbe`.
+
+The probe fixture adds what is the service's fact: `database.before` creates
+the roles the platform creates for a real service -- a migrator that is no
+superuser and carries no `BYPASSRLS`, and the runtime role -- so that the image
+migrates as it does in a deployment; `database.after` lays down, beside the
+directory, rows of both tenants in every tenant-bound table, so that a policy
+is told apart from an empty table; `database.grants` names the table
+privileges of the runtime role per relation, which the probes hold in both
+directions; `scopes.locked` names a locked scope the writer and the reader
+see. The kit refuses a grant that is no privilege of PostgreSQL, a relation
+not written `schema.name`, and every unknown key, naming the resource and the
+field. [CATALOGUE.md](CATALOGUE.md) lists what each probe reads.
 
 The module `adoption` is the proof: it adds this execution unchanged, and its
 test `FailsafeRanTheProbesTest` reads the Failsafe reports and finds every

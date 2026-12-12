@@ -365,6 +365,24 @@ public final class ServiceDatabase {
         return held;
     }
 
+    /**
+     * The roles of the cluster a grant can name and a policy binds: neither a
+     * superuser, which every privilege is implied to, nor a predefined role of
+     * PostgreSQL ({@code pg_*}).
+     */
+    public static List<String> grantableRoles(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT rolname FROM pg_roles WHERE NOT rolsuper AND rolname NOT LIKE 'pg\\_%' ORDER BY 1")) {
+            List<String> roles = new ArrayList<>();
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    roles.add(rows.getString(1));
+                }
+            }
+            return roles;
+        }
+    }
+
     /** The table privileges of PostgreSQL a grant can carry. */
     public static final List<String> PRIVILEGES =
         List.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER");

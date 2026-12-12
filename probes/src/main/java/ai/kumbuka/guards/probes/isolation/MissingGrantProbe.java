@@ -41,6 +41,11 @@ import java.util.Map;
  * refuses its read with {@code 42501}. A role that reads it is exempt from the
  * grants, and isolation built from absent grants is void.
  *
+ * <p>And no role of the cluster but the runtime role and the migrator holds a
+ * privilege on a relation of the service's schemas -- no provider role, no
+ * neighbour's role -- superusers and the predefined roles of PostgreSQL aside
+ * (ADR-0001 C2, ADR-0006 C11).
+ *
  * <p>On the wire, against a service of its own: once every privilege of the
  * runtime role on the relations of the service's schemas and on the relations
  * of {@code database.grants} is revoked, a read and a list of the visible scope
@@ -84,6 +89,25 @@ public final class MissingGrantProbe {
                 }
             }
         }
+
+        java.util.Optional<String> migrator = Measured.migrator(service, findings);
+        database.asSuperuser(connection -> {
+            List<Relation> own = new ArrayList<>(database.tables(connection));
+            own.addAll(database.views(connection));
+            for (String role : ServiceDatabase.grantableRoles(connection)) {
+                if (role.equals(runtime) || migrator.map(role::equals).orElse(false)) {
+                    continue;
+                }
+                for (Relation relation : own) {
+                    java.util.Set<String> held = ServiceDatabase.privileges(connection, role, relation);
+                    if (!held.isEmpty()) {
+                        findings.add(relation.qualified(), "the role " + role + ", neither the runtime role nor the "
+                            + "migrator, holds " + held + " on it");
+                    }
+                }
+            }
+            return null;
+        });
 
         Caller writer = service.writer();
         Bindings visible = Bindings.in(service.fixture().scopes().visible());
