@@ -1,0 +1,34 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# A method that is no HTTP method of a call.
+scopes:
+  visible: probe-notes
+  invisible: other-notes
+addresses:
+  absent: notes://probe-notes/note/999
+  invisible: notes://other-notes/note/1
+database:
+  before: [fixtures/seed.sql]
+  after: [fixtures/seed.sql]
+calls:
+  create:
+    rest:
+      method: POST
+      path: "/api/{scope}/note"
+      body: {fields: {title: "probe {unique}"}}
+    mcp:
+      tool: notes_create
+      arguments: {scope: "{scope}", selector: note, fields: {title: "probe {unique}"}}
+  read:
+    rest: {method: GET, path: "{path}"}
+    mcp: {tool: notes_read, arguments: {address: "{address}"}}
+  update:
+    rest: {method: FETCH, path: "{path}", body: {fields: {title: "changed {unique}"}}}
+    mcp: {tool: notes_update, arguments: {address: "{address}", fields: {title: "changed {unique}"}}}
+  list:
+    rest: {method: GET, path: "/api/{scope}/note", query: {kind: note}}
+    mcp: {tool: notes_query, arguments: {scope: "{scope}", selector: note}}

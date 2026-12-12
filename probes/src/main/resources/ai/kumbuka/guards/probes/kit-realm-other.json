@@ -1,0 +1,70 @@
+{
+  "realm": "kumbuka-probe-other",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {
+        "name": "member",
+        "description": "A member of the second tenant of the kit."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "kumbuka-probe",
+      "name": "Probe client of the conformance kit",
+      "description": "The client the black-box probes take their tokens through, by direct grant. Test realm of the kit only; a deployment enables no direct grant.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kit-test-only-not-a-secret",
+      "clientAuthenticatorType": "client-secret",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "consentRequired": false,
+      "attributes": {
+        "client.use.lightweight.access.token.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "service audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "@AUDIENCE@",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "4a6c8e0b-2d4f-4b6a-8c0e-3f5b7d9a1c4e",
+      "username": "probe-other",
+      "email": "probe-other@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Other",
+      "lastName": "Probe",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "kit-test-only-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "member"
+      ]
+    }
+  ]
+}

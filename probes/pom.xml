@@ -21,18 +21,30 @@
     <packaging>jar</packaging>
 
     <name>kumbuka-guards-probes</name>
-    <description>The home of the black-box conformance probes, run against a service image.</description>
+    <description>The black-box conformance probes, run against a service image.</description>
 
     <!--
-        The probes start the service image with Testcontainers and drive it over
-        HTTP with java.net.http from the JDK, so no HTTP client library is added.
-        No probe and no test here needs Docker yet.
+        The probes start the service image with Testcontainers, beside a
+        PostgreSQL 16 and a Keycloak with the kit's test realms, and drive it
+        over HTTP with java.net.http from the JDK, so no HTTP client library is
+        added. They report through the findings of kumbuka-guards-static and
+        hold the served declaration against its checks (DeclarationShape,
+        ToolSchemaProjectionProbe.omissions), so they depend on that artefact.
+
+        The tests of this module cover the mechanism without Docker: the probe
+        fixture loader, the image and environment settings, the placeholders,
+        the kit realm and the container definitions. The probes themselves are
+        seen red in the module fixture-service, where an image is built.
     -->
 
     <dependencies>
         <dependency>
             <groupId>ai.kumbuka</groupId>
             <artifactId>kumbuka-guards-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-static</artifactId>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
@@ -43,12 +55,25 @@
             <artifactId>testcontainers-junit-jupiter</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
         </dependency>
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

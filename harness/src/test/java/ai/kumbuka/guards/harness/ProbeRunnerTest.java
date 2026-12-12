@@ -11,6 +11,7 @@ import ai.kumbuka.guards.core.GuardProfileException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
@@ -51,6 +52,17 @@ class ProbeRunnerTest {
             assertThat(runs.get(i).join().verdict()).as("run %d", i)
                 .isEqualTo(i % 2 == 0 ? ProbeOutcome.Verdict.PASSED : ProbeOutcome.Verdict.FAILED);
         }
+    }
+
+    @Test
+    void hands_the_probe_the_configuration_of_its_own_run() {
+        ProbeOutcome configured = ProbeRunner.run(ConfigurationProbe.class, "harness/alpha.yaml",
+            Map.of(ConfigurationProbe.PARAMETER, "set"));
+        ProbeOutcome unconfigured = ProbeRunner.run(ConfigurationProbe.class, "harness/alpha.yaml");
+
+        assertThat(configured.verdict()).isEqualTo(ProbeOutcome.Verdict.PASSED);
+        assertThat(unconfigured.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
+        assertThat(unconfigured.messages()).singleElement().asString().contains("no " + ConfigurationProbe.PARAMETER);
     }
 
     @Test

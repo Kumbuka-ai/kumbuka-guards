@@ -14,9 +14,10 @@ planted fixture in `fixtures` on every build of the kit (ADR-0027 C10).
 
 ## How to read this catalogue
 
-- **Module**: the artefact the probe ships in. All probes below are in
+- **Module**: the artefact the probe ships in. The probes of step K2 are in
   `kumbuka-guards-static`, package `ai.kumbuka.guards.statics` and the
-  subpackage named in the probe column.
+  subpackage named in the probe column; the black-box probes of step K3 are in
+  `kumbuka-guards-probes`, package `ai.kumbuka.guards.probes.wire`.
 - **Settings**: the keys the probe reads under `settings.<Probe>` of the
   profile. A key it does not read is refused. Paths of the module are read from
   `settings.SourceTree` (see README.md).
@@ -24,9 +25,11 @@ planted fixture in `fixtures` on every build of the kit (ADR-0027 C10).
   and what its target is. Where the contract closes the rule for every service,
   the probe admits none and reports every declared one. A declared departure
   the service no longer makes is reported as well.
-- **Fixture**: the case under `fixtures`, package
+- **Fixture**: for a static probe, the case under `fixtures`, package
   `ai.kumbuka.guards.fixtures.<case>`, with its red proof
-  `<Probe without the suffix>RedProofTest`.
+  `<Probe without the suffix>RedProofTest`; for a black-box probe, the defect
+  of the fixture service (`FIXTURE_DEFECT`) in the module `fixture-service`,
+  with its red proof `<Probe without the suffix>RedProofIT`.
 - **Origin**: the service guards the probe merges, with the services that
   carried them: kumbuka-memory (m), kumbuka-worklist (w) and kumbuka-dispatch
   (d), each under `backend/src/test/java/ai/kumbuka/<service>/` in the
@@ -102,9 +105,68 @@ from the running application and run in the execution
 `kumbuka-guards-declaration`, with the two of the first build order. All
 other probes of this table run in `kumbuka-guards`.
 
+## Black-box probes of the first build order of step K3
+
+Every probe of this table starts the image the profile names
+(`settings.Image`) with the environment it names (`settings.Environment`)
+and tokens of the kit realms with the audience and the writer roles of
+`settings.Identity` (README.md, "The black-box probes"); those three
+sections are read by every probe and listed only where a probe reads more. Every probe reads the SQL
+files of the probe fixture (`database.before`, `database.after`). The column
+**Fixture keys** names what else of the probe fixture the probe reads.
+
+Each red proof runs the probe three times against the fixture service: with
+its defect switched on, where it must be red and every finding must name that
+defect; sound, where it must be green; and with a departure declared in the
+profile, where it must be red. All of them run in the Failsafe execution
+`kumbuka-guards-probes` of a service, in the phase `integration-test`.
+
+| Probe | Contract rule | What it checks | Settings | Fixture keys | Departures | Condition | Fixture case | Origin |
+|---|---|---|---|---|---|---|---|---|
+| `wire.CheckOrderConformanceProbe` | C1.3, C3.3, C8.3 (DEC-0042) | A create in the invisible scope, a change of the invisible object without a token and with a stale one, a stale removal: `NOT_FOUND`, both surfaces. An undeclared argument, a page size that is no number, an unreadable cursor on the invisible scope: their 400 code, the same answer as on the visible scope. A path below an object: `NOT_FOUND` without `data`; `PUT` and an undeclared colon verb: `VERB_NOT_CARRIED` 405 with `Allow` and `data.accepts`. No token: 401, `WWW-Authenticate: Bearer`, no envelope. | none | `scopes`, `addresses.invisible`, `create`, `update`, `list`, `remove` where named | no: C1.3 holds for every service | none | `check-order`: the conflict token decided before the scope | `contract/CheckOrderConformanceIT` m, w, d (the cases without roles) |
+| `wire.IdempotencyProbe` | C10.4, C8.7 | Same key and arguments: the first result, as the object stands now; one key on REST and MCP; other arguments under a spent key: `IDEMPOTENCY_KEY_REUSED` 409, `data` nothing beyond `attempted`, the key never repeated; another caller's key of the same spelling is another key; a key of 256 characters: `ARGUMENT_INVALID`. Second test: a repeat after the object was removed is refused and lays nothing down. | none | `scopes.visible`, `create`, `update`, `read`, `remove` | no: C10.4 holds for every service | the second test only with `remove` in the fixture; aborted with its reason otherwise | `idempotency`: the key ignored | `contract/IdempotencyIT` m, w, d (without the expiry after 24 hours) |
+| `wire.NotFoundIdentityProbe` | C8.4 (DEC-0042) | An absent, an invisible and an unroutable address (the absent one in a scope that exists nowhere), and a path below the absent one: `NOT_FOUND` 404 without `data`, one body byte for byte, on REST, on REST under `Kumbuka-Surface: assistant`, on MCP for a read and a write; the MCP text equals the REST body. | none | `addresses.absent`, `addresses.invisible`, `read`, `update` | no: C8.4 holds for every service | none | `not-found-data`: `data` on an invisible scope | `contract/NotFoundIdentityIT` m, w, d |
+| `wire.NullIsAbsentProbe` | C7.4 (DEC-0043 R17) | Every optional argument of the create tool the fixture leaves out, sent as `null` at the top level and under `fields`: the same answer. Every member of the fixture's change, `null` against left out, each against a fresh object, on MCP and in the REST body; `fields: null` against an empty REST body. The address, the token, the instants and the unique value are taken out before the comparison. A required argument of the read sent as `null`: `ARGUMENT_MISSING` naming it. | none | `scopes.visible`, `addresses.absent`, `create`, `update`, `read` | no: C7.4 holds for every service | none | `null-clears`: a `null` under `fields` clears the field | `contract/NullIsAbsentIT` m, w, d |
+| `wire.RequestIdProbe` | C14.2 | A UUID sent as `Kumbuka-Request-Id` is returned on an answer, a refusal and over MCP; a value that is no UUID, and the empty one, are replaced by a fresh UUID; each call mints its own. The line a write logs carries the id, read from the container's output. | none | `scopes.visible`, `addresses.absent`, `create`, `read`, `list` | no: C14.2 holds for every service | none | `request-id`: a value that is no UUID adopted | `contract/RequestIdIT` m, w, d |
+| `wire.SerialisationProbe` | C7.2, C7.3 | Over answers of both surfaces (object, page, stale-token refusal with its fields, not-found refusal, removal, `initialize`, `tools/list`, `ping`), no member is `null`, the MCP text included, and every text that reads as a date and a time is ISO-8601 in UTC to the microsecond. An answer to a request that is no JSON keeps `id: null`. | none | `scopes.visible`, `addresses.absent`, `create`, `read`, `list`, `update`, `remove` where named | no: C7.2 and C7.3 hold for every service | none | `nulls`: a field without a value written as `null` | `contract/SerialisationIT` m, w, d (without the mapper's instant finer than a microsecond) |
+| `wire.McpProtocolProbe` | C4.1, C4.2, C4.3, C4.4, C4.5, C4.7 | `initialize`: JSON-RPC 2.0, `2025-06-18`, `serverInfo.version` equal to the setting, the `tools` capability; `ping`: `{}`; `tools/list`: the identities of the served declaration in its order, every declared value projected (`ToolSchemaProjectionProbe.omissions`); an unknown tool, no name, a name that is no text: -32602 with the tool names under `error.data.accepts`, nothing of what arrived; an unknown method: -32601; a notification: 202 and nothing; a refused call: `isError` with the envelope as structured content and as text. | `version` (required): the version the image is built as | `scopes.visible`, `addresses.absent`, `read` | no: C4.1 to C4.5 hold for every service | none | `mcp-protocol`: an unknown tool named back, without `accepts` | `contract/McpProtocolIT` m, `surface/McpProtocolIT` w, d |
+| `wire.ConflictTokenProbe` | C10.1, C10.3 (DEC-0041) | `ETag` equals the token in quotes on create, read and change; one token on REST and MCP; an instant at microsecond precision; two changes one after the other give two rising tokens; a change that changes nothing keeps it; no token: `CONFLICT_TOKEN_MISSING` 428; a stale one: `CONFLICT_TOKEN_STALE` 412 with `address`, `conflict_token`, `fields`, `service` of the object as it stands, both surfaces. | none | `scopes.visible`, `create`, `read`, `update` | no: C10.1 and C10.3 hold for every service | none | `token-unchecked`: a stale token accepted | `domain/ConflictTokenIT` m, w, d (the wire part; not the clock) |
+| `wire.SurfaceHeaderProbe` | C14.4, C14.5, C6.2 | Under `Kumbuka-Surface: assistant` the REST body of a read, a page, a not-found refusal and a stale-token refusal equals the MCP adapter's structured content; `next` and `attempted` in tool names, without the header in REST names. `mcp`, `Assistant`, `rest`, the empty value and the header twice: `HEADER_INVALID` 400 without `data`, its message naming the header and `assistant`, before the route, the method, the object, the scope, the body and the arguments. The MCP adapter ignores the header. | none | `scopes`, `addresses.absent`, `create`, `read`, `list`, `update` | no: C14.4 and C14.5 hold for every service | none | `surface-header`: an unknown value ignored | `surface/SurfaceHeaderIT` m, w, d (the cases without roles) |
+| `wire.DeclarationAccessProbe` | C5.1, C5.2, C5.3 to C5.5, C3.2 | A token without a role reads `GET /api/declaration`; `ETag` is the version in quotes; the version is `sha256:` and 64 hex digits and stable; no token: 401 `Bearer`, no declaration; served at no other path (`/api`, `/mcp/declaration`, `/declaration`, `/mcp/api/declaration`, `/api/declaration.json`, a path below it); a path below it: `ADDRESS_MALFORMED` 400; the served document passes `DeclarationShape.violations`. | none | none | yes: a further path that serves the declaration, `GET <path>` (C5.1 names a transitional one); nothing else | none | `declaration-etag`: an `ETag` that is not the version | `realm/DeclarationAccessIT` m, w, d; the version form of `contract/DeclarationEndpointIT` m, d |
+| `wire.HealthAndWhoamiProbe` | C15.1, C16.1, C16.2 | `/q/health/live` and `/q/health/ready` answer `UP` without a token, readiness naming `Database connections health check`; `/api/whoami` without a token: 401; with a token: `subject` the token's `sub`, never the user name, and a `tenant`. | none | none | no: C15.1 and C16 hold for every service | none | `whoami-open`: whoami without a token | `boundary/HealthEndpointIT` m, `realm/HealthEndpointIT` d, `adapter/rest/HealthAndWhoamiIT` w, `realm/HealthAndWhoamiIT` d (merged under one name) |
+| `wire.AnswerShapeConformanceProbe` | C6.1, C6.2, C6.4, C9.2 | Create and read on both surfaces carry `address`, `fields` (an object), `conflict_token`, `next` of `{call, does}`, `waiting_for` where `next` is empty; one address on both surfaces, complete, taken by `read`; a page is `{objects, next_cursor}` and its entries objects; the last page is `objects` alone; `attempted` in the caller's names after the route (stale and missing token, both surfaces, under the header, page size 0); none on `NOT_FOUND`, `HEADER_INVALID` and an undeclared colon verb. | none | `scopes.visible`, `addresses.absent`, `create`, `read`, `update`, `list` | no: C6 and C9.2 hold for every service | none | `answer-shape`: a page with a further member | `contract/AnswerShapeConformanceIT` w, d (without worklist's token inside `fields` and dispatch's `receipt`) |
+| `wire.UnexpectedFailureProbe` | C8.3 (C13.2) | On a service of its own, with an object laid down and its database stopped: a read answers `UNEXPECTED_FAILURE` 500 with a fresh UUID under `data.reference` and the call under `data.attempted`, on MCP a tool error of its own reference; no exception in the answer; each reference stands in one line of the container's output, at `ERROR`, without a stack trace and without the failure's message. | none | `scopes.visible`, `create`, `read` | no: C8.3 holds for every service | none | `failure-reference`: no reference | `contract/UnexpectedFailureIT` m, `surface/UnexpectedFailureIT` d (a black-box form of the class (d) candidate: the failure forced by stopping the database, no hook in the service) |
+| `wire.UnknownArgumentProbe` | C7.8 | Every call of the fixture: on MCP an undeclared argument at the top level and inside `fields`; on REST one in the query and, where the call takes a body, at its top level and inside its `fields`: `ARGUMENT_UNKNOWN` with `data.accepts`, the undeclared name never repeated. | none | `scopes.visible`, every call | no: C7.8 holds for every service | none | `unknown-dropped`: an undeclared member under `fields` dropped | `surface/UnknownArgumentIT` d (without the members of list arguments, which are particular to dispatch) |
+
+The red proof of `IdempotencyProbe` has a fourth case, the conditional one:
+with a probe fixture that names no `remove`, the second test is aborted with
+its reason, which the harness counts as failed.
+
+### Classified, not probed in step K3's first build order
+
+The candidates of this build order that are no black-box probe of it, and
+where each belongs. (b) stays in the service: it holds the service's own
+surface or its build. (c) needs the internals of the database, the tenant
+binding or the roles of the database or of the permission check: it belongs to
+the second build order of step K3. (d) is decidable only with a clock, a
+failure injector or another hook in the process; the column Why names what a
+black-box form would need.
+
+| Candidate | Services | Class | Target | Why |
+|---|---|---|---|---|
+| `contract/DeclarationConformanceIT` m, `surface/DeclarationConformanceIT` w, `contract/DeclarationConformanceIT` d | m, w, d | b | the service | Holds the declaration against the service's own contract copy or catalogue: its tool list, descriptions, arguments, reasons and next steps. The rules every service shares are probed already: names and identities (`ToolNameProbe`), the projection (`ToolSchemaProjectionProbe`, `McpProtocolProbe`), the shape (`DeclarationShapeProbe`, `DeclarationAccessProbe`). |
+| `contract/DeclarationEndpointIT` | m, d | b | the service | The counter-probe of ADR-0039 against the service's own transcription. Its shared part -- the version as `sha256:` and the one path -- is in `DeclarationAccessProbe`. |
+| `contract/DeclarationFileIT` | m, w, d | b | the service | Writes the release artefact of the declaration from the running service to the path Failsafe names and holds it byte for byte against the endpoint: the service's own release mechanics. The `ETag` equal to the version is in `DeclarationAccessProbe`. |
+| `contract/CheckOrderConformanceIT`, the lock and permission cases | m, w, d | c | K3, second order | Which refusal a write to a locked scope answers depends on the roles a caller holds in the service's data and on the permission check. |
+| `surface/SurfaceHeaderIT`, the case of a caller with read permissions only | m, w, d | c | K3, second order | Rests on a caller whose roles grant reading alone. |
+| `contract/IdempotencyIT`, the expiry after 24 hours | m, w, d | d | not built | Needs the ledger's rows set back or a settable clock. A black-box form needs a declared test clock of the service, which no service has; the fixture service could carry one, a service could not without a hook in its product code. |
+| `domain/ConflictTokenIT`, two writes in one microsecond and a clock set back | m, w, d | d | not built | Needs the service's clock held still or set back. A black-box form needs the same declared test clock. The wire part is `ConflictTokenProbe`. |
+| `contract/SerialisationIT`, an instant finer than a microsecond | m, w, d | d | not built | Asks the service's own mapper in the process; the store keeps microseconds, so no answer carries a finer instant from outside. |
+| `contract/UnexpectedFailureIT`, the failing commit and the failing second read | m, d | d | not built | Planted with CDI alternatives in the process. The answer and the log line of an unexpected failure are probed by `UnexpectedFailureProbe` with the database stopped. |
+
 ## Conditional probes
 
-Two probes, and one half of a third, run only where a condition holds:
+Two probes, one half of a third and one test of a fourth run only where a condition holds:
 
 - `surface.VerbSurfaceConformanceProbe` runs where the profile sets
   `settings.VerbSurfaceConformanceProbe.administrationSurface: true`, which a
@@ -118,6 +180,8 @@ Two probes, and one half of a third, run only where a condition holds:
   and `router`, which keeps no catalogue, it does not run.
 - The role half of `permissions.PermissionConformanceProbe` runs where the
   profile names a role source under `roleSource`.
+- The second test of `wire.IdempotencyProbe`, a repeat after the object is
+  gone, runs where the probe fixture names a `remove`.
 
 Where the condition does not hold, the test is aborted with the reason
 (`Assumptions`), which Surefire reports as skipped with that reason and the
@@ -157,13 +221,17 @@ Out of this order by its own terms: `SharedCodeTableTest` (m, d) and
 
 ## Running order in a service
 
-All probes run in the Surefire execution `kumbuka-guards` in the `test` phase,
-except the six of the package `declaration`, which read the declaration (and
-the tool list) the build writes and run in `kumbuka-guards-declaration` after
-the integration tests (README.md, "How a service uses it").
+All static probes run in the Surefire execution `kumbuka-guards` in the
+`test` phase, except the six of the package `declaration`, which read the
+declaration (and the tool list) the build writes and run in
+`kumbuka-guards-declaration` after the integration tests. The black-box probes
+of the package `wire` run in the Failsafe execution `kumbuka-guards-probes` in
+the `integration-test` phase, against the image (README.md, "How a service
+uses it").
 
 ## Still to come
 
-Steps K3 to K5 add the black-box probes, the canonical sources with their
-drift probe, and switch the guard column of the contract to the classes of
-this catalogue.
+Step K3 adds the black-box probes of isolation, row level security, the
+service roles and the migrations in its second build order. Steps K4 and K5
+add the canonical sources with their drift probe, and switch the guard column
+of the contract to the classes of this catalogue.

@@ -17,6 +17,7 @@ import org.junit.platform.launcher.core.LauncherFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
@@ -43,11 +44,21 @@ public final class ProbeRunner {
 
     /** Runs {@code probe} against the profile in the class path resource {@code profileResource}. */
     public static ProbeOutcome run(Class<?> probe, String profileResource) {
+        return run(probe, profileResource, Map.of());
+    }
+
+    /**
+     * Runs {@code probe} against the profile in {@code profileResource}, with
+     * further JUnit configuration parameters of this launcher request alone,
+     * such as the probe fixture a black-box probe reads.
+     */
+    public static ProbeOutcome run(Class<?> probe, String profileResource, Map<String, String> configuration) {
         // A fixture profile the kit refuses is a defect of the test, not a red probe: it throws here.
         GuardProfiles.load(profileResource);
         LauncherDiscoveryRequest request = request()
             .selectors(selectClass(probe))
             .filters(includeEngines("junit-jupiter"))
+            .configurationParameters(configuration)
             .configurationParameter(GuardProfileExtension.PROFILE_RESOURCE, profileResource)
             .build();
         Recorder recorder = new Recorder();
