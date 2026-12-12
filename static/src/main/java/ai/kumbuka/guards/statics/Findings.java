@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * What one probe found against one service, and the verdict over it.
@@ -98,6 +99,33 @@ public final class Findings {
                     + "only what departs:");
             stale.forEach(target -> message.append("\n  - ").append(target));
         }
+        throw new AssertionError(message.toString());
+    }
+
+    /**
+     * As {@link #assertNone(String, String)}, for a probe whose rule admits a
+     * departure for some targets and closes it for the others: a declared
+     * departure whose target {@code admissible} refuses is reported on its own,
+     * as {@link #assertNoneAdmittingNoDeparture} reports every one, and a
+     * finding at such a target stays open whatever the profile declares.
+     */
+    public void assertNone(String violated, String remedy, Predicate<String> admissible, String closed) {
+        List<DeclaredException> refused = profile.exceptionsFor(guard).stream()
+            .filter(d -> !admissible.test(d.target()))
+            .toList();
+        if (refused.isEmpty()) {
+            assertNone(violated, remedy);
+            return;
+        }
+        StringBuilder message = new StringBuilder(header(violated));
+        found.forEach((target, details) ->
+            details.forEach(detail -> message.append("\n  - ").append(target).append(": ").append(detail)));
+        if (!found.isEmpty()) {
+            message.append("\n").append(remedy);
+        }
+        message.append("\n").append(guard).append(" admits no declared departure for these targets, because ")
+            .append(closed).append("; change the service, and remove these entries from the profile:");
+        refused.forEach(d -> message.append("\n  - ").append(d.target()));
         throw new AssertionError(message.toString());
     }
 

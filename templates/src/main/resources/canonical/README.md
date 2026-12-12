@@ -22,8 +22,10 @@ copy against the source here.
   service's base package, `src/main/java/ai/kumbuka/memory/tenancy/TenantBound.java`
   for memory.
 - A source is stored with its licence header, as a service carries it.
-- This `README.md` and `SHA256SUMS` are the only files here that are not
-  canonical sources.
+- A canonical table is a data file directly under its family,
+  `<family>/<name>.tsv` (below). It is no source: no service carries a copy.
+- This `README.md` and `SHA256SUMS` are the only files here that are neither
+  a canonical source nor a canonical table.
 
 ## The service name
 
@@ -58,6 +60,34 @@ declaration, and a set with no named site or with two. The base package of a
 service starts with `ai.kumbuka.`; the sync tool refuses any other, and an
 empty one.
 
+## Canonical tables
+
+Some code a service must carry alike cannot be one file in every service,
+because the contract keeps it in a class that also holds what is the
+service's own. The shared code table of C8.7 is such a case: C8.5 makes
+`surface.RefusalCode` the one catalogue of a service, with the shared codes
+and the service's own in one enum. The kit holds the shared part as a table,
+and a probe measures the service's own code against it
+(`refusals.SharedCodeTableProbe`).
+
+- `refusal/shared-codes.tsv`: the table of C8.7, one row per code in the
+  contract's order, the columns separated by a tab: `code`, `status`,
+  `binding` (`every` where the contract gives every service the condition,
+  `conditional` where only a service that has what the row names carries it),
+  `members` (the members of `data` the row names beyond `attempted`,
+  separated by commas, `-` for none) and `condition` (the condition, as the
+  contract words it).
+- `refusal/data-members.tsv`: the list of the members of `data` of C8.7, one
+  per row, in the contract's order.
+
+Both open with their header and end with a line ending. They are transcribed
+from `code-conventions/service-contract.md` in platform-specs at commit
+`963f688` (rule C8.7, the code table and the list of members), and from no
+service. They carry no licence header: a tab-separated file has no comment
+syntax, and the probe reads every line. The kit refuses a table whose
+checksum differs from its line, a malformed row, a code twice and a row
+naming a member the list lacks (`CanonicalCodeTable`).
+
 ## Checksums
 
 `SHA256SUMS` lists every canonical source with its SHA-256, one line per file, in
@@ -76,10 +106,13 @@ cd templates/src/main/resources/canonical
 find . -type f ! -name README.md ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -r sha256sum > SHA256SUMS
 ```
 
-The checksum is the canonical source's, never a copy's: a copy differs from the
-source in its service name and so in its hash. The build of the kit verifies the
-list against the files (`ChecksumManifestTest`): a file whose content differs
-from its line, a line whose file is missing, a file without a line and a
-malformed line each fail the build. The sync tool and the drift probe read the
-sources through the list (`CanonicalSources`) and refuse a source whose hash is
-not the listed one.
+The canonical tables are listed like the sources. The checksum is the
+canonical source's, never a copy's: a copy differs from the source in its
+service name and so in its hash. The build of the kit verifies the list
+against the files (`ChecksumManifestTest`): a file whose content differs from
+its line, a line whose file is missing, a file without a line and a malformed
+line each fail the build. The sync tool and the drift probe read the sources
+through the list (`CanonicalSources`) and refuse a source whose hash is not
+the listed one; the code table probe reads the tables through it
+(`CanonicalSources.data`) and refuses a table whose hash is not the listed
+one.

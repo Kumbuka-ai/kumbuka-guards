@@ -37,6 +37,12 @@ import java.util.regex.Pattern;
  * {@code .java} file, two sources with one copy path, the placeholder package
  * anywhere but in a package or import declaration, and a named site of the
  * service name that is missing or stands twice ({@link ServiceName}).
+ *
+ * <p>A canonical table, {@code <family>/<name>.tsv} directly under its family,
+ * is no source: a service carries no copy of it, a probe holds the service's
+ * own code against it ({@link CanonicalCodeTable}). It stands in the checksum
+ * list like every source, is verified on every read through {@link #data},
+ * and is left out of {@link #all}.
  */
 public final class CanonicalSources {
 
@@ -45,6 +51,9 @@ public final class CanonicalSources {
 
     private static final Pattern LINE = Pattern.compile("([0-9a-f]{64}) [ *](.+)");
     private static final Pattern DECLARATION = Pattern.compile("^(package|import|import static) .*");
+
+    /** The path of a canonical table: a data file directly under its family. */
+    private static final Pattern TABLE = Pattern.compile("[a-z]+/[a-z][a-z0-9-]*\\.tsv");
 
     private final List<CanonicalSource> sources;
 
@@ -79,9 +88,60 @@ public final class CanonicalSources {
         });
     }
 
-    /** Every canonical source, in the order of the checksum list. */
+    /** Every canonical source, in the order of the checksum list; the canonical tables are none. */
     public List<CanonicalSource> all() {
         return sources;
+    }
+
+    /**
+     * The canonical table at {@code path} below {@code canonical/}, read from the
+     * class path of the kit and verified against its line in the checksum list;
+     * refused when the list does not name it or its content differs.
+     */
+    public static String data(String path) {
+        ClassLoader loader = CanonicalSources.class.getClassLoader();
+        return data(path, file -> {
+            try (InputStream in = loader.getResourceAsStream(ROOT + file)) {
+                if (in == null) {
+                    throw new IllegalStateException("the canonical file " + ROOT + file
+                        + " is not on the class path of the kit");
+                }
+                return in.readAllBytes();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    /** The canonical table at {@code path} in {@code directory}, a directory laid out as {@code canonical/}. */
+    public static String data(Path directory, String path) {
+        return data(path, file -> {
+            try {
+                return Files.readAllBytes(directory.resolve(file));
+            } catch (IOException e) {
+                throw new UncheckedIOException("cannot read the canonical file " + file, e);
+            }
+        });
+    }
+
+    private static String data(String path, Function<String, byte[]> files) {
+        if (!TABLE.matcher(path).matches()) {
+            throw new IllegalStateException("the canonical table " + path + " is not <family>/<name>.tsv");
+        }
+        String manifest = new String(files.apply(ChecksumManifest.MANIFEST), StandardCharsets.UTF_8);
+        for (String line : manifest.split("\n")) {
+            Matcher m = LINE.matcher(line);
+            if (m.matches() && m.group(2).equals(path)) {
+                byte[] bytes = files.apply(path);
+                if (!m.group(1).equals(sha256(bytes))) {
+                    throw new IllegalStateException("the canonical table " + path + " differs from its checksum in "
+                        + ChecksumManifest.MANIFEST + "; the kit holds a table its list does not vouch for");
+                }
+                return new String(bytes, StandardCharsets.UTF_8);
+            }
+        }
+        throw new IllegalStateException("the canonical table " + path + " is not listed in "
+            + ChecksumManifest.MANIFEST + "; the kit reads no table its list does not vouch for");
     }
 
     private static CanonicalSources read(Function<String, byte[]> files) {
@@ -102,6 +162,9 @@ public final class CanonicalSources {
             if (!m.group(1).equals(sha256(bytes))) {
                 throw new IllegalStateException("the canonical source " + path + " differs from its checksum in "
                     + ChecksumManifest.MANIFEST + "; the kit is built from a source its list does not vouch for");
+            }
+            if (TABLE.matcher(path).matches()) {
+                continue;
             }
             CanonicalSource source = CanonicalSource.of(path, new String(bytes, StandardCharsets.UTF_8));
             if (sources.stream().anyMatch(s -> s.copyPath().equals(source.copyPath()))) {
