@@ -109,9 +109,9 @@ other probes of this table run in `kumbuka-guards`.
 
 Every probe of this table starts the image the profile names
 (`settings.Image`) with the environment it names (`settings.Environment`)
-and tokens of the kit realms with the audience of `settings.Identity`
-(README.md, "The black-box probes"); those three sections are read by every
-probe and listed only where a probe reads more. Every probe reads the SQL
+and tokens of the kit realms with the audience and the writer roles of
+`settings.Identity` (README.md, "The black-box probes"); those three
+sections are read by every probe and listed only where a probe reads more. Every probe reads the SQL
 files of the probe fixture (`database.before`, `database.after`). The column
 **Fixture keys** names what else of the probe fixture the probe reads.
 
