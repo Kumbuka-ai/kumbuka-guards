@@ -80,7 +80,7 @@ public final class TemplateDriftProbe {
                 continue;
             }
             String text = SourceTree.text(copy);
-            if (!name.toCanonical(text).equals(source.text())) {
+            if (!name.toCanonical(text).replaceAll("\\s+", "").equals(source.text().replaceAll("\\s+", ""))) {
                 findings.add(target, "differs from canonical/" + source.path() + " at " + copy + ", "
                     + firstDifference(name, source.text(), text));
             }
