@@ -33,6 +33,7 @@
     <artifactId>kumbuka-guards-parent</artifactId>
     <version>${revision}</version>
     <packaging>pom</packaging>
+    <redProbeInvalidElement>this element does not exist in the POM model</redProbeInvalidElement>
 
     <name>kumbuka-guards-parent</name>
     <description>The conformance kit: guards a Kumbuka service runs in its own tests.</description>
