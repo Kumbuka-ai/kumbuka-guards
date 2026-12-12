@@ -29,12 +29,15 @@
         a service to: it pins the profile artefact kumbuka-guards-service in
         test scope, carries its profile in src/test/resources/kumbuka-guards.yaml
         and its probe fixture in src/test/resources/kumbuka-guards-probe.yaml,
-        and copies no probe. The two Surefire executions below are the ones a
+        and copies no probe. The three Surefire executions below are the ones a
         service adds, with one difference: a service binds the second, the
         declaration probes, to post-integration-test, after the test that writes
         target/declaration.json; this module holds its declaration in its test
-        resources, so both run in process-test-classes, before the default test
-        execution in which SurefireRanTheProbesTest reads their reports.
+        resources, so the first two run in process-test-classes, before the default test
+        execution in which SurefireRanTheProbesTest reads their reports. The
+        third, kumbuka-guards-packaged, runs the probe of the packaged program
+        after package, as a service runs it, and SurefireRanThePackagedProbeTest
+        reads its report after it.
 
         The Failsafe execution kumbuka-guards-probes is the one a service adds
         for the black-box probes, unchanged. They start the image the profile
@@ -159,6 +162,7 @@
                     </systemPropertyVariables>
                     <excludes>
                         <exclude>**/FailsafeRanTheProbesTest.java</exclude>
+                        <exclude>**/SurefireRanThePackagedProbeTest.java</exclude>
                     </excludes>
                 </configuration>
                 <executions>
@@ -177,6 +181,7 @@
                             </includes>
                             <excludes>
                                 <exclude>ai/kumbuka/guards/statics/declaration/**</exclude>
+                                <exclude>ai/kumbuka/guards/statics/packaged/**</exclude>
                             </excludes>
                         </configuration>
                     </execution>
@@ -193,6 +198,42 @@
                             <includes>
                                 <include>ai/kumbuka/guards/statics/declaration/*Probe.class</include>
                             </includes>
+                        </configuration>
+                    </execution>
+                    <!--
+                        The probe of the packaged program, as a service runs it:
+                        after package, against the JAR this module packs. Its
+                        reports go to a directory of their own, so that the
+                        reports of the test phase hold the other probes alone.
+                    -->
+                    <execution>
+                        <id>kumbuka-guards-packaged</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <dependenciesToScan>
+                                <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                            </dependenciesToScan>
+                            <includes>
+                                <include>ai/kumbuka/guards/statics/packaged/*Probe.class</include>
+                            </includes>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-packaged</reportsDirectory>
+                        </configuration>
+                    </execution>
+                    <!-- Reads the report of the packaged program's probe, after it ran. -->
+                    <execution>
+                        <id>kumbuka-guards-packaged-report</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/SurefireRanThePackagedProbeTest.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
                         </configuration>
                     </execution>
                     <!-- Reads the reports of the black-box probes, after Failsafe ran them. -->

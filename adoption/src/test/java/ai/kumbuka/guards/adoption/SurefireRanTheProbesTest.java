@@ -50,7 +50,10 @@ class SurefireRanTheProbesTest {
         "declaration.ToolSchemaProjectionProbe", "declaration.SurfaceDeclarationGuardProbe",
         "declaration.RefusalCatalogueGuardProbe",
         // The first build order of step K4: the copies of the canonical sources, written by the sync tool.
-        "templates.TemplateDriftProbe");
+        "templates.TemplateDriftProbe",
+        // The second build order of step K4: the shared code table and the copy check. The probe of the
+        // packaged program runs after package, in an execution of its own (SurefireRanThePackagedProbeTest).
+        "refusals.SharedCodeTableProbe", "kit.CopiedProbeProbe");
 
     /**
      * The probes with more than one test, and how many. The two conditional

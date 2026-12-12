@@ -20,7 +20,10 @@ planted fixture in `fixtures` on every build of the kit (ADR-0027 C10).
   `kumbuka-guards-probes`, package `ai.kumbuka.guards.probes.wire` (first
   build order) and `ai.kumbuka.guards.probes.isolation` (second build order);
   the drift probe of step K4 is in `kumbuka-guards-static`, package
-  `ai.kumbuka.guards.statics.templates`.
+  `ai.kumbuka.guards.statics.templates`; the probes of the second build order
+  of step K4 are in `kumbuka-guards-static`, packages
+  `ai.kumbuka.guards.statics.refusals`, `ai.kumbuka.guards.statics.kit` and
+  `ai.kumbuka.guards.statics.packaged`.
 - **Settings**: the keys the probe reads under `settings.<Probe>` of the
   profile. A key it does not read is refused. Paths of the module are read from
   `settings.SourceTree` (see README.md).
@@ -339,9 +342,141 @@ file, held for every service by `configuration.TenancyConfigurationGuardProbe`:
 `the_shipped_configuration_does_not_carry_a_scope_either` and the scope halves
 of its other cases belong to d's scope key and stay with d.
 
+## The probes of the second build order of step K4
+
+The shared code table of C8.7, held once as a canonical table of
+`kumbuka-guards-templates`; the probe that no service carries a copy of a
+probe of the kit (ADR-0027 C11); and the probe that the kit reaches a service
+in test scope alone and stays out of its packaged program (ADR-0027 C9).
+
+| Probe | Contract rule | What it checks | Settings | Departures | Condition | Fixture | Origin |
+|---|---|---|---|---|---|---|---|
+| `refusals.SharedCodeTableProbe` | C8.7 (with C8.5) | Code table: every code of the canonical table `canonical/refusal/shared-codes.tsv` (read through `SHA256SUMS`, which must vouch for it) is a constant of the service's code table with the table's status, read from its status method; a code of the service's own beside the table is no finding, a code bearing a row's name is held to the row's status. Members: every member of the service's payload of `data` (its instance fields, under the name `@JsonProperty` gives them) is in `canonical/refusal/data-members.tsv`. | `codeTable` (default `surface.RefusalCode`), `status` (default `status`), `dataPayload` (default `adapter.payload.RefusalDataPayload`) | code table: yes, only `<CODE> not carried` for a row of binding `conditional`, with the reason the service has no occasion for its condition; no for a row of binding `every`, for a status and for a member | only for profile `service`; skipped for `router` (C26 binds the router by C8.6, not C8.7) and `edition` (it builds on the catalogue of its community service) | `codetable` (a shared code missing, a status other than the table's, a member outside the list, a declared departure for a row of binding `every`, the canonical table changed against its checksum, the condition not set; green with a conditional row declared and a code of the service's own) | `SharedCodeTableTest` m, d (`architecture/`, against a copy of C8.7 in the test tree) |
+| `kit.CopiedProbeProbe` | ADR-0027 C11 | Every Java source of the test tree (`settings.SourceTree.testJava`, the whole tree): no type, top level or nested, under the simple name of a probe of the kit or of a guard a probe replaces (the list `ai/kumbuka/guards/statics/kit/probe-names.tsv`, derived from the column Origin of this catalogue and held against it by `ProbeNamesTest`); no body that is a copy of a probe of the kit under another name (below). The sources of the probes travel in the artefacts `static` and `probes` under `META-INF/kumbuka-guards/probe-sources/`; a probe whose class is on the class path and whose source is not fails the probe loud. | none | yes: the class (fully qualified), with the reason C11 asks | none | `copiedprobe` (a copy under a predecessor's name, a nested class under a probe's name, a copy under a foreign name with the probe's body, cut and with its messages rewritten, a declared departure without its reason, refused by the profile; green beside a test of the service's own in the same package and with the copy declared) | none: new (ADR-0027 C11) |
+| `packaged.TestScopeProbe` | ADR-0027 C9 | POM: every dependency `ai.kumbuka:kumbuka-guards*` under `dependencies`, of the project or a profile, of the module's POM and of the parent POM where it stands on disk (`relativePath`, default `../pom.xml`, with the parent's coordinates), carries `<scope>test</scope>`, written out; a management entry may leave the scope out, and one that names a scope names `test`; a property is resolved from the POM, an unresolved one is reported; dependencies of plugins are not read. Program: the packaged program (`packaged`) holds no archive named as an artefact of the kit (`kumbuka-guards-<artefact>-<version>.jar`, with or without Quarkus's prefix `ai.kumbuka.`) and no class of the package `ai.kumbuka.guards` in a package the module's main sources do not declare (a class compiled or generated in a package of the module's own is the module's), archives inside archives read too; a missing or empty program is reported. | `packaged` (default `target/quarkus-app`; paths relative to the module, separated by commas) | no: C9 holds for every repository | none; runs after `package`, in an execution of its own (README.md) | `testscope` (the kit in scope `compile`, without a scope, in scope `compile` in the parent's management, a class of the kit in a library of the program and in an archive inside a JAR, a missing program; green with the kit in test scope, a management entry without a scope and the module's own classes in the package `ai.kumbuka.guards`) | none: new (ADR-0027 C9) |
+
+### The shared code table
+
+C8.7 states that "the codes and statuses of the table below are the same in
+every service". The table names conditions some services do not have (a
+hold, a draw, a lifecycle, a vocabulary of the scope), and C8.8 makes a
+declared code that no path raises a defect, so a service cannot carry every
+row. The kit therefore gives each row a binding: `every` where the contract
+gives every service the condition through another of its rules, so that no
+service is without the code; `conditional` where the condition arises only in
+a service that has what the row names. A row of binding `conditional` that a
+service does not carry is declared in its profile, `<CODE> not carried`, with
+the reason, as `NOT_CARRIED` did in the services' tests. The codes a service
+adds beside the table are its own and stay in it (C8.7: "a service adds a
+code only by declaring it"); none is in the canonical table.
+
+The form is a canonical table, not a Java source of a new family: C8.5 makes
+`surface.RefusalCode` the one catalogue of a service, a single enum that holds
+the shared codes and the service's own, so no canonical source of the shared
+part can be a file the service carries as a copy without either a second
+catalogue (against C8.5 and C2.4) or a copy that differs in every service
+(against C4 and the byte-for-byte drift probe). ADR-0027 C4 is met in its
+other half: one canonical expectation in the kit, under its checksum, against
+which the service's own code table is measured. The table is transcribed from
+C8.7 of the contract at platform-specs `963f688` and from no service.
+
+"Line" is the line of the row in `code-conventions/service-contract.md` at
+that commit. "m", "w", "d": carried by memory (in `ReasonCatalogue`, memory
+has no `RefusalCode`; read from memory's own `SharedCodeTableTest`), worklist
+and dispatch (`surface.RefusalCode`) at the commits of the measurement (memory
+4608cf9, worklist 3af4098, dispatch e283d03), with the status where it
+differs; "-" not carried.
+
+| Code | Status | Line | Binding | Why the binding | m | w | d |
+|---|---|---|---|---|---|---|---|
+| `PAYLOAD_MALFORMED` | 400 | 190 | every | Every service takes a JSON body on REST (C3). | yes | yes | yes |
+| `ADDRESS_MALFORMED` | 400 | 191 | every | Every service parses addresses (C3.2, C2.4 `AddressParser`). | yes | yes | yes |
+| `ADDRESS_TRUNCATED` | 405 | 192 | every | Every service carries collection addresses, at which a write without an identifier can arrive (C3). | yes | - (`WRITE_ON_TRUNCATED_ADDRESS` 405) | - (answered as `VERB_NOT_CARRIED`) |
+| `ARGUMENT_UNKNOWN` | 400 | 193 | every | C7.8. | yes | yes | yes |
+| `ARGUMENT_MISSING` | 400 | 194 | every | Every call declares its mandatory arguments (C5). | yes | yes | yes |
+| `ARGUMENT_INVALID` | 400 | 195 | every | Every argument has a declared form (C5, C7). | yes | yes | yes |
+| `HEADER_INVALID` | 400 | 196 | every | C14.5. | yes | yes | yes |
+| `VALUE_UNDECLARED` | 422 | 197 | conditional | Only where an argument takes a value from a scope's vocabulary. | yes | yes | - |
+| `PREDICATE_UNKNOWN` | 422 | 198 | conditional | Only where a filter names fields a scope declares. | - | yes | - |
+| `SELECTOR_UNDECLARED` | 422 | 199 | conditional | Only where scopes declare selectors (ADR-0012). | - | yes | yes |
+| `SELECTOR_WITHDRAWN` | 422 | 200 | conditional | As `SELECTOR_UNDECLARED`. | - | yes | yes |
+| `VERB_NOT_CARRIED` | 405 | 201 | every | C3.3, C8.3. | yes | yes | yes |
+| `CONFLICT_TOKEN_MISSING` | 428 | 202 | every | C10.1, C10.3. | yes | yes | yes |
+| `CONFLICT_TOKEN_STALE` | 412 | 203 | every | C10.3. | yes | - (`CONFLICT` 412) | yes |
+| `ADDRESS_OCCUPIED` | 409 | 204 | conditional | Only where a caller names the address it creates. | - (`ALREADY_EXISTS` 409) | - | - |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | 205 | every | C10.4. | yes | yes | yes |
+| `CLAIM_HELD` | 409 | 206 | conditional | Only where an object is held. | - | - | yes |
+| `CLAIM_ABSENT` | 409 | 207 | conditional | As `CLAIM_HELD`. | - | - | yes |
+| `RECEIPT_WRONG` | 409 | 208 | conditional | Only where a hold issues a receipt. | - | - | yes |
+| `DRAW_EMPTY` | 409 | 209 | conditional | Only where a call draws. | - | - | - |
+| `TRANSITION_REFUSED` | 409 | 210 | conditional | Only where an object has a lifecycle. | - | yes | yes |
+| `ROLE_INSUFFICIENT` | 403 | 211 | conditional | Only where a service has permissions beside read and the one a call declares. | - | yes | yes |
+| `SCOPE_READ_ONLY` | 403 | 212 | every | Every service has the read permission `<service>.<object>.read` (ADR-0053, REQ-0017). | yes | yes | yes |
+| `PROCESS_RULE_VIOLATED` | 403 | 213 | conditional | Only where a service carries process rules (DEC-0054). | - | - | - |
+| `ACTOR_DELEGATED` | 403 | 214 | conditional | Only where a call is reserved for a person (DEC-0053, C15.6). | - | - | - |
+| `SCOPE_LOCKED` | 409 | 215 | every | Every service writes into scopes of the platform, which can be locked (C8.7, `isolation.PermissionBeforeLockProbe`). | yes | yes | yes |
+| `PAGE_SIZE_REJECTED` | 400 | 216 | every | C9.1. | yes | yes | yes |
+| `CURSOR_FOREIGN` | 400 | 217 | every | C9.1. | yes | yes | yes |
+| `CURSOR_MALFORMED` | 400 | 218 | every | C9.1. | yes | yes | yes |
+| `SORT_UNDECLARED` | 400 | 219 | every | C9.1 (`sort`). | yes | yes | yes |
+| `NOT_FOUND` | 404 | 220 | every | C8.4. | yes | yes | yes |
+| `UNEXPECTED_FAILURE` | 500 | 221 | every | C8.3. | yes | yes | yes |
+
+The members of `data` are the list of C8.7 at the same commit, `addresses`
+included (added 2026-12-07), in the contract's order.
+
+### Where the three probes run
+
+All three ship in `kumbuka-guards-static`, which every profile artefact
+brings, so every repository that pins the kit gets them. `CopiedProbeProbe`
+and `TestScopeProbe` hold for every repository, because C9 and C11 bind every
+consumer of the kit: they run for `service`, `router` and `edition` alike.
+`SharedCodeTableProbe` runs for `service` alone: the router is bound by C8.6
+and not by C8.7 (C26), and an edition repository builds on the catalogue of
+its community service. In this repository, `adoption` runs all three against
+itself (the first two in the execution `kumbuka-guards`, proven by
+`SurefireRanTheProbesTest`; `TestScopeProbe` after `package` against its JAR
+in `kumbuka-guards-packaged`, proven by `SurefireRanThePackagedProbeTest`),
+and `fixture-service` runs `TestScopeProbe` against `target/quarkus-app`, the
+program its image and the image of `adoption` are built from. The fixture
+service carries planted defects and no conformant code table or test tree of
+a service, so the other two do not run against it.
+
+### The cases of `SharedCodeTableTest`
+
+| Case of `SharedCodeTableTest` | Services | In the kit |
+|---|---|---|
+| every code of the table the service carries has the table's status | m, d | `SharedCodeTableProbe`, target `<CODE> status`; red proof `the_probe_is_red_against_a_status_other_than_the_tables` |
+| a code of the table the service does not carry is listed in `NOT_CARRIED` with its reason | m, d | `SharedCodeTableProbe`, target `<CODE> not carried`, declared in the profile with the reason, admitted for a row of binding `conditional` alone; red proofs `the_probe_is_red_against_a_missing_shared_code`, `the_probe_admits_no_departure_for_a_code_every_service_carries`, green `the_probe_is_green_against_the_sound_case` |
+| every member a refusal's `data` can carry is in the list of members | m, d | `SharedCodeTableProbe`, target `data.<member>`, no departure; red proof `the_probe_is_red_against_a_member_outside_the_list` |
+| every member a row names is in the list of members | m, d | `CanonicalCodeTable` refuses a row naming a member the list lacks (`CanonicalCodeTableTest`): a fact of the canonical table, held in the kit's build |
+| the copy of the table is the contract's | m, d (a verbatim copy in the test tree) | the canonical table under `SHA256SUMS`, held against a second transcription of C8.7 in `CanonicalCodeTableTest`; red proof `the_probe_is_red_against_a_changed_canonical_table` |
+| every code the service carries is in the table or in `SERVICE_CODES`, and every code declared there is carried | m, d | Not carried. `SERVICE_CODES` restated the service's own enum in its test tree; C8.7 lets a service add a code by declaring it, which is the constant itself, and C8.5 (`declaration.RefusalCatalogueGuardProbe`) holds that each is declared with its message and remedy. A list in the profile would be a second copy of the catalogue. |
+| the codes decided before the route (`BEFORE_THE_ROUTE`) are those the rule on `attempted` names | m, d | Not carried as such: the constant restated the rule in the service's tree. The rule on the wire, `HEADER_INVALID` and `NOT_FOUND` without `attempted` and every refusal after the route with it, is `wire.AnswerShapeConformanceProbe`. |
+| the codes named for run E (`RENAMED_IN_RUN_E`), their statuses and that the list says so when empty | m | Not carried: memory's temporary list of its own renamings. In the kit a renamed code is a missing shared code; memory declares the conditional ones it does not carry, and a row of binding `every` admits none, so the renaming is the finding of step M. |
+
+### Classes that copy a probe: the measure of a copy
+
+A class is a copy of a probe where its body, normalised (comments, package
+and import declarations, whitespace taken out; every literal one token, the
+class's own name `SELF`; every other identifier kept), shares at least 40 runs
+of ten tokens with one probe of the kit, and these are at least a fifth of the
+class's runs or of the probe's. The bounds come from the measurement of
+2026-12-12 over the test trees of memory, worklist and dispatch against the
+probes of the kit (`static` and `probes`): the 456 test classes under no name
+of the list share at most 0.11 of either side with any probe (memory's
+`contract/Views` with `ClockUsageProbe`), though a long test can share many
+runs with a long probe (dispatch's `surface/VerbSurfaceConformanceIT` 122 with
+`VerbSurfaceConformanceProbe`, a twelfth of each); the guards the kit replaced
+that the share finds lie between 0.29 and 0.57, up to 566 runs. The share
+separates the two; the count keeps a class of a few lines from counting as a
+copy for a handful of runs. A copy taken as it stands shares every run. The
+probe never loosens to spare a class: a test of the service's own that crosses
+the bound is renamed and rewritten, or declared with its reason.
+
 ## Conditional probes
 
-Two probes, one half of a third and one test of a fourth run only where a condition holds:
+Three probes, one half of a fourth and one test of a fifth run only where a condition holds:
 
 - `surface.VerbSurfaceConformanceProbe` runs where the profile sets
   `settings.VerbSurfaceConformanceProbe.administrationSurface: true`, which a
@@ -353,6 +488,9 @@ Two probes, one half of a third and one test of a fourth run only where a condit
   `service`, the community repository of a service. Against `edition`, an
   enterprise edition repository that carries the enterprise part by design,
   and `router`, which keeps no catalogue, it does not run.
+- `refusals.SharedCodeTableProbe` runs where the profile is `service`. The
+  router is bound by C8.6 and not by C8.7 (C26), and an edition repository
+  carries the catalogue of the community service it builds on.
 - The role half of `permissions.PermissionConformanceProbe` runs where the
   profile names a role source under `roleSource`.
 - The second test of `wire.IdempotencyProbe`, a repeat after the object is
@@ -395,14 +533,18 @@ Out of this order by its own terms: `SharedCodeTableTest` (m, d) and
 `TenancyTemplateDriftTest` (d) are drift probes of canonical sources (K4).
 `TenancyTemplateDriftTest` is merged into `templates.TemplateDriftProbe`
 (first build order of step K4); `SharedCodeTableTest`, the shared code table
-of C8.7, follows in its second build order.
+of C8.7, is `refusals.SharedCodeTableProbe` against the canonical table
+`canonical/refusal/shared-codes.tsv` (second build order of step K4, "The
+shared code table" and "The cases of `SharedCodeTableTest`").
 
 ## Running order in a service
 
 All static probes, the drift probe of step K4 included, run in the Surefire
 execution `kumbuka-guards` in the `test` phase, except the six of the package `declaration`, which read the
 declaration (and the tool list) the build writes and run in
-`kumbuka-guards-declaration` after the integration tests. The black-box probes
+`kumbuka-guards-declaration` after the integration tests, and
+`packaged.TestScopeProbe`, which reads the packaged program and runs in
+`kumbuka-guards-packaged` after `package`. The black-box probes
 of the packages `wire` and `isolation` run in the Failsafe execution
 `kumbuka-guards-probes` in the `integration-test` phase, against the image and
 the database it migrated (README.md, "How a service uses it").
@@ -411,9 +553,12 @@ the database it migrated (README.md, "How a service uses it").
 
 Step K3 is complete: its two build orders carry the black-box probes of the
 wire and of isolation, row level security, the database roles and the
-migrations. The first build order of step K4 adds the canonical sources, their
-sync tool, the drift probe and the unit tests of the template classes. Its
-second build order adds the shared code table of C8.7 (`SharedCodeTableTest`),
-the probe that no service carries a copy of a probe (ADR-0027 C11) and the
-probe of the kit's test scope (ADR-0027 C9). Step K5 switches the guard column
-of the contract to the classes of this catalogue.
+migrations. Step K4 is complete with its second build order: the first added
+the canonical sources, their sync tool, the drift probe and the unit tests of
+the template classes; the second adds the shared code table of C8.7 as a
+canonical table with `refusals.SharedCodeTableProbe`, the probe that no
+service carries a copy of a probe (`kit.CopiedProbeProbe`, ADR-0027 C11) and
+the probe of the kit's test scope (`packaged.TestScopeProbe`, ADR-0027 C9).
+Step K5 follows: the conformance board, the profiles as a whole, the service
+skeleton, this catalogue as a document of its own, and the guard column of
+the contract switched to the classes of this catalogue.

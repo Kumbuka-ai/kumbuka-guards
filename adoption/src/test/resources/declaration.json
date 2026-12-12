@@ -57,15 +57,136 @@
   ],
   "reasons": [
     {
-      "reason": "NOT_FOUND",
-      "message_pattern": "Nothing is there.",
+      "reason": "PAYLOAD_MALFORMED",
+      "message_pattern": "The body of the call is no JSON object.",
       "messages": [
         {
-          "key": "notFound",
-          "template": "Nothing is there."
+          "key": "payloadMalformed",
+          "template": "The body of the call is no JSON object."
         }
       ],
-      "remedy": "Read the address from the listing of the scope."
+      "remedy": "Send the arguments as one JSON object."
+    },
+    {
+      "reason": "ADDRESS_MALFORMED",
+      "message_pattern": "The address is not in the grammar of the service.",
+      "messages": [
+        {
+          "key": "addressMalformed",
+          "template": "The address is not in the grammar of the service."
+        }
+      ],
+      "remedy": "Write the address as the declaration's address form names it."
+    },
+    {
+      "reason": "ADDRESS_TRUNCATED",
+      "message_pattern": "The address names no object to write.",
+      "messages": [
+        {
+          "key": "addressTruncated",
+          "template": "The address names no object to write."
+        }
+      ],
+      "remedy": "Name the object by its full address, then send the call again."
+    },
+    {
+      "reason": "ARGUMENT_UNKNOWN",
+      "message_pattern": "The call takes no such argument.",
+      "messages": [
+        {
+          "key": "argumentUnknown",
+          "template": "The call takes no such argument."
+        }
+      ],
+      "remedy": "Send only the arguments the call declares."
+    },
+    {
+      "reason": "ARGUMENT_MISSING",
+      "message_pattern": "An argument the call requires is missing.",
+      "messages": [
+        {
+          "key": "argumentMissing",
+          "template": "An argument the call requires is missing."
+        }
+      ],
+      "remedy": "Send every argument the call requires."
+    },
+    {
+      "reason": "ARGUMENT_INVALID",
+      "message_pattern": "An argument is outside its declared form.",
+      "messages": [
+        {
+          "key": "argumentInvalid",
+          "template": "An argument is outside its declared form."
+        }
+      ],
+      "remedy": "Send the argument in the form the declaration names."
+    },
+    {
+      "reason": "HEADER_INVALID",
+      "message_pattern": "The surface header carries a value the service does not take.",
+      "messages": [
+        {
+          "key": "headerInvalid",
+          "template": "The surface header carries a value the service does not take."
+        }
+      ],
+      "remedy": "Send the header once, with the value assistant, or leave it out."
+    },
+    {
+      "reason": "VERB_NOT_CARRIED",
+      "message_pattern": "The address carries no such call.",
+      "messages": [
+        {
+          "key": "verbNotCarried",
+          "template": "The address carries no such call."
+        }
+      ],
+      "remedy": "Send one of the calls the address accepts."
+    },
+    {
+      "reason": "CONFLICT_TOKEN_MISSING",
+      "message_pattern": "The change carries no conflict token.",
+      "messages": [
+        {
+          "key": "conflictTokenMissing",
+          "template": "The change carries no conflict token."
+        }
+      ],
+      "remedy": "Read the object, then send the change with its conflict token."
+    },
+    {
+      "reason": "CONFLICT_TOKEN_STALE",
+      "message_pattern": "The object changed since it was read.",
+      "messages": [
+        {
+          "key": "conflictTokenStale",
+          "template": "The object changed since it was read."
+        }
+      ],
+      "remedy": "Read the object again, then send the change with its new conflict token."
+    },
+    {
+      "reason": "IDEMPOTENCY_KEY_REUSED",
+      "message_pattern": "The idempotency key was spent on another call.",
+      "messages": [
+        {
+          "key": "idempotencyKeyReused",
+          "template": "The idempotency key was spent on another call."
+        }
+      ],
+      "remedy": "Send the call with a fresh idempotency key."
+    },
+    {
+      "reason": "SCOPE_READ_ONLY",
+      "message_pattern": "The scope is open to read for this caller.",
+      "messages": [
+        {
+          "key": "scopeReadOnly",
+          "template": "The scope is open to read for this caller."
+        }
+      ],
+      "remedy": "Ask the owner of the scope for the permission to write, then send the call again."
     },
     {
       "reason": "SCOPE_LOCKED",
@@ -77,6 +198,61 @@
         }
       ],
       "remedy": "Ask the owner of the scope to unlock it, then send the call again."
+    },
+    {
+      "reason": "PAGE_SIZE_REJECTED",
+      "message_pattern": "The page size is outside 1 to 200.",
+      "messages": [
+        {
+          "key": "pageSizeRejected",
+          "template": "The page size is outside 1 to 200."
+        }
+      ],
+      "remedy": "Send a page size from 1 to 200."
+    },
+    {
+      "reason": "CURSOR_FOREIGN",
+      "message_pattern": "The cursor belongs to another query.",
+      "messages": [
+        {
+          "key": "cursorForeign",
+          "template": "The cursor belongs to another query."
+        }
+      ],
+      "remedy": "Send the cursor with the query that handed it out."
+    },
+    {
+      "reason": "CURSOR_MALFORMED",
+      "message_pattern": "The cursor cannot be read.",
+      "messages": [
+        {
+          "key": "cursorMalformed",
+          "template": "The cursor cannot be read."
+        }
+      ],
+      "remedy": "Send the cursor exactly as the service handed it out."
+    },
+    {
+      "reason": "SORT_UNDECLARED",
+      "message_pattern": "The listing takes no such sort.",
+      "messages": [
+        {
+          "key": "sortUndeclared",
+          "template": "The listing takes no such sort."
+        }
+      ],
+      "remedy": "Sort by one of the keys the listing declares."
+    },
+    {
+      "reason": "NOT_FOUND",
+      "message_pattern": "Nothing is there.",
+      "messages": [
+        {
+          "key": "notFound",
+          "template": "Nothing is there."
+        }
+      ],
+      "remedy": "Read the address from the listing of the scope."
     },
     {
       "reason": "UNEXPECTED_FAILURE",
