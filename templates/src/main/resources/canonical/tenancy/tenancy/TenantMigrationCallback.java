@@ -103,7 +103,7 @@ public class TenantMigrationCallback extends BaseCallback {
         // answer is "the configuration names it, so presumably it did" — an
         // answer inferred from code rather than observed on the run, and
         // exactly the reasoning that let an unregistered callback in a sibling
-        // service go unnoticed for two sprints.
+        // service go unnoticed for weeks.
         //
         // One line per migration, and migrations run once. The cost is a
         // handful of lines on a cold start; what it buys is that a deployment

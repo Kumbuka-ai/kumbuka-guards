@@ -45,9 +45,9 @@ public class CopiesDatabase implements QuarkusTestResourceLifecycleManager {
         postgres.start();
         try (Connection admin = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(),
                 postgres.getPassword()); Statement st = admin.createStatement()) {
-            st.execute("CREATE ROLE " + MIGRATOR + " LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '" + MIGRATOR_PASSWORD + "'");
-            st.execute("CREATE ROLE " + RUNTIME + " LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '" + RUNTIME_PASSWORD + "'");
-            st.execute("CREATE SCHEMA copies AUTHORIZATION " + MIGRATOR);
+            st.execute("CREATE ROLE copies_migrator LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'kit-test-only-migrator'");
+            st.execute("CREATE ROLE kumbuka_copies LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'kit-test-only-runtime'");
+            st.execute("CREATE SCHEMA copies AUTHORIZATION copies_migrator");
         } catch (SQLException e) {
             throw new IllegalStateException("cannot lay down the roles of the runtime tests", e);
         }
