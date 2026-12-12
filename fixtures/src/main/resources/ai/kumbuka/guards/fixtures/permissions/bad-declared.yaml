@@ -1,0 +1,33 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The offences of the gate, declared with their reasons, and no role source: the gate half must be green, the role half must not run and say so.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.permissions.bad
+exceptions:
+  - guard: PermissionConformanceProbe
+    target: NoteService.update
+    reason: The update checks the read until the catalogue gives it its own permission.
+  - guard: PermissionConformanceProbe
+    target: NoteService.withdraw scope
+    reason: The withdrawal addresses the tenant; its scope is known only once the note is loaded.
+  - guard: PermissionConformanceProbe
+    target: NoteService.both
+    reason: Removed with the merge of the two reads.
+  - guard: PermissionConformanceProbe
+    target: NoteService.foreign
+    reason: Reads a note of another service on its behalf until the router does.
+  - guard: PermissionConformanceProbe
+    target: NoteService.freshVerb
+    reason: The verb is declared with the next change of the catalogue.
+  - guard: PermissionConformanceProbe
+    target: NoteService.digest
+    reason: The digest is built after the catalogue gave it its row.
+settings:
+  PermissionConformanceProbe:
+    gates: domain.NoteService
+    catalogue: NoteService.read=fixture.note.read, NoteService.update=fixture.note.update, NoteService.withdraw=fixture.note.withdraw, NoteService.both=fixture.note.read, NoteService.foreign=memory.entry.read, NoteService.digest=fixture.note.read

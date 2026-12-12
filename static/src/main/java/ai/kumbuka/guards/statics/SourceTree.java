@@ -38,6 +38,7 @@ import java.util.stream.Stream;
  *   <tr><td>{@code configuration}</td><td>{@code application.properties}</td><td>the main configuration, under {@code mainResources}</td></tr>
  *   <tr><td>{@code migrationLines}</td><td>the locations of {@code quarkus.flyway.locations}, else {@code db/migration}</td><td>the migration directories, under {@code mainResources} unless written {@code module:<path>}</td></tr>
  *   <tr><td>{@code declaration}</td><td>{@code target/declaration.json}</td><td>the declaration the build writes</td></tr>
+ *   <tr><td>{@code tools}</td><td>{@code target/tools.json}</td><td>the tool list the build writes, the result of {@code tools/list}</td></tr>
  * </table>
  *
  * <p>A directory that does not exist is refused rather than read as empty: a
@@ -57,7 +58,7 @@ public final class SourceTree {
     private SourceTree(GuardProfile profile) {
         this.profile = profile;
         this.settings = ProbeSettings.of(profile, SECTION, "module", "mainJava", "mainResources", "testJava",
-            "configuration", "migrationLines", "declaration");
+            "configuration", "migrationLines", "declaration", "tools");
         this.module = Path.of(settings.string("module", "."));
     }
 
@@ -97,6 +98,11 @@ public final class SourceTree {
     /** The path of the declaration the build writes; it is not required to exist. */
     public Path declaration() {
         return module.resolve(settings.string("declaration", "target/declaration.json"));
+    }
+
+    /** The path of the tool list the build writes; it is not required to exist. */
+    public Path tools() {
+        return module.resolve(settings.string("tools", "target/tools.json"));
     }
 
     /** The path of the main configuration file. */

@@ -1,0 +1,40 @@
+{
+  "calls": [
+    {
+      "identity": "fixture_read",
+      "call": "fixture_read",
+      "rest_name": "read",
+      "description": "Reads one note.",
+      "arguments": [
+        {
+          "name": "address",
+          "description": "The address."
+        }
+      ],
+      "refusals": [
+        "NOT_FOUND"
+      ]
+    },
+    {
+      "identity": "fixture_query",
+      "call": "fixture_query",
+      "rest_name": "query",
+      "description": "Lists the notes.",
+      "arguments": [],
+      "refusals": []
+    }
+  ],
+  "reasons": [
+    {
+      "reason": "NOT_FOUND",
+      "message_pattern": "Nothing is there.",
+      "messages": [
+        {
+          "key": "notFound",
+          "template": "Nothing is there."
+        }
+      ],
+      "remedy": "Read the address from the listing."
+    }
+  ]
+}

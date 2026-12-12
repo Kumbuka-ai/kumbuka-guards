@@ -1,0 +1,51 @@
+{
+  "calls": [
+    {
+      "identity": "fixture_query",
+      "call": "fixture_query",
+      "rest_name": "query",
+      "description": "A call.",
+      "arguments": [
+        {
+          "name": "kind",
+          "placement": "TOP",
+          "values": [
+            "open-question",
+            "open_question",
+            "Open",
+            "-dash"
+          ],
+          "default": "open-question"
+        },
+        {
+          "name": "sort",
+          "placement": "TOP",
+          "values": [
+            "created_at",
+            "created-at",
+            "fields.<name>",
+            "Fields.<Name>",
+            "fields-<name>"
+          ]
+        },
+        {
+          "name": "items",
+          "placement": "FIELDS",
+          "items": [
+            {
+              "name": "status",
+              "values": [
+                "in_progress",
+                "done"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "title",
+          "placement": "FIELDS"
+        }
+      ]
+    }
+  ]
+}

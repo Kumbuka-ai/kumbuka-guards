@@ -1,0 +1,49 @@
+{
+  "calls": [
+    {
+      "identity": "fixture_query",
+      "call": "fixture_query",
+      "rest_name": "query",
+      "description": "A call.",
+      "arguments": [
+        {
+          "name": "kind",
+          "placement": "TOP",
+          "values": [
+            "open-question",
+            "decision"
+          ],
+          "default": "decision"
+        },
+        {
+          "name": "sort",
+          "placement": "TOP",
+          "values": [
+            "created_at",
+            "id",
+            "fields.<name>",
+            "fields.amount"
+          ]
+        },
+        {
+          "name": "items",
+          "placement": "FIELDS",
+          "items": [
+            {
+              "name": "status",
+              "values": [
+                "in-progress",
+                "done"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "duration",
+          "placement": "TOP",
+          "default": "PT30M"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "calls": [],
+  "reasons": [
+    {
+      "reason": "NOT_FOUND",
+      "message_pattern": "Nothing is there.",
+      "messages": [
+        {
+          "key": "notFound",
+          "template": "Nothing is there."
+        }
+      ],
+      "remedy": "Read the address from the listing."
+    },
+    {
+      "reason": "SCOPE_LOCKED",
+      "message_pattern": "The scope is locked for {verb}.",
+      "messages": [
+        {
+          "key": "scopeLocked",
+          "template": "The scope is locked for {verb}."
+        }
+      ],
+      "remedy": "Ask the owner of the scope to unlock it."
+    }
+  ]
+}

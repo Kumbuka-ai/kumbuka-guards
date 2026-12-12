@@ -148,7 +148,28 @@ departure at all is listed in [CATALOGUE.md](CATALOGUE.md).
 The text probes read the module's files relative to the directory the build
 runs from: `src/main/java`, `src/main/resources` and `src/test/java` by default,
 each settable under `settings.SourceTree` (`mainJava`, `mainResources`,
-`testJava`, `configuration`, `migrationLines`, `declaration`).
+`testJava`, `configuration`, `migrationLines`, `declaration`, `tools`).
+
+### Conditional probes
+
+A few probes hold a rule that binds only some repositories of a profile, and
+run only where the profile says the condition holds:
+
+```yaml
+settings:
+  VerbSurfaceConformanceProbe:
+    administrationSurface: true     # the service keeps scope vocabulary (C1.6)
+  PermissionConformanceProbe:
+    roleSource: platform.SystemRoles # the community edition maps roles to permissions
+```
+
+`EnterpriseCatalogueAbsenceProbe` runs where the profile is `service`, the
+community repository of a service, and not against `edition` or `router`.
+Where the condition does not hold, the probe is aborted with its reason, and
+Surefire reports it as skipped with that reason: a probe that does not run is
+never reported as passed. A service that carries an administration surface
+and does not set the switch is red. [CATALOGUE.md](CATALOGUE.md) lists each
+condition.
 
 ### Running the probes: Surefire scans the static artefact
 
@@ -163,7 +184,7 @@ default test execution:
     <groupId>org.apache.maven.plugins</groupId>
     <artifactId>maven-surefire-plugin</artifactId>
     <executions>
-        <!-- Every static probe but the two that read the declaration. -->
+        <!-- Every static probe but those that read the declaration. -->
         <execution>
             <id>kumbuka-guards</id>
             <phase>test</phase>
@@ -183,9 +204,9 @@ default test execution:
             </configuration>
         </execution>
         <!--
-            The declaration probes read target/declaration.json, which the
-            service's declaration test writes from the running application:
-            they run after the integration tests.
+            The declaration probes read target/declaration.json and
+            target/tools.json, which the service's tests write from the
+            running application: they run after the integration tests.
         -->
         <execution>
             <id>kumbuka-guards-declaration</id>
@@ -215,13 +236,16 @@ execution scans: a probe never runs without a profile. A build that skips the
 integration tests leaves no declaration behind, and the declaration probes then
 fail loud naming the file; a build that skips the integration tests skips this
 execution with them, for example with `<skipTests>${skipITs}</skipTests>` in the
-execution and the property `skipITs` defined as `false` in the POM.
+execution and the property `skipITs` defined as `false` in the POM. The same
+holds for the tool list, `target/tools.json`, the result of `tools/list`
+that `ToolSchemaProjectionProbe` holds against the declaration.
 
 The module `adoption` of this repository is the proof: it pins
 `kumbuka-guards-service` in test scope, carries a profile, configures these two
 executions, and its test `SurefireRanTheProbesTest` reads the reports Surefire
-wrote and finds every probe of the artefact run green against it, and nothing
-else of the artefact run at all.
+wrote and finds every probe of the artefact run green against it, the
+conditional ones with their condition set, and nothing else of the artefact
+run at all.
 
 ## How a guard enters the kit
 

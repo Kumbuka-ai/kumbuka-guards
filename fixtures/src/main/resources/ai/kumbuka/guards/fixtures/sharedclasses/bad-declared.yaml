@@ -1,0 +1,26 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, declared with their reasons: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.sharedclasses.bad
+exceptions:
+  - guard: SharedClassNamesProbe
+    target: RefusalCatalogueGuard
+    reason: The catalogue check is renamed in the step that aligns the surface.
+  - guard: SharedClassNamesProbe
+    target: AdministrationSurface
+    reason: The administration surface is built in the next step.
+  - guard: SharedClassNamesProbe
+    target: TenantRequestFilter
+    reason: Whether the filter is needed in this edition is open in the contract.
+  - guard: SharedClassNamesProbe
+    target: KeysetClause
+    reason: The keyset clause moves with the paging rebuild.
+settings:
+  VerbSurfaceConformanceProbe:
+    administrationSurface: true

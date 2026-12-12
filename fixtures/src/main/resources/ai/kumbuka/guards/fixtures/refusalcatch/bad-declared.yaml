@@ -1,0 +1,17 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, declared with their reasons: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.refusalcatch.bad
+exceptions:
+  - guard: RefusalCatchProbe
+    target: ai.kumbuka.guards.fixtures.refusalcatch.bad.surface.Router
+    reason: The router is removed with the step that moves its checks into the adapters.
+  - guard: RefusalCatchProbe
+    target: ai.kumbuka.guards.fixtures.refusalcatch.bad.tenancy.TenantBinding
+    reason: The tenancy aspect unbinds the tenant around a call and rethrows; it answers no refusal.

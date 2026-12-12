@@ -12,7 +12,6 @@ import ai.kumbuka.guards.adoption.domain.NoteService;
 
 /** The verb surface: the check order, once for both adapters. */
 public class VerbSurface {
-
     private final NoteService notes;
     private final PlatformLog log;
 
@@ -21,8 +20,8 @@ public class VerbSurface {
         this.log = log;
     }
 
-    public Note read(long id) {
+    public Note read(String scope, long id) {
         log.written(VerbName.READ);
-        return notes.read(id);
+        return notes.read(scope, id);
     }
 }

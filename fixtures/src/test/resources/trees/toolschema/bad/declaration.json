@@ -1,0 +1,60 @@
+{
+  "calls": [
+    {
+      "identity": "fixture_query",
+      "call": "fixture_query",
+      "rest_name": "query",
+      "description": "A call.",
+      "arguments": [
+        {
+          "name": "sort",
+          "placement": "TOP",
+          "values": [
+            "id",
+            "created_at",
+            "rank"
+          ]
+        },
+        {
+          "name": "part",
+          "placement": "FIELDS",
+          "values": [
+            "dispatch",
+            "return"
+          ]
+        },
+        {
+          "name": "kinds",
+          "placement": "TOP",
+          "values": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "name": "direction",
+          "placement": "TOP",
+          "values": [
+            "asc",
+            "desc"
+          ]
+        }
+      ]
+    },
+    {
+      "identity": "fixture_read",
+      "call": "fixture_read",
+      "rest_name": "read",
+      "description": "A call.",
+      "arguments": [
+        {
+          "name": "mode",
+          "placement": "TOP",
+          "values": [
+            "full"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The sound case, every class with native SQL declared with its count and reason: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.rawsql.good
+exceptions:
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.guards.fixtures.rawsql.good.repository.NoteRepository native 1
+    reason: Counts the notes of a scope over a view no entity of this service maps.
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.guards.fixtures.rawsql.good.tenancy.TenantDatabaseBinding native 1
+    reason: set_config has no JPQL expression.

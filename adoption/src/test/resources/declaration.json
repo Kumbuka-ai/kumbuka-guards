@@ -22,6 +22,28 @@
           "required": true,
           "placement": "TOP",
           "description": "The address of the note."
+        },
+        {
+          "name": "view",
+          "type": "string",
+          "required": false,
+          "placement": "TOP",
+          "description": "How much of the note to answer.",
+          "default": "full",
+          "values": [
+            "full",
+            "summary"
+          ],
+          "value_descriptions": [
+            {
+              "value": "full",
+              "description": "The whole note."
+            },
+            {
+              "value": "summary",
+              "description": "The title alone."
+            }
+          ]
         }
       ],
       "answer": {
@@ -55,6 +77,17 @@
         }
       ],
       "remedy": "Ask the owner of the scope to unlock it, then send the call again."
+    },
+    {
+      "reason": "UNEXPECTED_FAILURE",
+      "message_pattern": "The call failed unexpectedly.",
+      "messages": [
+        {
+          "key": "unexpectedFailure",
+          "template": "The call failed unexpectedly."
+        }
+      ],
+      "remedy": "Report the reference to the operator, then send the call again."
     }
   ]
 }

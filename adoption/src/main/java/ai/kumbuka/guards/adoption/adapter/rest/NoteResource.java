@@ -17,7 +17,6 @@ import jakarta.ws.rs.PathParam;
 /** The REST adapter: it calls the verb surface and answers with a record. */
 @Path("/api")
 public class NoteResource {
-
     private final VerbSurface surface;
 
     public NoteResource(VerbSurface surface) {
@@ -27,7 +26,7 @@ public class NoteResource {
     @GET
     @Path("/{scope}/note/{id}")
     public NotePayload read(@PathParam("scope") String scope, @PathParam("id") long id) {
-        Note note = surface.read(id);
+        Note note = surface.read(scope, id);
         return new NotePayload("notes://" + scope + "/note/" + id, note.updatedAt());
     }
 }

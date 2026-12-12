@@ -1,0 +1,77 @@
+{
+  "calls": [
+    {
+      "identity": "fixture_read",
+      "call": "fixture_read",
+      "rest_name": "read",
+      "description": "Reads one note.",
+      "arguments": [
+        {
+          "name": "address",
+          "description": "The address."
+        }
+      ],
+      "refusals": [
+        "NOT_FOUND"
+      ]
+    },
+    {
+      "identity": "fixture_read",
+      "call": "fixture_read",
+      "rest_name": "read",
+      "description": "Reads one note again.",
+      "arguments": [
+        {
+          "name": "address",
+          "description": "The address."
+        }
+      ],
+      "refusals": [
+        "NOT_FOUND"
+      ]
+    },
+    {
+      "identity": "fixture_query",
+      "call": "fixture_query",
+      "rest_name": "query",
+      "description": " ",
+      "arguments": [
+        {
+          "name": "scope",
+          "description": "The scope."
+        }
+      ],
+      "refusals": [
+        "NOT_FOUND"
+      ]
+    },
+    {
+      "identity": "fixture_update",
+      "call": "fixture_update",
+      "rest_name": "update",
+      "description": "Changes the fields of one note and answers it.",
+      "arguments": [
+        {
+          "name": "fields"
+        }
+      ],
+      "refusals": [
+        "NOT_FOUND",
+        "SCOPE_VANISHED"
+      ]
+    }
+  ],
+  "reasons": [
+    {
+      "reason": "NOT_FOUND",
+      "message_pattern": "Nothing is there.",
+      "messages": [
+        {
+          "key": "notFound",
+          "template": "Nothing is there."
+        }
+      ],
+      "remedy": "Read the address from the listing."
+    }
+  ]
+}

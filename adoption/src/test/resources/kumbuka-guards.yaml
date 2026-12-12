@@ -12,7 +12,21 @@ settings:
   SourceTree:
     # A service's build writes it from the running application; this module holds one in its test resources.
     declaration: src/test/resources/declaration.json
+    tools: src/test/resources/tools.json
   ClockUsageProbe:
     tokenColumns: note.updated_at
   PositivePhrasingLintProbe:
     floor: 0
+  # The service keeps scope vocabulary, so the conditional probe runs.
+  VerbSurfaceConformanceProbe:
+    administrationSurface: true
+  RefusalCoverageProbe:
+    marked: contract/RefusalMarkTest.java
+    marker: MARK
+    raised: '\braise\(RefusalCode\.([A-Z_]+)'
+  PermissionConformanceProbe:
+    gates: domain.NoteService
+    catalogue: NoteService.read=notes.note.read, NoteService.touch=notes.note.update, NoteService.statuses=notes.vocabulary.manage
+    roleSource: platform.SystemRoles
+    roles: owner=notes.note.read notes.note.update notes.vocabulary.manage; notes-reader=notes.note.read
+    rolesWithoutPermission: administration, member

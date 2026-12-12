@@ -1,0 +1,35 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, declared with their reasons: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.vocabulary.bad
+settings:
+  SourceTree:
+    declaration: src/test/resources/trees/vocabulary/bad/declaration.json
+exceptions:
+  - guard: VocabularyFormProbe
+    target: "fixture_query kind: 'open_question'"
+    reason: The earlier spelling the input takes until the next release.
+  - guard: VocabularyFormProbe
+    target: "fixture_query kind: 'Open'"
+    reason: Removed with the next release.
+  - guard: VocabularyFormProbe
+    target: "fixture_query kind: '-dash'"
+    reason: Removed with the next release.
+  - guard: VocabularyFormProbe
+    target: "fixture_query sort: 'created-at'"
+    reason: The earlier spelling of the sort key, taken until the next release.
+  - guard: VocabularyFormProbe
+    target: "fixture_query sort: 'Fields.<Name>'"
+    reason: Removed with the next release.
+  - guard: VocabularyFormProbe
+    target: "fixture_query sort: 'fields-<name>'"
+    reason: Removed with the next release.
+  - guard: VocabularyFormProbe
+    target: "fixture_query items.status: 'in_progress'"
+    reason: The stored statuses move in the breaking step of the service.
