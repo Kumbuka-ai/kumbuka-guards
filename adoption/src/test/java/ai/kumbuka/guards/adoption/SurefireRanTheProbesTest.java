@@ -48,7 +48,9 @@ class SurefireRanTheProbesTest {
         "configuration.IdentityConfigurationGuardProbe", "surface.VerbSurfaceConformanceProbe",
         "edition.EnterpriseCatalogueAbsenceProbe", "declaration.VocabularyFormProbe",
         "declaration.ToolSchemaProjectionProbe", "declaration.SurfaceDeclarationGuardProbe",
-        "declaration.RefusalCatalogueGuardProbe");
+        "declaration.RefusalCatalogueGuardProbe",
+        // The first build order of step K4: the copies of the canonical sources, written by the sync tool.
+        "templates.TemplateDriftProbe");
 
     /**
      * The probes with more than one test, and how many. The two conditional

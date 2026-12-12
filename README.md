@@ -59,7 +59,7 @@ pins, run green against it.
 |---|---|
 | **Static guards** | Architecture, reflection and source checks (package direction, naming, clock usage, log facades, native SQL, test taxonomy), parameterised per service by a guard profile instead of being copied into it. |
 | **Conformance probes** | Black-box tests that start the service image with Testcontainers (PostgreSQL, Keycloak) and drive it through its own declaration at `GET /api/declaration`: check order, conflict tokens, idempotency, serialisation, MCP protocol, tenant isolation; and that read the database the image migrated: row level security, the database roles and their grants, the migrations. |
-| **Canonical templates** | The code that must be byte-identical in every service (the tenancy template, the log facades, paging, the shared refusal code table), with checksums. Services copy these sources; a drift guard compares each copy against the kit. |
+| **Canonical templates** | The code that must be byte-identical in every service after its service name (the tenancy template, the types of the log facades, the page, the canonical JSON form of the declaration's version), with checksums. Services carry copies written by the kit's sync tool; the drift probe compares each copy against the kit. |
 | **Profiles** | `service` for the domain services, `router` for the platform router, `edition` for the enterprise edition repositories. |
 | **Service skeleton** | The starting point of a new service, with the complete guard set in place. |
 | **Conformance board** | A report, per repository, of the pinned kit version, the profile and the guards that do not yet pass. |
@@ -71,10 +71,11 @@ The parts are Maven modules under the group `ai.kumbuka`:
 | `kumbuka-guards-core` | The guard profile (`GuardProfile`), its loader for `kumbuka-guards.yaml`, and the JUnit extension that hands a probe its profile. |
 | `kumbuka-guards-static` | The static guards, and the import of the classes under the profile's base package that every one of them inspects. |
 | `kumbuka-guards-probes` | The black-box conformance probes, run against the service image with Testcontainers, and their mechanism: the image and environment settings, the probe fixture and its loader, the kit's test realms. |
-| `kumbuka-guards-templates` | The canonical sources under `canonical/` and their checksum list `canonical/SHA256SUMS`. |
+| `kumbuka-guards-templates` | The canonical sources under `canonical/`, their checksum list `canonical/SHA256SUMS`, and the sync tool `TemplateSync` that writes their copies into a service. |
 | `kumbuka-guards-harness` | Runs a probe through the JUnit Platform Launcher against a fixture profile and reports passed or failed with the message. |
 | `kumbuka-guards-fixtures` | The planted fixtures and the red proof of every static probe. Built in this repository, **never published**. |
 | `kumbuka-guards-fixture-service` | A small Quarkus service with one switchable defect per black-box probe, and the red proof of every black-box probe against its image. Built in this repository, **never published**. |
+| `kumbuka-guards-template-copies` | The canonical sources compiled as the copies of a fixture service, written by the sync tool in the build, and the unit tests of the template classes. Built in this repository, **never published**. |
 | `kumbuka-guards-adoption` | A small service that takes the kit in as a service does, and proves that Surefire finds and runs every static probe and Failsafe every black-box probe. Built in this repository, **never published**. |
 | `kumbuka-guards-board` | The conformance board. |
 | `kumbuka-guards-skeleton` | The service skeleton. |
@@ -243,10 +244,66 @@ that `ToolSchemaProjectionProbe` holds against the declaration.
 
 The module `adoption` of this repository is the proof: it pins
 `kumbuka-guards-service` in test scope, carries a profile, configures these two
-executions, and its test `SurefireRanTheProbesTest` reads the reports Surefire
+executions, carries the copies of the canonical sources the sync tool wrote
+for it, and its test `SurefireRanTheProbesTest` reads the reports Surefire
 wrote and finds every probe of the artefact run green against it, the
-conditional ones with their condition set, and nothing else of the artefact
-run at all.
+conditional ones with their condition set and the drift probe among them, and
+nothing else of the artefact run at all.
+
+### The canonical sources: the sync tool and the drift probe
+
+Some production code has to be the same in every service -- the tenancy
+template of C19.1, the types `Count` and `VerbName` of the log facades, the
+page, the canonical JSON form of the declaration's version (C5.3) -- and cannot
+be a dependency, because the kit never reaches an image. The kit holds it once,
+as canonical sources (`templates/src/main/resources/canonical/`), and the
+service carries copies. [CATALOGUE.md](CATALOGUE.md) lists each source and
+the version of the services it was taken from.
+
+**The sync tool** writes the copies, for the base package and the service name
+of the guard profile, into `src/main/java` at the paths the drift probe reads.
+It runs from the service's module directory, on the test class path that
+holds the profile artefact, with no code of the kit copied into the service:
+
+```
+mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+    -Dexec.mainClass=ai.kumbuka.guards.templates.TemplateSync \
+    -Dexec.classpathScope=test
+```
+
+It reports every file it writes (`written <path>`), overwrites a copy that
+differs, leaves one that is already right as it stands (`unchanged <path>`),
+writes nothing else and deletes nothing. `--profile <file>` and
+`--source-root <dir>` change the defaults `src/test/resources/kumbuka-guards.yaml`
+and `src/main/java`. It refuses a base package that is empty or not under
+`ai.kumbuka.`. The copies are committed with the service; they need what the
+service already builds against (Quarkus ArC, Hibernate ORM, Flyway, JAX-RS,
+JBoss Logging, Jackson, JSpecify) and the implementation of RFC 8785:
+
+```xml
+<dependency>
+    <groupId>io.github.erdtman</groupId>
+    <artifactId>java-json-canonicalization</artifactId>
+    <version>1.1</version>
+</dependency>
+```
+
+**The service name.** A canonical source is written for the base package
+`ai.kumbuka.template` and the service `template`. The copy differs from it in
+the package and import declarations, which carry the service's base package,
+and in one named site, `TenancyConfigurationGuard.SERVICE`, which carries the
+service's name; the configuration key `<service>.tenant-id` and the variable
+`<SERVICE>_TENANT_ID` are derived from it. Nothing else differs
+(`canonical/README.md`).
+
+**The drift probe**, `templates.TemplateDriftProbe` in `kumbuka-guards-static`,
+runs in the Surefire execution `kumbuka-guards` with the other static probes;
+the include pattern takes it. It reads the copies from
+`settings.SourceTree.mainJava`, takes each back by the reversal of exactly that
+rewriting and compares it with the canonical source byte for byte; a missing
+copy and a differing one are red, with the path and the first line that
+differs. It admits no declared departure. A change a copy needs is a change of
+the canonical source in the kit, released with a version of the kit.
 
 ### The black-box probes: Failsafe scans the probes artefact
 

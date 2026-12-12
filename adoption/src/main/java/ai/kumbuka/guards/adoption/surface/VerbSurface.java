@@ -21,7 +21,7 @@ public class VerbSurface {
     }
 
     public Note read(String scope, long id) {
-        log.written(VerbName.READ);
+        log.written(SurfaceDeclaration.READ);
         return notes.read(scope, id);
     }
 }

@@ -18,7 +18,9 @@ planted fixture in `fixtures` on every build of the kit (ADR-0027 C10).
   `kumbuka-guards-static`, package `ai.kumbuka.guards.statics` and the
   subpackage named in the probe column; the black-box probes of step K3 are in
   `kumbuka-guards-probes`, package `ai.kumbuka.guards.probes.wire` (first
-  build order) and `ai.kumbuka.guards.probes.isolation` (second build order).
+  build order) and `ai.kumbuka.guards.probes.isolation` (second build order);
+  the drift probe of step K4 is in `kumbuka-guards-static`, package
+  `ai.kumbuka.guards.statics.templates`.
 - **Settings**: the keys the probe reads under `settings.<Probe>` of the
   profile. A key it does not read is refused. Paths of the module are read from
   `settings.SourceTree` (see README.md).
@@ -219,7 +221,7 @@ process; the column Why names what a black-box form would need.
 |---|---|---|---|---|
 | `surface/CheckOrderProbeIT` | w | a, b | probed already; the service | An invisible scope answers `NOT_FOUND` however broken the call: `wire.CheckOrderConformanceProbe`. Worklist's colon verbs, selector vocabulary and depth checks are its own. |
 | `tenancy/FailClosedProbeIT`, the ORM half | m, w, d | b | the service | The ORM filter that isolates on its own with the policy off is a construction of the services, not a rule of the contract (ADR-0001 C1 builds isolation from policies and absent grants). A black-box form exists -- the policy switched off by the superuser on a service of its own, the list read on the wire -- and is the service's to keep where it relies on that layer. |
-| `tenancy/TenantBindingEdgeCaseIT` | m, w, d | c | K4 | Unit tests of `TenantContext`, `TenantDatabaseBinding`, the Hibernate tenant resolver, `TenantMigrationCallback` and the tenant converter: classes of the tenancy template. Its one read under a binding is measured by `isolation.RowLevelSecurityProbe` and `isolation.ScopeIsolationProbe`. |
+| `tenancy/TenantBindingEdgeCaseIT` | m, w, d | c | K4, done | Unit tests of `TenantContext`, `TenantDatabaseBinding`, the Hibernate tenant resolver, `TenantMigrationCallback` and the tenant converter: classes of the tenancy template. Carried into `template-copies` as `tenancy.TenantBindingEdgeCaseTest` and, for the read under a binding, `tenancy.TenantBindingEdgeCaseIT` ("Unit tests of the template classes"). Its one read under a binding is measured by `isolation.RowLevelSecurityProbe` and `isolation.ScopeIsolationProbe` as well. |
 | `tenancy/MigrationCallbackWitnessIT`, a binding that cannot be applied | m | d | not built | Hands the callback a closed connection. A black-box form would need the database to refuse `set_config` for the migrator alone, which no role attribute does. |
 | `boundary/ServiceRolePrivilegeIT`, the column privileges | d | b | the service | The table privileges are `isolation.ServiceRolePrivilegeProbe`; which columns of a table the runtime role may update is the service's fact, and the kit holds no column grants in the fixture. |
 | `tenancy/ItemAddendumIsolationIT`, `ItemCriterionIsolationIT`, `ItemDomainIsolationIT`, `ItemFulfilmentIsolationIT`, `ItemTagIsolationIT` | w | b | the service | Isolation of worklist's tables through its domain services, append-only tables by grant. The shared rules -- forced policies, both halves, the enumerated grants -- are measured on every table by the probes above. |
@@ -227,6 +229,115 @@ process; the column Why names what a black-box form would need.
 | `tenancy/PlatformDefaultRowIT` | m | b | the service | Memory's platform default row, readable by every tenant: a departure from `RowLevelSecurityProbe`, `FailClosedProbe` and `TenancyCompletenessProbe`, declared in memory's profile with its reason. |
 | `CheckConstraintProbeIT`, `AcyclicityProbeIT`, `ListingIndexIT`, `MigrationSurvivalIT` | m | b | the service | Memory's constraints, its supersedes trigger, its listing indexes and its migration line. |
 | `tenancy/StoreLine*IT`, `Cutover*IT`, `UpgradeFromOwnedSchemaIT` | d | b | the service | Dispatch's store line, its cutover from the old line and its legacy upgrade. The refusal of an exempt migrator on the store line is `isolation.MigratorAttributeProbe`. |
+
+## The drift probe of the first build order of step K4
+
+The code every service must carry alike after its service name is held once,
+as canonical sources of `kumbuka-guards-templates`
+(`templates/src/main/resources/canonical/`, format and rewriting in its
+`README.md`). A service carries copies, written by the sync tool
+`ai.kumbuka.guards.templates.TemplateSync` (README.md, "The canonical
+sources"); the drift probe holds every copy against its source. The kit
+compiles the sources as the copies of a fixture service in the module
+`template-copies`, where the unit tests of the template classes the services
+carried run once (below).
+
+| Probe | Contract rule | What it checks | Settings | Departures | Condition | Fixture | Origin |
+|---|---|---|---|---|---|---|---|
+| `templates.TemplateDriftProbe` | C19.1 (with C2.4, C5.3, C9.2, C13.2; ADR-0027) | For every canonical source, read through `SHA256SUMS`, which must vouch for it: the copy under the base package at the source's copy path is present, and taken back by the documented rewriting (base package in package and import declarations, service name at the named site `TenancyConfigurationGuard.SERVICE`) it is the source byte for byte -- whitespace, comments, import order and line endings included; a difference is reported with the path and the first differing line as expected and as found. A class of `tenancy` without a canonical source is published as a note, not a finding. | `SourceTree.mainJava` | no: C19.1 closes the tenancy template, and the other sources are the classes the contract asks alike; a class that has to differ has no canonical source, which is a question of the classification | none | `templatedrift` (trees written by the sync tool, then planted: a missing copy, a changed line, a trailing space, a named site naming another service, a declared departure for a C19.1 class; green beside a class of the service's own in `tenancy`) | `TenancyTemplateDriftTest` d (`architecture/`, a checksum list of copies in the test tree) |
+
+Departures from the other probes that a copy brings with it, the same for
+every service that carries the copies, as `adoption` declares them:
+`RawSqlArchitectureProbe` for `tenancy.TenantDatabaseBinding native 1` and
+`tenancy.TenantMigrationCallback native 1` (`set_config`, which JPQL has no
+form for); `RefusalCatchProbe` for `tenancy.TenantRequestFilter`
+(`AutoCloseable.close` declares `Exception`; the catch turns a failed unbind
+into a failure); `PersistenceBoundaryProbe` for `tenancy.StringUuidConverter`
+(a mapping type outside `domain`, which C17.1 does not admit for a class of the
+tenancy template: a gap of the contract, reported, not decided here).
+
+### Canonical sources
+
+The version of each source, chosen against the contract and, where it is
+open, as the strictest of the services' versions, merged where each carries a
+hardness the others lack. "m", "w", "d" are the services' classes under
+`backend/src/main/java/ai/kumbuka/<service>/` at the commits measured
+(memory 4608cf9, worklist 3af4098, dispatch e283d03).
+
+| Family | Copy path | Contract rule | Present in | Version | Why |
+|---|---|---|---|---|---|
+| tenancy | `tenancy/TenantBound.java` | C19.1 | m, w, d | d | Identical after the name; m and w carry no licence header. |
+| tenancy | `tenancy/TenantBindingInterceptor.java` | C19.1 | m, w, d | d | Identical after the name; m and w carry no licence header. |
+| tenancy | `tenancy/TenantContext.java` | C19.1 | m, w, d | d | Identical after the name; m and w carry no licence header. |
+| tenancy | `tenancy/TenantResolver.java` | C19.1 | m, w, d | d | m differs in one comment line. |
+| tenancy | `tenancy/ThreadLocalTenantContext.java` | C19.1 | m, w, d | m | d's comment names the request filter, which m does not carry (Open point 3); m's wording holds for both. |
+| tenancy | `tenancy/StringUuidConverter.java` | C19.1 | m, w, d | m = w = d | Identical. |
+| tenancy | `tenancy/HibernateTenantResolver.java` | C19.1 | m, w, d | m = w = d, one Javadoc link rewritten | The link named the service's package outside a declaration; it names the SPI by its simple name. |
+| tenancy | `tenancy/TenantDatabaseBinding.java` | C19.1, C19.4 | m, w, d | m = d, hardened | The key of the per-transaction record is derived from the class instead of spelling the service's package; only `IllegalStateException`, the answer JTA specifies without a transaction, is taken for "no transaction" (the services caught every `RuntimeException`, so any failure of the registry left the transaction unbound without a word). |
+| tenancy | `tenancy/TenantRequestFilter.java` | C19.1, Open point 3 | w, d | w = d | The two versions are identical after the name; the key of the request property is derived from the class. m carries none; whether CE needs it is decided in step M. |
+| tenancy | `tenancy/ConfiguredTenantResolver.java` | C19.1, C19.2 | m, w, d | merged | Constructor injection (d), the value judged by the start check on every call and held nowhere else (w), answered as a `UUID` (m, d). m and d injected the key as a `UUID`, which the container's validation fails before the start check can name the variable. |
+| tenancy | `tenancy/TenancyConfigurationGuard.java` | C19.1, C19.2, C8.1, C13.3 | m, d (w: `TenantConfigurationGuard`) | merged | Absent and empty told apart through `getConfigValue` (m), an unresolvable reference caught as absent (d, narrowed to `NoSuchElementException`), the observer at `PLATFORM_BEFORE` (w), returns the tenant (m); no sentinel (C19.2, w used one), the wrong value repeated neither in the line nor in the exception (m, d; w repeated it), `IllegalStateException` (m, d; w's own exception type would be a third, C8.1); key and variable derived from the named site `SERVICE`. d's scope key is d's own (classification b). |
+| tenancy | `tenancy/TenancyLog.java` | C19.1, C13.1, C13.2 | m, w, d | m | Every message a named constant of the facade (C13.2); the line of the migration callback (m, w); start problems `TENANT_NOT_SET`, `TENANT_EMPTY`, `TENANT_NOT_A_UUID`. w's `TENANT_SENTINEL` falls with the sentinel; d's `SCOPE_*` stay with d's scope check. |
+| tenancy | `tenancy/TenantMigrationCallback.java` | C19.1, C18.1, C19.4 | m, w, d | m = w | The tenant judged by the start check, bound transaction-local as a parameter, and the INFO line a deployment's log is read for (d leaves none); prose without the services' migration numbers. |
+| logging | `surface/Count.java` | C13.2 | m, w, d (nested in `PlatformLog`) | m = w = d, as a class of its own | Identical in all three; a class of its own, because a copy is a file and the facade around it is the service's. |
+| logging | `surface/VerbName.java` | C12.3, C13.2 | m, w, d | cut (classification b) | The type is canonical: private constructor, one factory from a declared name reachable from `surface` alone, equality by name. The factories from the service's declaration types (m `AssistantVerb`, d `ProcessVerb` with `Surface`) and w's `toolName` (the scheme) stay in the service's declaration. |
+| paging | `domain/Page.java` | C9.2 | m, w, d | d | Generic, the objects copied, the cursor never null, exactly the two members of C9.2. m's page carries `unaddressable` and m's entry view, w's is a map page with a factory over w's cursor: service content. |
+| declaration | `surface/CanonicalJson.java` | C5.3 | m, w, d | new | C5.3 asks the canonical form of RFC 8785 from an established implementation, never one a service builds itself; m, w and d carry the same hand-written writer, which writes U+0008 and U+000C as `\u` escapes and numbers in Java's form. The source hands the JSON Jackson writes to `org.erdtman.jcs` (`io.github.erdtman:java-json-canonicalization`, `${java-json-canonicalization.version}` in the root POM, the Java implementation the scheme's authors publish) and refuses a member that is no member of a JSON document instead of writing its `toString`. |
+
+Not canonical, with the reason:
+
+| Class | Services | Class | Why |
+|---|---|---|---|
+| `surface.PlatformLog` | m, w, d | b | Its methods are the service's lines (C13.3, one per write of a verb), and C13.1 admits one logger holder in `surface`, so it cannot split into a canonical and a service part. Its parameter types `Count` and `VerbName` are canonical. |
+| `TechnicalAddress`, `ScopeId`, `Status` (nested in `PlatformLog`) | m, w, d; w, d; w | b | C13.2 builds them from the service's entity, resolved scope and reason or state; the typed factory is the hardness. A canonical type with a factory from a `UUID` would take a caller's value in `surface` as well: weaker, so not built. |
+| `Elapsed` | none | c | No service carries it; nothing to align. |
+| `FailureReference`, `FailureCause` | m, w, d (nested in `UnexpectedFailures`) | c | Minted by `surface.UnexpectedFailures` (C8.3), the service's class, whose nested types they are; a canonical source would take `UnexpectedFailures` with them, which is not a candidate of this order. |
+| the service's reason code (`RefusalCode`, `Reason`) | m, w, d | b | The service's own enum. |
+| `PageRequest`, `SortKey`, `PageCursor` | m, w, d | b | Each refuses with the service's exception type `<Service>Exception` and its reasons, which the rewriting cannot name; the sort keys and the filter fingerprint are the service's. A canonical part needs a way to refuse without naming the service's exception: a gap of the contract (C8.1). |
+| `repository.KeysetClause` | w, d (m: inline in its repository) | b | Columns and keys of the service's tables; C9.3 fixes its place and `page_size + 1`, not its content. |
+| d's scope key (`dispatch.scope-id`) in `TenancyConfigurationGuard`, `TenancyLog`, `TenantMigrationCallback` | d | b | C19.2 names the tenant alone; the scope reaches d's V5 as a placeholder and is d's to check, in a class of its own. |
+
+### Unit tests of the template classes
+
+The tests of the template classes that each service carried, in the module
+`template-copies`, package `ai.kumbuka.guards.copies`, against the copies the
+sync tool writes there for the service `copies`. `*Test` run without Docker;
+`*IT` need the Quarkus runtime and a PostgreSQL and run in the CI of the kit.
+
+| Kit test | Case | Origin |
+|---|---|---|
+| `tenancy.TenantBindingEdgeCaseTest` | `binding_a_null_tenant_is_refused`, `binds_nest_and_the_innermost_one_wins`, `an_unbind_out_of_order_fails_loudly`, `with_nothing_bound_the_resolver_answers`, `the_hibernate_resolver_offers_no_default_tenant`, `the_hibernate_resolver_reports_the_bound_tenant`, `the_tenant_id_converter_carries_null_in_both_directions` | `tenancy/TenantBindingEdgeCaseIT` m, w, d (same names) |
+| `tenancy.TenantBindingEdgeCaseTest` | `closing_the_same_handle_twice_is_a_no_op` | m, w, d; the second close now runs inside an enclosing binding, so a close that popped it would show |
+| `tenancy.TenantBindingEdgeCaseTest` | `binding_outside_a_transaction_is_skipped_rather_than_failing` | m, w, d; the registry answers as JTA specifies without a transaction; the runtime form is in `TenantBindingEdgeCaseIT` |
+| `tenancy.TenantBindingEdgeCaseTest` | `the_callback_answers_for_its_own_event_and_no_other` | d (m, w: `each_callback_answers_for_its_own_event_and_no_other`); now over every event of Flyway |
+| `tenancy.TenantBindingEdgeCaseTest` | `a_resolver_that_answers_null_is_refused`, `binding_inside_a_transaction_sets_the_tenant_once_and_transaction_local`, `a_second_tenant_in_one_transaction_is_logged_as_a_rebinding`, `a_registry_that_fails_otherwise_is_not_taken_for_a_missing_transaction` | new: paths the services' test names in its description, and the narrowed catch |
+| `tenancy.TenantBindingEdgeCaseIT` | `the_orm_read_is_scoped_to_the_bound_tenant` | m, w, d; Quarkus and PostgreSQL with forced row level security and the roles of a deployment, CI only |
+| `tenancy.TenantBindingEdgeCaseIT` | `binding_outside_a_transaction_is_skipped_rather_than_failing`, `the_hibernate_resolver_reports_the_bound_tenant_and_offers_no_default` | m, w, d, in the runtime (Narayana's registry, the qualified bean), CI only |
+| `tenancy.TenantBindingEdgeCaseIT` | `the_binding_holds_inside_the_transaction_and_ends_with_it`, `the_migration_callback_bound_the_configured_tenant` | new, CI only |
+| `tenancy.TenancyConfigurationGuardTest` | `a_configuration_with_no_tenant_refuses_the_start_and_names_the_key_and_the_variable` | `TenancyConfigurationGuardTest` m (`a_configuration_with_no_tenant_refuses_the_start_and_names_the_key`) |
+| `tenancy.TenancyConfigurationGuardTest` | `the_shipped_configuration_alone_does_not_start_the_service`, `the_refusal_stands_in_a_log_line_of_its_own` | `TenancyConfigurationRefusalTest` d (same names; the shipped file is the module's test resource `shipped/application.properties`) |
+| `tenancy.TenancyConfigurationGuardTest` | `the_configuration_under_test_expands_references_at_all` | d (`the_configuration_under_test_expands_expressions_at_all`) |
+| `tenancy.TenancyConfigurationGuardTest` | `an_empty_value_is_not_a_set_one` | m (same name), d (`an_empty_value_is_not_a_set_value`), w (`an_empty_value_is_refused_and_the_message_names_the_key`, the empty value) |
+| `tenancy.TenancyConfigurationGuardTest` | `a_blank_value_is_not_a_set_one_either` | d (`a_blank_value_is_not_a_set_value_either`), w (the blank value) |
+| `tenancy.TenancyConfigurationGuardTest` | `a_value_that_is_not_a_uuid_is_refused_here_rather_than_at_the_session_binding` | m (same name), d (`a_value_that_is_not_a_uuid_is_refused_where_it_is_set_and_not_where_it_is_used`), w (`a_value_that_is_not_a_uuid_is_refused`; w asserted the value in the message, the canonical source repeats no value) |
+| `tenancy.TenancyConfigurationGuardTest` | `a_sentinel_standing_in_for_an_unset_variable_is_refused` | w (`an_unsupplied_variable_is_refused_and_the_message_names_the_key`); refused as no uuid |
+| `tenancy.TenancyConfigurationGuardTest` | `a_configured_tenant_is_answered` | m (same name), d (`with_both_set_the_guard_passes`, the tenant), w (`a_configured_uuid_passes_and_is_the_tenant_that_comes_back`) |
+| `tenancy.TenancyConfigurationGuardTest` | `a_configured_tenant_with_whitespace_around_it_is_the_same_tenant` | w (second half of `a_configured_uuid_passes_and_is_the_tenant_that_comes_back`) |
+| `tenancy.TenancyConfigurationGuardTest` | `the_guard_runs_on_the_startup_event_before_the_services_own_observers`, `the_observer_refuses_the_unusable_value_it_is_given` | w (`the_guard_runs_on_the_startup_event`, `the_observer_refuses_the_unusable_value_it_is_given`) |
+| `tenancy.TenancyConfigurationGuardTest` | `the_key_and_the_variable_are_derived_from_the_one_named_site` | new |
+| `tenancy.TenantMigrationCallbackTest`, `tenancy.TenantRequestFilterTest` | the binding before a migration and its line; the refusal before binding; the request filter's bind, unbind and failed unbind; the configured resolver | new |
+| `surface.DeclarationVersionTest` | `the_version_follows_the_content_and_nothing_else`, `a_text_with_a_line_break_is_written_as_the_reference_writes_it` | `surface/DeclarationVersionTest` m (same names; the expected text and its SHA-256 written out, where m compared with its counter-probe `ReferenceCanonicalJson`) |
+| `surface.DeclarationVersionTest` | `the_canonical_form_is_the_one_of_rfc_8785`, `backspace_and_form_feed_are_written_in_their_short_form`, `members_are_ordered_by_their_utf_16_code_units`, `a_member_that_is_no_member_of_a_json_document_is_refused` | new: the example of RFC 8785 and the cases the services' writer differed in |
+| `surface.LogTypesTest`, `domain.PageTest` | the platform types and the page | new |
+
+Not carried, because they are statements about the service's own shipped
+file, held for every service by `configuration.TenancyConfigurationGuardProbe`:
+`the_shipped_configuration_supplies_no_tenant_of_its_own` m,
+`the_key_carries_no_usable_default` and
+`the_check_reports_the_default_this_key_carried_before` w; d's
+`the_shipped_file_still_feeds_both_values_to_flyway`,
+`the_shipped_configuration_does_not_carry_a_scope_either` and the scope halves
+of its other cases belong to d's scope key and stay with d.
 
 ## Conditional probes
 
@@ -271,9 +382,9 @@ the black-box probes (step K3).
 | `VocabularyPermissionTest` | w | b | the service | Holds worklist's doors of the administration surface against its roles. |
 | `InterimRolePermissionsTest` | d | b | the service | Holds dispatch's interim role source (an identity augmentor), which has not the form of the role half of `PermissionConformanceProbe`; it ends with the resolver of REA-0013 S6. |
 | `VerbSurfaceConformanceTest`, the service-specific part | w | b | the service | The colon verbs of its routing table, the count and classes of its verbs, its query selector and its tool list against its own verb set. The closure of both files is `VerbSurfaceConformanceProbe`. |
-| `DeclarationVersionTest` | m | c | K4 | Unit test of `CanonicalJson`, the canonical form of the declaration's version (C5.3), which every service carries as an identical class. |
+| `DeclarationVersionTest` | m | c | K4, done | Unit test of `CanonicalJson`, the canonical form of the declaration's version (C5.3), which every service carries as an identical class. Carried into `template-copies` as `surface.DeclarationVersionTest`, against the canonical source, which computes the form by RFC 8785's implementation. |
 | `PermissionRefusalTest` | w | d | probed in K3 | The code a permission refusal answers with (C8.7, REQ-0017) is decided by a class every service builds its own way; the kit probes it on the wire: `isolation.PermissionRefusalProbe`. |
-| `TenancyConfigurationGuardTest` m, `TenantConfigurationGuardTest` w, `TenancyConfigurationRefusalTest` d, the refusal cases | m, w, d | c | K4 | Unit tests of `TenancyConfigurationGuard`, a class of the tenancy template (C19.1). The shipped-file half is `TenancyConfigurationGuardProbe`. |
+| `TenancyConfigurationGuardTest` m, `TenantConfigurationGuardTest` w, `TenancyConfigurationRefusalTest` d, the refusal cases | m, w, d | c | K4, done | Unit tests of `TenancyConfigurationGuard`, a class of the tenancy template (C19.1). Merged into `template-copies` as `tenancy.TenancyConfigurationGuardTest`. The shipped-file half is `TenancyConfigurationGuardProbe`. |
 | `IdentityConfigurationGuardTest`, the refusal cases | m, w, d | b | the service | Unit tests of the service's own start check refusing a wrong claim and an absent audience. The shipped-file half is `IdentityConfigurationGuardProbe`. |
 | `SurfaceDeclarationGuardTest`, the refusal cases | m, w, d | b | the service | Unit tests of the service's own `DeclarationGuard` against planted documents, through its own API. The rule over the served document is `SurfaceDeclarationGuardProbe`. |
 | `RefusalCatalogueGuardTest`, the refusal cases | w, d | b | the service | Unit tests of the service's own catalogue check. The rule over the served catalogue is `RefusalCatalogueGuardProbe`. |
@@ -282,11 +393,14 @@ the black-box probes (step K3).
 
 Out of this order by its own terms: `SharedCodeTableTest` (m, d) and
 `TenancyTemplateDriftTest` (d) are drift probes of canonical sources (K4).
+`TenancyTemplateDriftTest` is merged into `templates.TemplateDriftProbe`
+(first build order of step K4); `SharedCodeTableTest`, the shared code table
+of C8.7, follows in its second build order.
 
 ## Running order in a service
 
-All static probes run in the Surefire execution `kumbuka-guards` in the
-`test` phase, except the six of the package `declaration`, which read the
+All static probes, the drift probe of step K4 included, run in the Surefire
+execution `kumbuka-guards` in the `test` phase, except the six of the package `declaration`, which read the
 declaration (and the tool list) the build writes and run in
 `kumbuka-guards-declaration` after the integration tests. The black-box probes
 of the packages `wire` and `isolation` run in the Failsafe execution
@@ -297,5 +411,9 @@ the database it migrated (README.md, "How a service uses it").
 
 Step K3 is complete: its two build orders carry the black-box probes of the
 wire and of isolation, row level security, the database roles and the
-migrations. Steps K4 and K5 add the canonical sources with their drift probe,
-and switch the guard column of the contract to the classes of this catalogue.
+migrations. The first build order of step K4 adds the canonical sources, their
+sync tool, the drift probe and the unit tests of the template classes. Its
+second build order adds the shared code table of C8.7 (`SharedCodeTableTest`),
+the probe that no service carries a copy of a probe (ADR-0027 C11) and the
+probe of the kit's test scope (ADR-0027 C9). Step K5 switches the guard column
+of the contract to the classes of this catalogue.

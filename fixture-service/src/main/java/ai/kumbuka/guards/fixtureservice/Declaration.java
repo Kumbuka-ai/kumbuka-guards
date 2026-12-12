@@ -7,23 +7,21 @@
  */
 package ai.kumbuka.guards.fixtureservice;
 
+import ai.kumbuka.guards.fixtureservice.surface.CanonicalJson;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * The declaration of the fixture service (C5.3, C5.4) and the tool list built
- * from it (C4.2, C4.7). Built once; the version is a hash over the document
- * with its keys in order.
+ * from it (C4.2, C4.7). Built once; the version is the one of C5.3, computed
+ * by the copy of the canonical source {@code surface.CanonicalJson} this
+ * service carries.
  */
 public final class Declaration {
 
@@ -151,7 +149,7 @@ public final class Declaration {
         }
         document.put("reasons", reasons);
         Map<String, Object> versioned = new LinkedHashMap<>();
-        versioned.put("version", "sha256:" + digest(document));
+        versioned.put("version", CanonicalJson.version(document));
         versioned.putAll(document);
         return versioned;
     }
@@ -215,16 +213,6 @@ public final class Declaration {
         Map<String, Object> argument = argument(name, "string", required, description);
         argument.put("placement", "FIELDS");
         return argument;
-    }
-
-    private static String digest(Map<String, Object> document) {
-        try {
-            byte[] canonical = new ObjectMapper().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true)
-                .writeValueAsBytes(document);
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical));
-        } catch (JsonProcessingException | NoSuchAlgorithmException e) {
-            throw new IllegalStateException("the declaration cannot be hashed", e);
-        }
     }
 
     /** The document as JSON text, as the route serves it. */

@@ -8,6 +8,21 @@
 profile: service
 service: notes
 basePackage: ai.kumbuka.guards.adoption
+# The departures the copies of the canonical sources make, which every service
+# that carries them declares alike (CATALOGUE.md, "Canonical sources").
+exceptions:
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.guards.adoption.tenancy.TenantDatabaseBinding native 1
+    reason: The transaction-local binding is set_config, a function call JPQL has no form for (C17.1, C19.4).
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.guards.adoption.tenancy.TenantMigrationCallback native 1
+    reason: The binding before a migration is set_config on Flyway's connection, outside any entity manager.
+  - guard: RefusalCatchProbe
+    target: ai.kumbuka.guards.adoption.tenancy.TenantRequestFilter
+    reason: AutoCloseable.close declares Exception; a failed unbind is turned into a failure of the request, not swallowed.
+  - guard: PersistenceBoundaryProbe
+    target: ai.kumbuka.guards.adoption.tenancy.StringUuidConverter
+    reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.
 settings:
   SourceTree:
     # A service's build writes it from the running application; this module holds one in its test resources.

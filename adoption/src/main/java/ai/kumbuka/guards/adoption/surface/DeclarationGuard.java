@@ -13,6 +13,6 @@ import jakarta.enterprise.event.Observes;
 /** Refuses the start where a verb is declared incompletely (C5.6). */
 public class DeclarationGuard {
     void onStart(@Observes StartupEvent event) {
-        VerbName.values();
+        java.util.Objects.requireNonNull(SurfaceDeclaration.READ, "the verb read is declared");
     }
 }
