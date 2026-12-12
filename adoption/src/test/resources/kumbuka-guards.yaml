@@ -1,0 +1,18 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The guard profile of this module, as a service carries it in src/test/resources.
+profile: service
+service: notes
+basePackage: ai.kumbuka.guards.adoption
+settings:
+  SourceTree:
+    # A service's build writes it from the running application; this module holds one in its test resources.
+    declaration: src/test/resources/declaration.json
+  ClockUsageProbe:
+    tokenColumns: note.updated_at
+  PositivePhrasingLintProbe:
+    floor: 0

@@ -78,7 +78,9 @@
     <!--
         In the order of their dependencies. The profile artefacts come last:
         each of them only gathers modules above it. `fixtures` is built and
-        installed with the reactor but never deployed (see its POM).
+        installed with the reactor but never deployed (see its POM), and so is
+        `adoption`, which takes the kit in as a service does and proves that
+        Surefire finds and runs its probes.
     -->
     <modules>
         <module>core</module>
@@ -92,6 +94,7 @@
         <module>service</module>
         <module>router</module>
         <module>edition</module>
+        <module>adoption</module>
     </modules>
 
     <dependencyManagement>

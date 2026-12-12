@@ -1,0 +1,405 @@
+{
+  "$comment": "The shape of a service declaration: rules C5.3, C5.4, C5.5 and C5.8 of the platform service contract (platform-specs code-conventions/service-contract.md). Held in the kit so that the expectation does not come from the declaration it checks; read by ai.kumbuka.guards.statics.declaration.DeclarationShape, which reads exactly the keywords used here and refuses any other. Admitted per argument beyond the members C5.4 enumerates: 'description', which the bundle ArgumentDescriptions of C12.2 publishes through the declaration. The members of a call's answer are not enumerated by the contract and are left open. Beyond what the keywords say, DeclarationShape holds: no member carries null; an argument's default is a value of its own type; value_descriptions names the values in their order; a selector's values are written with hyphens; a reason's message_pattern is the template of its first message.",
+  "type": "object",
+  "required": [
+    "version",
+    "shape_version",
+    "service",
+    "scheme",
+    "address_form",
+    "effect_classes",
+    "calls",
+    "reasons",
+    "rule_carrying"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "shape_version": {
+      "type": "string",
+      "const": "3"
+    },
+    "service": {
+      "type": "string",
+      "pattern": "^[a-z]+$"
+    },
+    "scheme": {
+      "type": "string",
+      "pattern": "^[a-z]+$"
+    },
+    "address_form": {
+      "type": "string"
+    },
+    "technical_address_form": {
+      "type": "string"
+    },
+    "effect_classes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]+(_[A-Z]+)*$"
+      }
+    },
+    "rule_carrying": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "calls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "identity",
+          "call",
+          "rest_name",
+          "effect_class",
+          "description",
+          "arguments",
+          "answer",
+          "refusals"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "identity": {
+            "type": "string",
+            "pattern": "^[a-z]+_[a-z]+(_[a-z]+)*$"
+          },
+          "call": {
+            "type": "string",
+            "pattern": "^[a-z]+_[a-z]+(_[a-z]+)*$"
+          },
+          "rest_name": {
+            "type": "string",
+            "pattern": "^[a-z]+(_[a-z]+)*$"
+          },
+          "effect_class": {
+            "type": "string",
+            "pattern": "^[A-Z]+(_[A-Z]+)*$"
+          },
+          "at_scope_depth": {
+            "type": "string",
+            "pattern": "^[A-Z]+(_[A-Z]+)*$"
+          },
+          "technical_address": {
+            "type": "boolean",
+            "const": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "transition": {
+            "type": "boolean"
+          },
+          "next_step": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "type",
+                "required",
+                "placement"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z]+(_[a-z]+)*$"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "string",
+                    "integer",
+                                        "boolean",
+                    "array",
+                    "object"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "default": {
+                  "$comment": "in its own JSON type: checked against 'type' by DeclarationShape"
+                },
+                "values": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "value_descriptions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "description"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "minimum": {
+                  "type": "integer"
+                },
+                "maximum": {
+                  "type": "integer"
+                },
+                "min_items": {
+                  "type": "integer"
+                },
+                "item_pattern": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "type",
+                      "required"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-z]+(_[a-z]+)*$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "string",
+                          "integer",
+                                                    "boolean",
+                          "array",
+                          "object"
+                        ]
+                      },
+                      "required": {
+                        "type": "boolean"
+                      },
+                      "default": {
+                        "$comment": "in its own JSON type: checked against 'type' by DeclarationShape"
+                      },
+                      "values": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "value_descriptions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "value",
+                            "description"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "minimum": {
+                        "type": "integer"
+                      },
+                      "maximum": {
+                        "type": "integer"
+                      },
+                      "min_items": {
+                        "type": "integer"
+                      },
+                      "item_pattern": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "name",
+                            "type",
+                            "required"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z]+(_[a-z]+)*$"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "string",
+                                "integer",
+                                                                "boolean",
+                                "array",
+                                "object"
+                              ]
+                            },
+                            "required": {
+                              "type": "boolean"
+                            },
+                            "default": {
+                              "$comment": "in its own JSON type: checked against 'type' by DeclarationShape"
+                            },
+                            "values": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "value_descriptions": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "value",
+                                  "description"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "minimum": {
+                              "type": "integer"
+                            },
+                            "maximum": {
+                              "type": "integer"
+                            },
+                            "min_items": {
+                              "type": "integer"
+                            },
+                            "item_pattern": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "$comment": "C5.4 (REA-0010 D35): the members of an element of a list of objects, each in the form of an argument without placement, a list of objects among them again with items. Written out to two levels, since the check reads no reference."
+                },
+                "placement": {
+                  "type": "string",
+                  "enum": [
+                    "TOP",
+                    "FIELDS"
+                  ]
+                }
+              }
+            }
+          },
+          "answer": {
+            "type": "object"
+          },
+          "refusals": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]+(_[A-Z]+)*$"
+            }
+          }
+        }
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "reason",
+          "message_pattern",
+          "messages",
+          "remedy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string",
+            "pattern": "^[A-Z]+(_[A-Z]+)*$"
+          },
+          "message_pattern": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "template"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "template": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "remedy": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

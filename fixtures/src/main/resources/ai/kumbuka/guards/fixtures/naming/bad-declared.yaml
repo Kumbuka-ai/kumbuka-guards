@@ -1,0 +1,23 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, declared with their reasons: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.naming.bad
+exceptions:
+  - guard: NamingConventionProbe
+    target: ai.kumbuka.guards.fixtures.naming.bad.adapter.rest.NoteService
+    reason: A planted class whose suffix is the subject of the fixture.
+  - guard: NamingConventionProbe
+    target: ai.kumbuka.guards.fixtures.naming.bad.domain.NoteResource
+    reason: A planted class whose suffix is the subject of the fixture.
+  - guard: NamingConventionProbe
+    target: ai.kumbuka.guards.fixtures.naming.bad.domain.NoteStore
+    reason: A planted class whose suffix is the subject of the fixture.
+  - guard: NamingConventionProbe
+    target: ai.kumbuka.guards.fixtures.naming.bad.repository.NoteRepository$NoteView
+    reason: A planted entity whose place and name are the subject of the fixture.

@@ -74,6 +74,7 @@ The parts are Maven modules under the group `ai.kumbuka`:
 | `kumbuka-guards-templates` | The canonical sources under `canonical/` and their checksum list `canonical/SHA256SUMS`. |
 | `kumbuka-guards-harness` | Runs a probe through the JUnit Platform Launcher against a fixture profile and reports passed or failed with the message. |
 | `kumbuka-guards-fixtures` | The planted fixtures and the red proof of every probe. Built in this repository, **never published**. |
+| `kumbuka-guards-adoption` | A small service that takes the kit in as a service does, and proves that Surefire finds and runs every probe. Built in this repository, **never published**. |
 | `kumbuka-guards-board` | The conformance board. |
 | `kumbuka-guards-skeleton` | The service skeleton. |
 | `kumbuka-guards-service` | Profile artefact for a domain service: core, static, probes, templates. |
@@ -127,17 +128,100 @@ profile: service            # service · router · edition
 service: memory             # the service name, lower case
 basePackage: ai.kumbuka.memory
 exceptions:                 # every departure, each with its written reason
-  - guard: NativeSqlProbe   # the simple class name of the probe
-    target: ai.kumbuka.memory.repository.EntryRepository
-    reason: The full-text search has no JPQL form.
-settings:                   # parameters of a parameterised guard
-  NativeSqlProbe:
-    allowed: EntryRepository.search
+  - guard: ClockUsageProbe  # the simple class name of the probe
+    target: memory.updated_at default
+    reason: Kept for the image before the clock moved into the application.
+settings:                   # parameters of a parameterised probe
+  ClockUsageProbe:
+    tokenColumns: memory.updated_at
+  PositivePhrasingLintProbe:
+    floor: 60
 ```
 
 The kit refuses a profile with an unknown key, an empty required field, an
 unknown profile, an exception without its reason, or the same guard and target
-declared twice, and names the field it refuses.
+declared twice, and names the field it refuses. A probe refuses a setting it
+does not read, and reports a declared departure that the service no longer
+makes. What each probe checks, which settings it reads and whether it admits a
+departure at all is listed in [CATALOGUE.md](CATALOGUE.md).
+
+The text probes read the module's files relative to the directory the build
+runs from: `src/main/java`, `src/main/resources` and `src/test/java` by default,
+each settable under `settings.SourceTree` (`mainJava`, `mainResources`,
+`testJava`, `configuration`, `migrationLines`, `declaration`).
+
+### Running the probes: Surefire scans the static artefact
+
+**The service copies no probe, not even as a subclass.** The probes are
+ordinary JUnit 5 classes in `kumbuka-guards-static`, named `*Probe`, which no
+default Surefire pattern matches. A service lets Surefire find them in the
+artefact with `dependenciesToScan`, in two executions of its own beside its
+default test execution:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-surefire-plugin</artifactId>
+    <executions>
+        <!-- Every static probe but the two that read the declaration. -->
+        <execution>
+            <id>kumbuka-guards</id>
+            <phase>test</phase>
+            <goals>
+                <goal>test</goal>
+            </goals>
+            <configuration>
+                <dependenciesToScan>
+                    <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                </dependenciesToScan>
+                <includes>
+                    <include>ai/kumbuka/guards/statics/**/*Probe.class</include>
+                </includes>
+                <excludes>
+                    <exclude>ai/kumbuka/guards/statics/declaration/**</exclude>
+                </excludes>
+            </configuration>
+        </execution>
+        <!--
+            The declaration probes read target/declaration.json, which the
+            service's declaration test writes from the running application:
+            they run after the integration tests.
+        -->
+        <execution>
+            <id>kumbuka-guards-declaration</id>
+            <phase>post-integration-test</phase>
+            <goals>
+                <goal>test</goal>
+            </goals>
+            <configuration>
+                <dependenciesToScan>
+                    <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                </dependenciesToScan>
+                <includes>
+                    <include>ai/kumbuka/guards/statics/declaration/*Probe.class</include>
+                </includes>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+`kumbuka-guards-static` arrives through the profile artefact; the service
+declares no further dependency of the kit. The include pattern names the
+package of the kit, so a class of the service is never taken for a probe, and
+the default test execution, which scans no dependency, runs none of them. In
+the kit itself the probes are main classes of `static`, which no test
+execution scans: a probe never runs without a profile. A build that skips the
+integration tests leaves no declaration behind, and the declaration probes then
+fail loud naming the file; a build that skips the integration tests skips this
+execution with them, for example with `<skipTests>${skipITs}</skipTests>` in the
+execution and the property `skipITs` defined as `false` in the POM.
+
+The module `adoption` of this repository is the proof: it pins
+`kumbuka-guards-service` in test scope, carries a profile, configures these two
+executions, and its test `SurefireRanTheProbesTest` reads the reports Surefire
+wrote and finds every probe of the artefact run green against it, and nothing
+else of the artefact run at all.
 
 ## How a guard enters the kit
 

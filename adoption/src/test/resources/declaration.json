@@ -1,0 +1,60 @@
+{
+  "version": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "shape_version": "3",
+  "service": "notes",
+  "scheme": "notes",
+  "address_form": "notes://<scope>/<selector>/<id>",
+  "effect_classes": [
+    "ITEM_READ"
+  ],
+  "rule_carrying": [],
+  "calls": [
+    {
+      "identity": "notes_read",
+      "call": "notes_read",
+      "rest_name": "read",
+      "effect_class": "ITEM_READ",
+      "description": "Reads one note.",
+      "arguments": [
+        {
+          "name": "address",
+          "type": "string",
+          "required": true,
+          "placement": "TOP",
+          "description": "The address of the note."
+        }
+      ],
+      "answer": {
+        "shape": "OBJECT"
+      },
+      "refusals": [
+        "NOT_FOUND",
+        "SCOPE_LOCKED"
+      ]
+    }
+  ],
+  "reasons": [
+    {
+      "reason": "NOT_FOUND",
+      "message_pattern": "Nothing is there.",
+      "messages": [
+        {
+          "key": "notFound",
+          "template": "Nothing is there."
+        }
+      ],
+      "remedy": "Read the address from the listing of the scope."
+    },
+    {
+      "reason": "SCOPE_LOCKED",
+      "message_pattern": "The scope is locked for {verb}.",
+      "messages": [
+        {
+          "key": "scopeLocked",
+          "template": "The scope is locked for {verb}."
+        }
+      ],
+      "remedy": "Ask the owner of the scope to unlock it, then send the call again."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The planted defects, declared with their reasons: the probe must be green.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.migrations.bad
+exceptions:
+  - guard: MigrationNamingProbe
+    target: V2__Rename-Things.sql
+    reason: An applied migration whose file name cannot change any more.
+  - guard: MigrationNamingProbe
+    target: note_once
+    reason: A name an applied migration gave; its rename waits for the next release.
+  - guard: MigrationNamingProbe
+    target: note_positive
+    reason: A planted rename against the rule.
+  - guard: MigrationNamingProbe
+    target: fk_note_owner
+    reason: A name an applied migration gave.
+  - guard: MigrationNamingProbe
+    target: note_owner
+    reason: A name an applied migration gave.
+  - guard: MigrationNamingProbe
+    target: note_owner_index
+    reason: A planted rename against the rule.
+  - guard: MigrationNamingProbe
+    target: ai.kumbuka.guards.fixtures.migrations.bad.tenancy.TenantMigrationCallback registration
+    reason: The fixture service is migrated by hand.
+settings:
+  SourceTree:
+    mainResources: src/test/resources/trees/migrations/bad
