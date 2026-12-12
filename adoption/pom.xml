@@ -212,6 +212,7 @@
                             </dependenciesToScan>
                             <includes>
                                 <include>ai/kumbuka/guards/probes/wire/*Probe.class</include>
+                                <include>ai/kumbuka/guards/probes/isolation/*Probe.class</include>
                             </includes>
                         </configuration>
                     </execution>

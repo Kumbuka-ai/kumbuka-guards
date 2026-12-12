@@ -103,6 +103,26 @@
         }
       ],
       "realmRoles": []
+    },
+    {
+      "id": "5d7f9b1c-3e5a-4c7e-9f2b-8a6c4e2d0b3f",
+      "username": "probe-reader",
+      "email": "probe-reader@example.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Reader",
+      "lastName": "Probe",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "kit-test-only-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "member"
+      ]
     }
   ]
 }

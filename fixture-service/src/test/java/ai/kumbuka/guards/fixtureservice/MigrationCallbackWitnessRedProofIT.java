@@ -1,0 +1,39 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.guards.fixtureservice;
+
+import ai.kumbuka.guards.probes.isolation.MigrationCallbackWitnessProbe;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * {@link MigrationCallbackWitnessProbe} against the fixture service: red against a callback that binds no tenant
+ * before a migration
+ * ({@code FIXTURE_DEFECT=callback-unbound}), green against the sound service,
+ * and red where the profile declares a departure. Needs Docker; stands down without it.
+ */
+@Testcontainers(disabledWithoutDocker = true)
+class MigrationCallbackWitnessRedProofIT {
+
+    @Test
+    void red_against_callback_unbound() {
+        RedProof.red(MigrationCallbackWitnessProbe.class, "profiles/callback-unbound.yaml",
+            "DDL commands of the migrations ran with app.tenant_id",
+            "migrations");
+    }
+
+    @Test
+    void green_against_the_sound_service() {
+        RedProof.green(MigrationCallbackWitnessProbe.class);
+    }
+
+    @Test
+    void a_declared_departure_is_reported_for_it_admits_none() {
+        RedProof.admitsNone(MigrationCallbackWitnessProbe.class);
+    }
+}

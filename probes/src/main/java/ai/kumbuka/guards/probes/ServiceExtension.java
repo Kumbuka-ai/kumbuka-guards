@@ -22,7 +22,10 @@ import org.junit.jupiter.api.extension.ParameterResolver;
  * launcher request carries (see {@link GuardProfileExtension}) and the probe
  * fixture in the class path resource {@value ProbeFixtures#DEFAULT_RESOURCE},
  * or the one the JUnit configuration parameter {@value #FIXTURE_RESOURCE}
- * names. A parameter marked {@link Isolated} gets a service of its own.
+ * names. A parameter marked {@link Isolated} gets a service of its own. A
+ * parameter of the type {@link ProbeFixture} gets the probe fixture alone, for
+ * a probe that starts the image itself and must not depend on a start of the
+ * extension's.
  */
 public final class ServiceExtension implements ParameterResolver {
 
@@ -33,15 +36,19 @@ public final class ServiceExtension implements ParameterResolver {
 
     @Override
     public boolean supportsParameter(ParameterContext parameter, ExtensionContext context) {
-        return parameter.getParameter().getType() == ServiceUnderTest.class;
+        Class<?> type = parameter.getParameter().getType();
+        return type == ServiceUnderTest.class || type == ProbeFixture.class;
     }
 
     @Override
-    public ServiceUnderTest resolveParameter(ParameterContext parameter, ExtensionContext context) {
-        GuardProfile profile = GuardProfileExtension.profile(context);
+    public Object resolveParameter(ParameterContext parameter, ExtensionContext context) {
         String resource = context.getConfigurationParameter(FIXTURE_RESOURCE).orElse(ProbeFixtures.DEFAULT_RESOURCE);
         ProbeFixture fixture = context.getRoot().getStore(NAMESPACE)
             .computeIfAbsent(resource, ProbeFixtures::load, ProbeFixture.class);
+        if (parameter.getParameter().getType() == ProbeFixture.class) {
+            return fixture;
+        }
+        GuardProfile profile = GuardProfileExtension.profile(context);
         if (parameter.isAnnotated(Isolated.class)) {
             Environments.OwnService isolated = Environments.isolated(profile, fixture);
             context.getStore(NAMESPACE).put(parameter.getIndex(), isolated);

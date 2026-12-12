@@ -19,8 +19,10 @@ settings:
     context: target/quarkus-app
   Environment:
     FIXTURE_DB_JDBC_URL: "{database.jdbc-url}"
-    FIXTURE_DB_USERNAME: "{database.username}"
-    FIXTURE_DB_PASSWORD: "{database.password}"
+    FIXTURE_DB_USERNAME: kumbuka_fixture
+    FIXTURE_DB_PASSWORD: kit-test-only-runtime
+    FIXTURE_MIGRATOR_USERNAME: fixture_migrator
+    FIXTURE_MIGRATOR_PASSWORD: kit-test-only-migrator
     FIXTURE_OIDC_ISSUER: "{oidc.issuer}"
     FIXTURE_OIDC_AUDIENCE: "{oidc.audience}"
     FIXTURE_TENANT_ID: "{tenant.a}"

@@ -114,7 +114,8 @@ public final class Declaration {
                         + "the call is not repeatable."),
                 field("title", true, "The title of the note."),
                 field("body", false, "The body of the note; left out or sent as null, the note has none.")),
-                codes(objectCodes, Code.IDEMPOTENCY_KEY_REUSED)),
+                codes(objectCodes, Code.IDEMPOTENCY_KEY_REUSED, Code.ROLE_INSUFFICIENT, Code.SCOPE_READ_ONLY,
+                    Code.SCOPE_LOCKED)),
             call(Surface.Verb.READ, "ITEM_READ", "Reads one note by its address.", List.of(
                 argument("address", "string", true, "The address of the note.")), codes(objectCodes)),
             call(Surface.Verb.UPDATE, "ITEM_UPDATE", "Changes the title or the body of a note.", List.of(
@@ -123,7 +124,8 @@ public final class Declaration {
                     "The conflict token of the note as last read; the call is refused without it."),
                 field("title", false, "The new title; left out or sent as null, the title stays as it is."),
                 field("body", false, "The new body; left out or sent as null, the body stays as it is.")),
-                codes(objectCodes, Code.CONFLICT_TOKEN_MISSING, Code.CONFLICT_TOKEN_STALE)),
+                codes(objectCodes, Code.CONFLICT_TOKEN_MISSING, Code.CONFLICT_TOKEN_STALE, Code.ROLE_INSUFFICIENT,
+                    Code.SCOPE_READ_ONLY, Code.SCOPE_LOCKED)),
             call(Surface.Verb.QUERY, "COLLECTION_READ", "Lists the notes of a scope, a page at a time.", List.of(
                 argument("scope", "string", true, "The scope whose notes are listed."),
                 optionalSelector(),
@@ -135,7 +137,8 @@ public final class Declaration {
                 argument("address", "string", true, "The address of the note."),
                 argument("conflict_token", "string", false,
                     "The conflict token of the note as last read; the call is refused without it.")),
-                codes(objectCodes, Code.CONFLICT_TOKEN_MISSING, Code.CONFLICT_TOKEN_STALE))));
+                codes(objectCodes, Code.CONFLICT_TOKEN_MISSING, Code.CONFLICT_TOKEN_STALE, Code.ROLE_INSUFFICIENT,
+                    Code.SCOPE_READ_ONLY, Code.SCOPE_LOCKED))));
         List<Map<String, Object>> reasons = new ArrayList<>();
         for (Code code : Code.values()) {
             Map<String, Object> reason = new LinkedHashMap<>();

@@ -6,19 +6,28 @@
 
 # The probe fixture of this module, as a service carries it in
 # src/test/resources: which calls of its image play which role, the scopes the
-# writer of the kit realm does and does not see, and the SQL that lays down the
-# scope directory the platform keeps for a real service. The image this module
-# builds runs the sound fixture service (see the profile), so the calls are its
-# calls.
+# writer of the kit realm does and does not see and the locked one, the SQL
+# that lays down the roles, the scope directory the platform keeps for a real
+# service and the seed of the database probes, and the grants of the runtime
+# role. The image this module builds runs the sound fixture service (see the
+# profile), so the calls, the roles and the tables are its own.
 scopes:
   visible: probe-notes
   invisible: other-notes
+  locked: locked-notes
 addresses:
   absent: fixture://probe-notes/note/999999999
   invisible: fixture://other-notes/note/900000001
 database:
+  before:
+    - probe/roles.sql
   after:
     - probe/directory.sql
+  grants:
+    fixture.note: SELECT, INSERT, UPDATE, DELETE
+    fixture.idempotency_key: SELECT, INSERT, UPDATE, DELETE
+    fixture.scope_directory: SELECT
+    fixture.scope_access: SELECT
 calls:
   create:
     rest:

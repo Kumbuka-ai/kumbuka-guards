@@ -31,9 +31,12 @@
         hold the served declaration against its checks (DeclarationShape,
         ToolSchemaProjectionProbe.omissions), so they depend on that artefact.
 
+        The probes of the database family read the database the image migrated
+        with the PostgreSQL driver of the Quarkus BOM, every statement prepared.
         The tests of this module cover the mechanism without Docker: the probe
-        fixture loader, the image and environment settings, the placeholders,
-        the kit realm and the container definitions. The probes themselves are
+        fixture loader, the image, environment and database settings, the
+        placeholders, the kit realm, the container definitions and the
+        helpers the probes lay down in the database. The probes themselves are
         seen red in the module fixture-service, where an image is built.
     -->
 
@@ -49,6 +52,11 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+        </dependency>
+        <!-- The probes of the database family read the database the image migrated. -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>

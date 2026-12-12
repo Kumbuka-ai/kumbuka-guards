@@ -36,7 +36,17 @@ final class RedProof {
      * defect is reported.
      */
     static ProbeOutcome red(Class<?> probe, String profile, String expected, String everyFinding) {
-        ProbeOutcome outcome = ProbeRunner.run(probe, profile);
+        return red(ProbeRunner.run(probe, profile), probe, profile, expected, everyFinding);
+    }
+
+    /** {@code probe} is red against the defect of {@code profile}, run with the probe fixture {@code fixture}. */
+    static ProbeOutcome red(Class<?> probe, String profile, String fixture, String expected, String everyFinding) {
+        return red(ProbeRunner.run(probe, profile, Map.of("kumbuka.guards.probe-fixture", fixture)), probe, profile,
+            expected, everyFinding);
+    }
+
+    private static ProbeOutcome red(ProbeOutcome outcome, Class<?> probe, String profile, String expected,
+                                    String everyFinding) {
         assertThat(outcome.verdict()).as("%s against %s", probe.getSimpleName(), profile)
             .isEqualTo(ProbeOutcome.Verdict.FAILED);
         assertThat(outcome.failures()).as("every test of %s fails", probe.getSimpleName())

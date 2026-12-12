@@ -36,7 +36,7 @@ public final class Placeholders {
     public static final List<String> ENVIRONMENT = List.of(
         "database.jdbc-url", "database.host", "database.port", "database.name", "database.username",
         "database.password", "oidc.issuer", "oidc.audience", "tenant.a", "tenant.b",
-        "subject.writer", "subject.second", "subject.roleless", "subject.other");
+        "subject.writer", "subject.second", "subject.reader", "subject.roleless", "subject.other");
 
     private final Map<String, String> values;
 
@@ -51,6 +51,7 @@ public final class Placeholders {
         values.put("tenant.b", KitRealm.TENANT_B);
         values.put("subject.writer", KitRealm.Identity.WRITER.subject());
         values.put("subject.second", KitRealm.Identity.SECOND.subject());
+        values.put("subject.reader", KitRealm.Identity.READER.subject());
         values.put("subject.roleless", KitRealm.Identity.ROLELESS.subject());
         values.put("subject.other", KitRealm.Identity.OTHER.subject());
         return values;

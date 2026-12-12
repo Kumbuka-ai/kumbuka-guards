@@ -35,6 +35,11 @@ public enum Code {
     PAGE_SIZE_REJECTED(400, "The page size is outside 1 to 200.", "Send a page size from 1 to 200."),
     CURSOR_FOREIGN(400, "The cursor belongs to another query.", "Send the cursor with the query it came from."),
     CURSOR_MALFORMED(400, "The cursor is not readable.", "Send the cursor as the last page handed it out."),
+    ROLE_INSUFFICIENT(403, "The permissions you hold in this scope do not admit this call.",
+        "Ask for the permission the call needs in this scope."),
+    SCOPE_READ_ONLY(403, "Your permissions in this scope admit reading only.",
+        "Read the scope, or ask for the permission to write in it."),
+    SCOPE_LOCKED(409, "The scope is locked and takes no write.", "Write once the scope is unlocked."),
     NOT_FOUND(404, "Nothing is at this address.", "Check the address, or query the scope for what is there."),
     UNEXPECTED_FAILURE(500, "The service failed in a way nobody foresaw.",
         "Report the reference under data to the operator of the service.");

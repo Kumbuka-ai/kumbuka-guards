@@ -37,12 +37,16 @@ import java.util.stream.Collectors;
  * scopes:
  *   visible: probe-notes            # the writer of the kit realm sees and writes it
  *   invisible: other-notes          # it exists, and the writer does not see it
+ *   locked: locked-notes            # optional: a locked scope the writer and the reader see
  * addresses:
  *   absent: notes://probe-notes/note/999999      # well formed, nothing there
  *   invisible: notes://other-notes/note/1        # an object the writer does not see
  * database:
  *   before: [probe/roles.sql]       # run before the service starts
  *   after: [probe/directory.sql]    # run once it is ready
+ *   grants:                         # the runtime role's privileges, per relation
+ *     notes.note: SELECT, INSERT, UPDATE, DELETE
+ *     platform.scope_access: SELECT
  * calls:
  *   create:
  *     rest: {method: POST, path: "/api/{scope}/note", body: {fields: {title: "probe {unique}"}}}
@@ -62,9 +66,11 @@ public final class ProbeFixtures {
     public static final List<String> CALL_PLACEHOLDERS = List.of("scope", "address", "path", "unique");
 
     private static final Set<String> TOP = Set.of("scopes", "addresses", "database", "calls");
-    private static final Set<String> SCOPES = Set.of("visible", "invisible");
+    private static final Set<String> SCOPES = Set.of("visible", "invisible", "locked");
     private static final Set<String> ADDRESSES = Set.of("absent", "invisible");
-    private static final Set<String> DATABASE = Set.of("before", "after");
+    private static final Set<String> DATABASE = Set.of("before", "after", "grants");
+    private static final java.util.regex.Pattern RELATION =
+        java.util.regex.Pattern.compile("[a-z_][a-z0-9_]{0,62}\\.[a-z_][a-z0-9_]{0,62}");
     private static final Set<String> CALL = Set.of("rest", "mcp");
     private static final Set<String> REST = Set.of("method", "path", "query", "body");
     private static final Set<String> MCP = Set.of("tool", "arguments");
@@ -110,13 +116,41 @@ public final class ProbeFixtures {
             }
             byRole.put(role, call(resource, "calls." + role.key(), call));
         }
+        Optional<String> locked = scopes.get("locked") == null || scopes.get("locked").isNull()
+            ? Optional.empty() : Optional.of(text(resource, "scopes.locked", scopes.get("locked")));
         return new ProbeFixture(resource,
             new ProbeFixture.Scopes(text(resource, "scopes.visible", scopes.get("visible")),
-                text(resource, "scopes.invisible", scopes.get("invisible"))),
+                text(resource, "scopes.invisible", scopes.get("invisible")), locked),
             addressed,
             new ProbeFixture.Database(sql(resource, "database.before", database.get("before")),
-                sql(resource, "database.after", database.get("after"))),
+                sql(resource, "database.after", database.get("after")),
+                grants(resource, database.get("grants"))),
             byRole);
+    }
+
+    /** The grants of the runtime role, per relation {@code schema.name}: privileges of PostgreSQL, by commas. */
+    private static Map<String, Set<String>> grants(String resource, JsonNode node) {
+        Map<String, Set<String>> grants = new LinkedHashMap<>();
+        JsonNode given = object(resource, "database.grants", node, false);
+        for (Iterator<Map.Entry<String, JsonNode>> members = given.fields(); members.hasNext(); ) {
+            Map.Entry<String, JsonNode> member = members.next();
+            String field = "database.grants." + member.getKey();
+            if (!RELATION.matcher(member.getKey()).matches()) {
+                throw new ProbeFixtureException(resource, field + ": '" + member.getKey() + "' is no relation; write "
+                    + "it as <schema>.<name> in lower case");
+            }
+            Set<String> privileges = new java.util.LinkedHashSet<>();
+            for (String privilege : text(resource, field, member.getValue()).split(",")) {
+                String named = privilege.strip();
+                if (!ServiceDatabase.PRIVILEGES.contains(named)) {
+                    throw new ProbeFixtureException(resource, field + ": '" + named + "' is not one of "
+                        + ServiceDatabase.PRIVILEGES);
+                }
+                privileges.add(named);
+            }
+            grants.put(member.getKey(), privileges);
+        }
+        return grants;
     }
 
     private static ProbeFixture.Call call(String resource, String field, JsonNode node) {

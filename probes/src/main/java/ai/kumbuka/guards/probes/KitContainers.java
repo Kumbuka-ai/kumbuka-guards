@@ -56,13 +56,15 @@ public final class KitContainers {
 
     /**
      * Keycloak in {@code network}, with both realms of the kit, {@code audience}
-     * in every token and {@code writerRoles} held by the writers, not started.
+     * in every token, {@code writerRoles} held by the writers and
+     * {@code readerRoles} by the reader, not started.
      *
      * <p>The hostname is fixed to the network alias, so that a token the probe
      * requests through the mapped port carries the issuer the service, inside
      * the network, is configured with.
      */
-    public static GenericContainer<?> keycloak(Network network, String audience, List<String> writerRoles) {
+    public static GenericContainer<?> keycloak(Network network, String audience, List<String> writerRoles,
+                                               List<String> readerRoles) {
         GenericContainer<?> keycloak = new GenericContainer<>(DockerImageName.parse(KEYCLOAK_IMAGE))
             .withNetwork(network)
             .withNetworkAliases(KEYCLOAK_ALIAS)
@@ -75,7 +77,7 @@ public final class KitContainers {
             .waitingFor(Wait.forHttp("/realms/" + KitRealm.OTHER_REALM + "/.well-known/openid-configuration")
                 .forPort(8080).withStartupTimeout(Duration.ofMinutes(4)));
         for (String realm : KitRealm.RESOURCES) {
-            keycloak.withCopyToContainer(Transferable.of(KitRealm.render(realm, audience, writerRoles)),
+            keycloak.withCopyToContainer(Transferable.of(KitRealm.render(realm, audience, writerRoles, readerRoles)),
                 "/opt/keycloak/data/import/" + realm);
         }
         return keycloak;
@@ -103,7 +105,6 @@ public final class KitContainers {
             .withNetworkAliases(alias)
             .withEnv(environment)
             .withExposedPorts(SERVICE_PORT)
-            .waitingFor(Wait.forHttp("/q/health/ready").forPort(SERVICE_PORT).forStatusCode(200)
-                .withStartupTimeout(Duration.ofMinutes(3)));
+            .waitingFor(new ReadyOrExited(Duration.ofMinutes(3)));
     }
 }

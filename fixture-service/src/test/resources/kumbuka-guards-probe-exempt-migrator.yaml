@@ -1,0 +1,79 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The probe fixture of the fixture service with a migrator beside its own that
+# carries BYPASSRLS: the case of MigratorAttributeProbe in which the profile
+# names that migrator. Otherwise the probe fixture of the fixture service.
+scopes:
+  visible: probe-notes
+  invisible: other-notes
+  locked: locked-notes
+addresses:
+  absent: fixture://probe-notes/note/999999999
+  invisible: fixture://other-notes/note/900000001
+database:
+  before:
+    - probe/roles-exempt-migrator.sql
+  after:
+    - probe/directory.sql
+  grants:
+    fixture.note: SELECT, INSERT, UPDATE, DELETE
+    fixture.idempotency_key: SELECT, INSERT, UPDATE, DELETE
+    fixture.scope_directory: SELECT
+    fixture.scope_access: SELECT
+calls:
+  create:
+    rest:
+      method: POST
+      path: /api/{scope}/note
+      body:
+        fields:
+          title: probe {unique}
+    mcp:
+      tool: fixture_create
+      arguments:
+        scope: "{scope}"
+        selector: note
+        fields:
+          title: probe {unique}
+  read:
+    rest:
+      method: GET
+      path: "{path}"
+    mcp:
+      tool: fixture_read
+      arguments:
+        address: "{address}"
+  update:
+    rest:
+      method: PATCH
+      path: "{path}"
+      body:
+        fields:
+          title: changed {unique}
+    mcp:
+      tool: fixture_update
+      arguments:
+        address: "{address}"
+        fields:
+          title: changed {unique}
+  list:
+    rest:
+      method: GET
+      path: /api/{scope}/note
+    mcp:
+      tool: fixture_query
+      arguments:
+        scope: "{scope}"
+        selector: note
+  remove:
+    rest:
+      method: POST
+      path: "{path}:withdraw"
+    mcp:
+      tool: fixture_withdraw
+      arguments:
+        address: "{address}"

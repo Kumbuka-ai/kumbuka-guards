@@ -32,16 +32,23 @@ public final class ServiceUnderTest {
     private final Tokens tokens;
     private final Supplier<String> logs;
     private final Runnable stopDatabase;
+    private final Supplier<ServiceDatabase> database;
+    private final Supplier<ServiceUnderTest> otherTenant;
+    private final Supplier<ServiceUnderTest> again;
     private Map<String, Object> declaration;
 
     ServiceUnderTest(GuardProfile profile, ProbeFixture fixture, URI base, Tokens tokens, Supplier<String> logs,
-                     Runnable stopDatabase) {
+                     Runnable stopDatabase, Supplier<ServiceDatabase> database, Supplier<ServiceUnderTest> otherTenant,
+                     Supplier<ServiceUnderTest> again) {
         this.profile = Objects.requireNonNull(profile);
         this.fixture = Objects.requireNonNull(fixture);
         this.base = Objects.requireNonNull(base);
         this.tokens = tokens;
         this.logs = logs;
         this.stopDatabase = stopDatabase;
+        this.database = database;
+        this.otherTenant = otherTenant;
+        this.again = again;
     }
 
     public GuardProfile profile() {
@@ -98,6 +105,48 @@ public final class ServiceUnderTest {
                 + "as an @Isolated parameter");
         }
         stopDatabase.run();
+    }
+
+    /**
+     * The database the image migrated at its start, read from outside the
+     * service as the superuser of its container and as the service's roles
+     * (see {@link ServiceDatabase}), with the settings of the profile's
+     * section {@code Database}.
+     */
+    public ServiceDatabase database() {
+        if (database == null) {
+            throw new IllegalStateException("this service offers no access to its database");
+        }
+        return database.get();
+    }
+
+    /**
+     * The same image, started a second time on the same database and bound to
+     * the other tenant of the kit ({@code {tenant.b}}) and the issuer of its
+     * realm, whose member {@link KitRealm.Identity#OTHER} calls it. Started once
+     * per service, at the first probe that asks.
+     */
+    public ServiceUnderTest otherTenant() {
+        if (otherTenant == null) {
+            throw new IllegalStateException("this service is itself the one bound to the other tenant");
+        }
+        return otherTenant.get();
+    }
+
+    /**
+     * The same image, started a second time on the same database, bound as
+     * this one: a start against a database the image has migrated already.
+     */
+    public ServiceUnderTest again() {
+        if (again == null) {
+            throw new IllegalStateException("this service is itself a second start");
+        }
+        return again.get();
+    }
+
+    /** The reader of the kit realm, whom the fixture grants reading the visible scope alone. */
+    public Caller reader() {
+        return as(KitRealm.Identity.READER);
     }
 
     /** The declaration the service serves at {@code GET /api/declaration}, read once as the writer. */
