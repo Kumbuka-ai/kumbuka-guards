@@ -62,6 +62,9 @@ public final class UnknownArgumentProbe {
             Map<String, Object> top = service.arguments(role, bindings);
             top.put(WireRules.MARK, "x");
             refused(findings, "MCP " + tool + " with an undeclared argument at the top level", writer.tool(tool, top));
+            Map<String, Object> inside = service.arguments(role, bindings);
+            inside.put("fields", with(inside.get("fields")));
+            refused(findings, "MCP " + tool + " with an undeclared member inside fields", writer.tool(tool, inside));
 
             String name = service.restName(role);
             refused(findings, "REST " + name + " with an undeclared query parameter",
@@ -72,6 +75,12 @@ public final class UnknownArgumentProbe {
                 body.put(WireRules.MARK, "x");
                 refused(findings, "REST " + name + " with an undeclared member at the top level of the body",
                     service.rest(writer, role, bindings).json(body).send());
+                Map<String, Object> deeper = service.restBody(role, bindings);
+                if (deeper.containsKey("fields")) {
+                    deeper.put("fields", with(deeper.get("fields")));
+                    refused(findings, "REST " + name + " with an undeclared member inside the body's fields",
+                        service.rest(writer, role, bindings).json(deeper).send());
+                }
             }
         }
         findings.assertNoneAdmittingNoDeparture("an undeclared argument is refused as ARGUMENT_UNKNOWN on every call, "
