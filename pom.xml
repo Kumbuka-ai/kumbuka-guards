@@ -80,7 +80,8 @@
         each of them only gathers modules above it. `fixtures` is built and
         installed with the reactor but never deployed (see its POM), and so is
         `adoption`, which takes the kit in as a service does and proves that
-        Surefire finds and runs its probes.
+        Surefire and Failsafe find and run its probes, and `fixture-service`,
+        the service the black-box probes are seen red against.
     -->
     <modules>
         <module>core</module>
@@ -89,6 +90,7 @@
         <module>templates</module>
         <module>harness</module>
         <module>fixtures</module>
+        <module>fixture-service</module>
         <module>board</module>
         <module>skeleton</module>
         <module>service</module>

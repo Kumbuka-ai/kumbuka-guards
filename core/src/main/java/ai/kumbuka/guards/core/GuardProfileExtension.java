@@ -43,6 +43,15 @@ public final class GuardProfileExtension implements ParameterResolver {
 
     @Override
     public GuardProfile resolveParameter(ParameterContext parameter, ExtensionContext context) {
+        return profile(context);
+    }
+
+    /**
+     * The profile of the launcher request {@code context} belongs to, loaded once
+     * per resource; for an extension of the kit that needs the profile beside
+     * the probe, such as the one that starts the service of a black-box probe.
+     */
+    public static GuardProfile profile(ExtensionContext context) {
         String resource = context.getConfigurationParameter(PROFILE_RESOURCE).orElse(GuardProfiles.DEFAULT_RESOURCE);
         return context.getRoot().getStore(NAMESPACE)
             .computeIfAbsent(resource, GuardProfiles::load, GuardProfile.class);

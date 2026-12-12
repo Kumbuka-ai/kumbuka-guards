@@ -30,3 +30,19 @@ settings:
     roleSource: platform.SystemRoles
     roles: owner=notes.note.read notes.note.update notes.vocabulary.manage; notes-reader=notes.note.read
     rolesWithoutPermission: administration, member
+  # The black-box probes start this module's image (README.md, "How a service
+  # uses it"). The image runs the sound fixture service of the kit, built from
+  # the application the module fixture-service packages.
+  Image:
+    name: kumbuka-guards-adoption:probe
+    dockerfile: ../fixture-service/src/main/docker/Dockerfile
+    context: ../fixture-service/target/quarkus-app
+  Environment:
+    FIXTURE_DB_JDBC_URL: "{database.jdbc-url}"
+    FIXTURE_DB_USERNAME: "{database.username}"
+    FIXTURE_DB_PASSWORD: "{database.password}"
+    FIXTURE_OIDC_ISSUER: "{oidc.issuer}"
+    FIXTURE_OIDC_AUDIENCE: "{oidc.audience}"
+    FIXTURE_TENANT_ID: "{tenant.a}"
+  McpProtocolProbe:
+    version: "${project.version}"

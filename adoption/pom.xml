@@ -27,13 +27,23 @@
         NEVER PUBLISHED. A small service built the way the contract builds one,
         consuming the kit exactly as README.md ("How a service uses it") tells
         a service to: it pins the profile artefact kumbuka-guards-service in
-        test scope, carries its profile in src/test/resources/kumbuka-guards.yaml,
+        test scope, carries its profile in src/test/resources/kumbuka-guards.yaml
+        and its probe fixture in src/test/resources/kumbuka-guards-probe.yaml,
         and copies no probe. The two Surefire executions below are the ones a
         service adds, with one difference: a service binds the second, the
         declaration probes, to post-integration-test, after the test that writes
         target/declaration.json; this module holds its declaration in its test
         resources, so both run in process-test-classes, before the default test
         execution in which SurefireRanTheProbesTest reads their reports.
+
+        The Failsafe execution kumbuka-guards-probes is the one a service adds
+        for the black-box probes, unchanged. They start the image the profile
+        names; this module's classes are no runnable application, so its image
+        runs the sound fixture service, which the module fixture-service
+        packages before this one (the order of the modules in the root POM).
+        FailsafeRanTheProbesTest reads their reports after them, in
+        post-integration-test. Without Docker the probes and that test stand
+        down with their named condition; the CI of the kit has Docker.
     -->
 
     <dependencies>
@@ -100,6 +110,23 @@
     </dependencies>
 
     <build>
+        <testResources>
+            <!-- The profile names the version the image is built as, which the MCP probe reads back. -->
+            <testResource>
+                <directory>src/test/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>kumbuka-guards.yaml</include>
+                </includes>
+            </testResource>
+            <testResource>
+                <directory>src/test/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>kumbuka-guards.yaml</exclude>
+                </excludes>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -108,6 +135,9 @@
                     <systemPropertyVariables>
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                     </systemPropertyVariables>
+                    <excludes>
+                        <exclude>**/FailsafeRanTheProbesTest.java</exclude>
+                    </excludes>
                 </configuration>
                 <executions>
                     <execution>
@@ -140,6 +170,48 @@
                             </dependenciesToScan>
                             <includes>
                                 <include>ai/kumbuka/guards/statics/declaration/*Probe.class</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <!-- Reads the reports of the black-box probes, after Failsafe ran them. -->
+                    <execution>
+                        <id>kumbuka-guards-probes-report</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/FailsafeRanTheProbesTest.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <!-- The black-box probes, as a service runs them against its image. -->
+                    <execution>
+                        <id>kumbuka-guards-probes</id>
+                        <phase>integration-test</phase>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <dependenciesToScan>
+                                <dependency>ai.kumbuka:kumbuka-guards-probes</dependency>
+                            </dependenciesToScan>
+                            <includes>
+                                <include>ai/kumbuka/guards/probes/wire/*Probe.class</include>
                             </includes>
                         </configuration>
                     </execution>

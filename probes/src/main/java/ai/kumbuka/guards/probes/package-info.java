@@ -6,9 +6,13 @@
  * repository root for the full licence text.
  */
 /**
- * The black-box conformance probes of the kit: tests that start the image of a
- * service with Testcontainers and drive it through its declaration at
- * {@code GET /api/declaration}. Empty until the first probe enters with the
- * fixture that turns it red.
+ * The mechanism of the black-box conformance probes: the settings a probe
+ * reads from the guard profile ({@link ai.kumbuka.guards.probes.ServiceSettings}),
+ * the probe fixture a service carries ({@link ai.kumbuka.guards.probes.ProbeFixtures}),
+ * the identities of the kit realm ({@link ai.kumbuka.guards.probes.KitRealm}), the
+ * containers ({@link ai.kumbuka.guards.probes.KitContainers},
+ * {@link ai.kumbuka.guards.probes.Environments}) and the caller that drives the
+ * running image over REST and MCP. The probes are in the subpackage
+ * {@code wire}; no class of this package is a probe.
  */
 package ai.kumbuka.guards.probes;
