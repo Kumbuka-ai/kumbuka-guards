@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+    SPDX-License-Identifier: AGPL-3.0-only
+    This file is part of Kumbuka and is licensed under the GNU Affero
+    General Public License v3.0 only. See the LICENSE file in the
+    repository root for the full licence text.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.kumbuka</groupId>
+        <artifactId>kumbuka-guards-parent</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>kumbuka-guards-fixtures</artifactId>
+    <packaging>jar</packaging>
+
+    <name>kumbuka-guards-fixtures</name>
+    <description>The planted fixtures and the red proofs of the probes of the kit. Never published.</description>
+
+    <!--
+        NEVER PUBLISHED. The fixture classes under ai.kumbuka.guards.fixtures.<case>
+        plant the defect a probe detects; the tests under src/test run each probe
+        against them through the harness and assert red against the planted defect
+        and green against the sound case. The module is installed like every other
+        so the reactor resolves it, and skipped by maven-deploy-plugin below.
+    -->
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-static</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-harness</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-deploy-plugin</artifactId>
+                <version>${deploy-plugin.version}</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

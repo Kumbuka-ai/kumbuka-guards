@@ -16,10 +16,11 @@
         modules are test-scoped artefacts a service repository pins in its own
         build. The kit carries no product code, no schema and no image.
 
-        DELIBERATELY NO MODULES YET. This file only fixes what every module
-        will share: the Java level, the Quarkus BOM version, the test plugin
-        versions, where releases are published and how a release is versioned.
-        The modules themselves are added with the first probe.
+        This file fixes what every module shares: the Java level, the Quarkus
+        BOM version, the versions not in that BOM, the test plugin versions,
+        where releases are published and how a release is versioned. Every
+        module is a library for the test class path of a service; none is a
+        Quarkus extension and none reaches a service image.
 
         THE VERSION COMES FROM THE TAG. `revision` carries a -SNAPSHOT that is
         never published; the release workflow sets it from the tag
@@ -66,7 +67,32 @@
         <surefire-plugin.version>3.5.0</surefire-plugin.version>
         <failsafe-plugin.version>3.5.0</failsafe-plugin.version>
         <flatten-plugin.version>1.7.0</flatten-plugin.version>
+        <!-- Only the fixtures module configures it, to skip its deploy. -->
+        <deploy-plugin.version>3.1.4</deploy-plugin.version>
+
+        <!-- Not in the Quarkus BOM, so pinned here and nowhere else. -->
+        <archunit.version>1.4.1</archunit.version>
+        <assertj.version>3.27.7</assertj.version>
     </properties>
+
+    <!--
+        In the order of their dependencies. The profile artefacts come last:
+        each of them only gathers modules above it. `fixtures` is built and
+        installed with the reactor but never deployed (see its POM).
+    -->
+    <modules>
+        <module>core</module>
+        <module>static</module>
+        <module>probes</module>
+        <module>templates</module>
+        <module>harness</module>
+        <module>fixtures</module>
+        <module>board</module>
+        <module>skeleton</module>
+        <module>service</module>
+        <module>router</module>
+        <module>edition</module>
+    </modules>
 
     <dependencyManagement>
         <dependencies>
@@ -76,6 +102,67 @@
                 <version>${quarkus.platform.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- The published modules of the kit; `fixtures` is not published. -->
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-static</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-probes</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-templates</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-harness</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-board</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-skeleton</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-router</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.kumbuka</groupId>
+                <artifactId>kumbuka-guards-edition</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>${assertj.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

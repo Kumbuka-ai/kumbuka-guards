@@ -64,6 +64,34 @@ pins, run green against it.
 | **Service skeleton** | The starting point of a new service, with the complete guard set in place. |
 | **Conformance board** | A report, per repository, of the pinned kit version, the profile and the guards that do not yet pass. |
 
+The parts are Maven modules under the group `ai.kumbuka`:
+
+| Artefact | Purpose |
+|---|---|
+| `kumbuka-guards-core` | The guard profile (`GuardProfile`), its loader for `kumbuka-guards.yaml`, and the JUnit extension that hands a probe its profile. |
+| `kumbuka-guards-static` | The static guards, and the import of the classes under the profile's base package that every one of them inspects. |
+| `kumbuka-guards-probes` | The black-box conformance probes, run against the service image with Testcontainers. |
+| `kumbuka-guards-templates` | The canonical sources under `canonical/` and their checksum list `canonical/SHA256SUMS`. |
+| `kumbuka-guards-harness` | Runs a probe through the JUnit Platform Launcher against a fixture profile and reports passed or failed with the message. |
+| `kumbuka-guards-fixtures` | The planted fixtures and the red proof of every probe. Built in this repository, **never published**. |
+| `kumbuka-guards-board` | The conformance board. |
+| `kumbuka-guards-skeleton` | The service skeleton. |
+| `kumbuka-guards-service` | Profile artefact for a domain service: core, static, probes, templates. |
+| `kumbuka-guards-router` | Profile artefact for the platform router: core, static, probes. |
+| `kumbuka-guards-edition` | Profile artefact for an enterprise edition repository: core, static. |
+
+**A service pins exactly one profile artefact**, in test scope, and nothing else
+of the kit:
+
+```xml
+<dependency>
+    <groupId>ai.kumbuka</groupId>
+    <artifactId>kumbuka-guards-service</artifactId>
+    <version>0.1.0</version>
+    <scope>test</scope>
+</dependency>
+```
+
 ## What it does not contain
 
 **No production code and no domain logic.** The kit is consumed as a test-scoped
@@ -91,6 +119,25 @@ reach a service as a copy under a drift guard, never as a dependency.
 4. **Run `verify`.** A red guard means the service deviates from the contract; the
    fix belongs in the service, or, where the contract is wrong or open, in the
    contract. **Never in the guard.**
+
+The guard profile is the test resource `src/test/resources/kumbuka-guards.yaml`:
+
+```yaml
+profile: service            # service · router · edition
+service: memory             # the service name, lower case
+basePackage: ai.kumbuka.memory
+exceptions:                 # every departure, each with its written reason
+  - guard: NativeSqlProbe   # the simple class name of the probe
+    target: ai.kumbuka.memory.repository.EntryRepository
+    reason: The full-text search has no JPQL form.
+settings:                   # parameters of a parameterised guard
+  NativeSqlProbe:
+    allowed: EntryRepository.search
+```
+
+The kit refuses a profile with an unknown key, an empty required field, an
+unknown profile, an exception without its reason, or the same guard and target
+declared twice, and names the field it refuses.
 
 ## How a guard enters the kit
 
