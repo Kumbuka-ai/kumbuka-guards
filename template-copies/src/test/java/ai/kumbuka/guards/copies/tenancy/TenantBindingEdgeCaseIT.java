@@ -15,7 +15,7 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.condition.EnabledIf;
 
 import java.util.UUID;
 
@@ -28,12 +28,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that only a running application and a database decide. The other cases of
  * that test are {@link TenantBindingEdgeCaseTest}.
  *
- * <p>Needs Docker: where none is reachable the class stands down and is
- * reported as skipped, never as passed. The CI of the kit runs it.
+ * <p>Needs Docker: where no daemon is configured the class stands down and is
+ * reported as skipped, never as passed ({@code DockerReachable}). The CI of
+ * the kit runs it.
  */
 @QuarkusTest
 @QuarkusTestResource(value = CopiesDatabase.class, restrictToAnnotatedClass = true)
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf(value = "ai.kumbuka.guards.copies.DockerReachable#configured",
+    disabledReason = "no Docker daemon is configured; the CI of the kit runs these tests")
 class TenantBindingEdgeCaseIT {
 
     @Inject TenantContext tenantContext;

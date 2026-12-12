@@ -35,9 +35,9 @@
         here once, against the canonical sources (CATALOGUE.md).
 
         The *Test classes are plain unit tests. The *IT classes need the Quarkus
-        runtime and a PostgreSQL: Failsafe runs them, and each stands down with
-        @Testcontainers(disabledWithoutDocker = true) where no Docker is
-        reachable; the CI of the kit has Docker and runs them.
+        runtime and a PostgreSQL: Failsafe runs them, and each stands down,
+        reported as skipped, where no Docker daemon is configured
+        (DockerReachable); the CI of the kit has Docker and runs them.
     -->
 
     <dependencies>
@@ -97,11 +97,6 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
