@@ -26,7 +26,10 @@
     <!--
         A profile artefact carries no classes of its own: it only gathers the
         modules a kind of repository runs. An edition repository pins it with
-        <scope>test</scope>.
+        <scope>test</scope>. Which probes it binds stands in the manifest of the
+        profile edition in kumbuka-guards-core: the static probes whose rule holds
+        for the closed module's own code, and every black-box probe, run against
+        the composed image (ADR-0018/C9).
     -->
 
     <dependencies>
@@ -37,6 +40,14 @@
         <dependency>
             <groupId>ai.kumbuka</groupId>
             <artifactId>kumbuka-guards-static</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-probes</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-board</artifactId>
         </dependency>
     </dependencies>
 </project>

@@ -123,8 +123,9 @@ class SharedCodeTableRedProofTest {
 
         assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
         assertThat(outcome.messages()).singleElement().asString()
-            .contains("not run against fixture: the profile is router, and C8.7 binds the catalogue of a domain "
-                + "service");
+            .startsWith("skipped: ")
+            .contains("SharedCodeTableProbe is not bound by the profile router")
+            .contains("ai/kumbuka/guards/core/profiles/router.tsv does not list it");
     }
 
     /**

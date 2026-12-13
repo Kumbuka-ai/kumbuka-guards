@@ -1,0 +1,22 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+#
+# The manifest of the profile router: the platform router. C26 binds the router by
+# C4.3, C8.6, C12, C13 and C14 as a component and by its own rules C26.1 to C26.3;
+# the kit probes C8.6, C12 and C13 for it today, and every repository by ADR-0027
+# C9 and C11. The router's own forms of C4.3, C14.1, C14.3 and C26 are to be built
+# (CATALOGUE.md). The router keeps no catalogue of the enterprise types and is not
+# bound by the shared code table (C26 names C8.6; see CATALOGUE.md, Contract gaps).
+probe	binding	condition
+refusals.RefusalReasonFormProbe	every	
+texts.MessageBundleProbe	every	
+texts.MessagePlaceholderTypeProbe	every	
+texts.PositivePhrasingLintProbe	every	
+logging.LogConfigProbe	every	
+logging.LogFacadeAccessProbe	every	
+logging.LogFacadeTypeProbe	every	
+kit.CopiedProbeProbe	every	
+packaged.TestScopeProbe	every	

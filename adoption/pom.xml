@@ -47,6 +47,13 @@
         FailsafeRanTheProbesTest reads their reports after them, in
         post-integration-test. Without Docker the probes and that test stand
         down with their named condition; the CI of the kit has Docker.
+
+        The exec execution kumbuka-guards-board is the one a service adds for
+        the conformance board: after the probes, it writes the module's entry,
+        target/kumbuka-guards/board-entry.json, from the Surefire and Failsafe
+        reports, the profile and the version of the kit, and fails where a
+        probe the profile binds did not pass or did not run.
+        BoardEntryOfThisModuleTest reads the entry after it, in verify.
     -->
 
     <dependencies>
@@ -159,10 +166,12 @@
                 <configuration>
                     <systemPropertyVariables>
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+                        <kumbuka.guards.version>${project.version}</kumbuka.guards.version>
                     </systemPropertyVariables>
                     <excludes>
                         <exclude>**/FailsafeRanTheProbesTest.java</exclude>
                         <exclude>**/SurefireRanThePackagedProbeTest.java</exclude>
+                        <exclude>**/BoardEntryOfThisModuleTest.java</exclude>
                     </excludes>
                 </configuration>
                 <executions>
@@ -250,6 +259,20 @@
                             <excludes combine.self="override"/>
                         </configuration>
                     </execution>
+                    <!-- Reads the board entry of this module, after the execution kumbuka-guards-board wrote it. -->
+                    <execution>
+                        <id>kumbuka-guards-board-report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/BoardEntryOfThisModuleTest.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
@@ -277,6 +300,36 @@
                                 <include>ai/kumbuka/guards/probes/wire/*Probe.class</include>
                                 <include>ai/kumbuka/guards/probes/isolation/*Probe.class</include>
                             </includes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                The board entry, as a service writes it: after the probes, from
+                their reports, the profile and the version of the kit on the test
+                class path. A service sets the repository it is.
+            -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>kumbuka-guards-board</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>ai.kumbuka.guards.board.BoardReport</mainClass>
+                            <classpathScope>test</classpathScope>
+                            <arguments>
+                                <argument>--repository</argument>
+                                <argument>Kumbuka-ai/kumbuka-guards</argument>
+                                <argument>--base</argument>
+                                <argument>${project.basedir}</argument>
+                                <argument>--check</argument>
+                            </arguments>
                         </configuration>
                     </execution>
                 </executions>

@@ -35,7 +35,9 @@ import static org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.r
  *
  * <p>A probe that passes only because nothing ran is no proof, so a run is
  * refused when the probe has no test, and counted as failed when one of its tests
- * is skipped or aborted.
+ * is skipped or aborted, or when the probe is skipped as a whole: a probe the
+ * profile does not bind (the manifests of the profiles) runs no test and is
+ * reported as failed with the reason it was skipped.
  */
 public final class ProbeRunner {
 
@@ -63,7 +65,7 @@ public final class ProbeRunner {
             .build();
         Recorder recorder = new Recorder();
         LauncherFactory.create().execute(request, recorder);
-        if (recorder.tests.get() == 0) {
+        if (recorder.tests.get() == 0 && recorder.failures.isEmpty()) {
             throw new IllegalStateException("the probe " + probe.getName() + " ran no test against "
                 + profileResource + "; a probe that runs nothing proves nothing");
         }

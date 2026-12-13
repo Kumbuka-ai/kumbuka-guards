@@ -1,0 +1,170 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+#
+# The catalogue of the kit by the rules of the service contract: one row per rule
+# C<section>.<n> of the contract's tables, one per rule below a table that names a
+# guard (C8.7/<case>), and one per rule of another node the profile edition is
+# derived from (section nodes). Status, the probes of the kit that check the rule,
+# the probes planned where the kit lacks one, the profiles the rule binds, and why.
+# RuleCatalogueTest holds it against the probes the kit builds and the manifests of
+# the profiles; CATALOGUE.md is generated from it (CatalogueDocumentTest).
+@contract	platform-specs fed916d1df9ddbb2afaa3b3ae9920a5de273a4a9	code-conventions/service-contract.md
+@section	1	Layer model and request path
+@section	2	Packages and class names
+@section	3	REST surface
+@section	4	MCP adapter
+@section	5	Declaration
+@section	6	Answers
+@section	7	Serialisation
+@section	8	Refusals and exceptions
+@section	9	Pages
+@section	10	Transport artefacts
+@section	11	Concurrency
+@section	12	Texts
+@section	13	Logging
+@section	14	Request id
+@section	15	Authentication
+@section	16	Health and whoami
+@section	17	Persistence and native SQL
+@section	18	Migrations
+@section	19	Tenancy and transactions
+@section	20	Time
+@section	21	Configuration
+@section	22	Tests
+@section	23	Build
+@section	24	Container
+@section	25	Documentation in code
+@section	26	The router
+@section	27	Complexity
+@section	28	Audit
+@section	29	Telemetry
+@section	nodes	Beyond the contract: what an edition carries
+rule	guard	status	probes	planned	profiles	remark
+C1.1	PackageDirectionTest (direction); EntryPathTest (worklist; to build elsewhere)	probed	PackageDirectionProbe, EntryPathProbe		service, edition	Edition: PackageDirectionProbe over the closed module's own classes; the path through VerbSurface is the core's.
+C1.2	ValidationPlacementTest	probed	ValidationPlacementProbe		service, edition	Bean Validation constraints as written in the main sources, only in adapter.payload and adapter.mcp.
+C1.3	to build: CheckOrderConformanceIT	partial	CheckOrderConformanceProbe, ScopeIsolationProbe		service, edition	Probed against an invisible scope: create, change without and with a stale token, stale removal, an undeclared argument, a page size that is no number, an unreadable cursor; a member without a grant. Missing: the vocabulary codes (VALUE_UNDECLARED, PREDICATE_UNKNOWN, SELECTOR_UNDECLARED, SELECTOR_WITHDRAWN) combined with an invisible scope; they need a scope vocabulary in the probe fixture, a further case of CheckOrderConformanceProbe.
+C1.4	TransactionalReadArchitectureTest; to build: clause refusing @Transactional in adapter	to-build		TransactionBoundaryProbe	service, edition	TransactionalReadArchitectureProbe, the kit form of the guard the contract names, holds C19.3 and not this rule. To build: no @Transactional on a class or method of adapter, and the public methods of VerbSurface and AdministrationSurface open the transaction.
+C1.5	none buildable (Open point 1)	none-buildable			service	Open point 1: an entity does not cross the transaction boundary; no guard proposed.
+C1.6	EntryPathTest; VerbVocabularyGuardTest; VerbSurfaceConformanceTest (worklist, to build elsewhere)	partial	EntryPathProbe, VerbSurfaceConformanceProbe, SharedClassNamesProbe	VerbVocabularyGuardProbe	service	Probed: no class of adapter.mcp reaches AdministrationSurface, the closure of the built routes against both declaration files, AdministrationSurface present where the switch is set (VerbSurfaceConformanceProbe conditional). Missing: VerbVocabularyGuardTest, built in no service (the public methods of VerbSurface are the carried verbs, unchanged). That AdministrationSurface adds no second write logic is no probe.
+C2.1	PackageStructureTest	probed	PackageStructureProbe		service, edition	
+C2.2	PackageDirectionTest	probed	PackageDirectionProbe		service, edition	
+C2.3	NamingConventionTest	probed	NamingConventionProbe		service, edition	
+C2.4	to build: SharedClassNamesTest	partial	SharedClassNamesProbe	EditionLayerProbe	service, edition	Service: every name of the list present by its simple name (SharedClassNamesProbe). Edition: the names come with the core on the class path and the closed module declares none of them (ee-dispatch SharedClassNamesTest); SharedClassNamesProbe asks for them in the module's own tree and is not bound; to build as EditionLayerProbe.
+C3.1	to build: RestRouteFormTest (exists in dispatch, generalised)	to-build		RestRouteFormProbe	service	Base path /api, the three object paths, a colon verb split at the last colon from one enum CustomMethod in adapter.rest; read from the compiled JAX-RS routes.
+C3.2	RestRouteFormTest (to extend: a scope named declaration or whoami refused before routing)	partial	DeclarationAccessProbe, HealthAndWhoamiProbe	RestRouteFormProbe	service, edition	Probed: the declaration at its one path and at no other, a path below it ADDRESS_MALFORMED, GET /api/whoami answering. Missing: a scope named declaration or whoami refused before routing, and no further literal path.
+C3.3	to build: clause in RestRouteFormTest; CheckOrderConformanceIT for the bare method	partial	CheckOrderConformanceProbe	RestRouteFormProbe	service, edition	Probed on the wire: PUT and an undeclared colon verb answer VERB_NOT_CARRIED 405 with Allow and data.accepts. Missing: a colon verb the service declares and does not carry at this address, and the static clause of RestRouteFormTest.
+C3.4	DeclarationConformanceIT (every service)	partial	ToolNameProbe		service, edition	Probed in the declaration: every REST name a verb, every identity <service>_<rest name>. That the built routes carry exactly these names is the service's DeclarationConformanceIT (classified b in K3: it holds the service's own surface).
+C3.5	VerbSurfaceConformanceTest (closure); RestRouteFormTest (admin path form; admin refused as a selector)	partial	VerbSurfaceConformanceProbe	RestRouteFormProbe	service	Probed: every route in one of the two files, administration routes under /api/{scope}/admin/, verb routes not (conditional on the switch). Missing: admin refused as the name of a selector.
+C4.1	McpProtocolIT (to build where absent)	partial	McpProtocolProbe	McpLibraryAbsenceProbe	service, edition	Probed: POST /mcp, JSON-RPC 2.0, 2025-06-18, the four methods, a notification answered 202. Missing: hand-written in adapter.mcp.McpAdapter, no MCP library (a static reading of the classes and the dependencies).
+C4.2	to build: ToolNameTest	probed	ToolNameProbe, McpProtocolProbe		service, edition	ToolNameProbe in the declaration; tools/list the identities of the served declaration in its order (McpProtocolProbe).
+C4.3	to build: McpProtocolIT	partial	McpProtocolProbe	RouterMcpProtocolProbe	service, router, edition	Service, edition: an unknown tool and an unknown method answered -32602 with accepts and -32601 (McpProtocolProbe). Router, bound by C4.3 through C26: McpProtocolProbe holds the services' protocol version and declaration and is not bound for the router; its form for the router is to be built.
+C4.4	McpProtocolIT	probed	McpProtocolProbe		service, edition	
+C4.5	to build: clause in McpProtocolIT (equals the POM version)	probed	McpProtocolProbe		service, edition	serverInfo.version equal to settings.McpProtocolProbe.version, which the profile takes from the POM. A literal equal to the version passes until the version moves.
+C4.6	LocalMcpOnIT, LocalMcpOffIT (dispatch)	to-build		LocalMcpSwitchProbe	service	The MCP adapter switched by @IfBuildProperty kumbuka.local-mcp.enabled, on by default; a static reading of the adapter and the configuration.
+C4.7	to build: ToolSchemaProjectionTest	probed	ToolSchemaProjectionProbe, McpProtocolProbe		service, edition	ToolSchemaProjectionProbe against the files the build writes; McpProtocolProbe against tools/list of the image.
+C4.8	EntryPathTest (no class in adapter.mcp calls AdministrationSurface)	probed	EntryPathProbe		service	
+C5.1	to build: DeclarationAccessIT	probed	DeclarationAccessProbe		service, edition	The transitional paths of memory are declared departures (target GET <path>).
+C5.2	to build: DeclarationAccessIT	probed	DeclarationAccessProbe		service, edition	
+C5.3	to build: DeclarationShapeTest against a schema held in the test tree	partial	DeclarationShapeProbe, DeclarationAccessProbe, TemplateDriftProbe	DeclarationVersionProbe	service, edition	Probed: the members and the entries of reasons against the kit's schema, the version as sha256: and 64 hex digits and stable, the canonical source of RFC 8785 (CanonicalJson) carried unchanged. Missing: the version recomputed from the served document over its canonical form.
+C5.4	DeclarationShapeTest	probed	DeclarationShapeProbe, DeclarationAccessProbe		service, edition	DeclarationShapeProbe on the file the build writes; DeclarationAccessProbe applies the same check to the served document.
+C5.5	DeclarationShapeTest	probed	DeclarationShapeProbe, DeclarationAccessProbe		service, edition	
+C5.6	DeclarationGuard start-up check, observed by SurfaceDeclarationGuardTest	start-check	SurfaceDeclarationGuardProbe		service	The start check is the service's surface.DeclarationGuard. SurfaceDeclarationGuardProbe holds the rule over the document the build writes and that the check exists and runs at the start; that it refuses a start is the service's unit test (classified b in K2).
+C5.7	review criterion	to-build		AdministrationUndeclaredProbe	service	Decidable from files the kit reads already: no call of administration-surface.tsv is a call of the declaration or of tools/list.
+C5.8	to build: DeclarationShapeTest (member present)	partial	DeclarationShapeProbe, DeclarationAccessProbe	DeliveryRecordProbe	service, edition	Probed: rule_carrying present at the top level. The delivery record a read of such an object writes is C28.2, to be built.
+C6.1	to build: AnswerShapeConformanceIT	probed	AnswerShapeConformanceProbe		service, edition	
+C6.2	AnswerShapeConformanceIT; to build: SurfaceHeaderIT	probed	AnswerShapeConformanceProbe, SurfaceHeaderProbe, ReadOnlySurfaceHeaderProbe		service, edition	
+C6.3	AnswerShapeConformanceIT	to-build		ReceiptProbe	service	Conditional: only where a call holds an object. AnswerShapeConformanceProbe leaves dispatch's receipt out; the probe fixture names no claim yet.
+C6.4	AnswerShapeConformanceIT	probed	AnswerShapeConformanceProbe		service, edition	
+C6.5	to build: ProjectionIT	to-build		ProjectionProbe	service, edition	Needs a field the probe fixture hides from one caller and shows another.
+C7.1	to build: PayloadShapeTest (no method in adapter returns Map as an entity)	partial	PayloadShapeProbe	PayloadRecordProbe	service, edition	Probed: no method of an adapter that hands something out returns a Map or a List of maps. Missing: every answer and refusal body a record in adapter.payload with explicit snake_case @JsonProperty names, the protocol's members excepted.
+C7.2	to build: SerialisationIT	partial	SerialisationProbe	SerialisationConfigurationProbe	service, edition	Probed on the wire: no member null over both surfaces. Missing: one ObjectMapperCustomizer per service in adapter.payload setting NON_NULL.
+C7.3	SerialisationIT	partial	SerialisationProbe	SerialisationConfigurationProbe	service, edition	Probed on the wire: ISO-8601 UTC to the microsecond. Missing: written by the customizer and nowhere else; an instant finer than a microsecond is no observable of the wire (classified d in K3).
+C7.4	NullIsAbsentIT (today NullArgumentIT, NullArgumentProbeIT, NullIsAbsentIT)	partial	NullIsAbsentProbe		service, edition	Probed: null against left out at the top level and under fields, on create and change, both surfaces. Missing: inside the maps fields holds (attributes and the like) at every depth, a further case of NullIsAbsentProbe. NullArgumentIT and NullArgumentProbeIT, which the guard column names, are built in no service.
+C7.5	to build: NullAway in the compiler, on every main source set	to-build		BuildShapeProbe	service, edition	NullAway runs in the service's compiler, which no probe of the kit can be; the kit can read that the compiler is configured with it on every main source set.
+C7.6	to build: VocabularyFormTest	probed	VocabularyFormProbe		service	Every declared fixed value. Values a scope declares through its administration surface are the scope's data and not read.
+C7.7	to build: ClearArgumentIT	to-build		ClearArgumentProbe	service, edition	
+C7.8	to build: UnknownArgumentIT	partial	UnknownArgumentProbe		service, edition	Probed: every call, both surfaces, top level and inside fields, REST query and body. Missing: the members of list arguments (at every depth), which K3 left out as particular to dispatch.
+C8.1	to build: RefusalTypeTest	partial	RefusalTypeProbe	EditionLayerProbe	service, edition	Service: RefusalTypeProbe. Edition: an exception type of the closed module is a third type of the composed service; RefusalTypeProbe asks for the core's domain exception in the module's own tree and is not bound; to build as EditionLayerProbe. See Contract gaps (C8.1 for shared code).
+C8.2	to build: RefusalCatchTest	probed	RefusalCatchProbe		service, edition	
+C8.3	to build: UnexpectedFailureIT; LogContentGuardTest; CheckOrderConformanceIT for 404 and 405	partial	UnexpectedFailureProbe, UnmintedReferenceProbe, CheckOrderConformanceProbe, MissingGrantProbe, LogFacadeAccessProbe		service, edition	Probed: UNEXPECTED_FAILURE 500 with a fresh data.reference on both surfaces, one ERROR line per reference without stack trace and message, the mint in UnexpectedFailures, a framework 404 and 405 as envelopes, a refused grant never answered as nothing there, no log call taking a Throwable (LogFacadeAccessProbe, with LogFacadeTypeProbe the replacement of LogContentGuardTest under C13.2). Missing: the line naming the exception's class names; a 401, 403 or other framework status handed back unchanged beyond the call without a token.
+C8.4	to build: NotFoundIdentityIT	partial	NotFoundIdentityProbe, ScopeIsolationProbe	PayloadRecordProbe	service, edition	Probed: NOT_FOUND without data, byte-identical for absent, invisible and unroutable, on both surfaces. Missing: the envelope a record RefusalPayload.
+C8.5	RefusalCatalogueGuardTest (to align)	start-check	RefusalCatalogueGuardProbe, SharedCodeTableProbe		service	The start check is the service's RefusalCatalogueGuard. RefusalCatalogueGuardProbe holds every constant against the declaration and the check present at the start; SharedCodeTableProbe reads the status of each constant. Not probed: the one exhaustive switch from Reason to RefusalCode.
+C8.6	RefusalReasonFormTest; subject before state a review criterion	partial	RefusalReasonFormProbe		service, router	Probed: two segments, no negation first, the closed list of exceptions. Subject before state is a review criterion by the contract's own guard column.
+C8.7	to build: SharedCodeTableTest against a copy of the table in the test tree	probed	SharedCodeTableProbe		service	Against the canonical table shared-codes.tsv; the binding every or conditional per row is the kit's choice (Contract gaps: C8.7 against C8.8). The router is left out as K4 decided (Contract gaps: router and C8.7).
+C8.7/permission-before-object-rules	a case in CheckOrderConformanceIT (locked scope: read permissions only, the permission refusal; write permission, SCOPE_LOCKED)	probed	PermissionBeforeLockProbe, PermissionRefusalProbe		service, edition	The rule below the table of C8.7.
+C8.7/permission-before-process-rule	a case in CheckOrderConformanceIT (to build)	to-build		PermissionBeforeProcessRuleProbe	service	Conditional: only where a service carries process rules (DEC-0054). The rule below the table of C8.7.
+C8.7/data-members	SharedCodeTableTest (to build, against a copy of both tables)	probed	SharedCodeTableProbe		service	Every member of the service's payload of data on the list data-members.tsv. The guard below the members of data.
+C8.8	to build: RefusalCoverageTest	probed	RefusalCoverageProbe		service	
+C9.1	each service's conformance probe (ADR-0049)	partial	ForeignTenantCursorProbe	PagingProbe	service, edition	Probed: a cursor of another tenant's scope refused with CURSOR_FOREIGN on both surfaces. Missing: the default 50 and the maximum 200, PAGE_SIZE_REJECTED, sort and direction, and the cursor bound to selector, filter fingerprint, sort and direction.
+C9.2	to build: clause in AnswerShapeConformanceIT	probed	AnswerShapeConformanceProbe		service, edition	
+C9.3	to build: SharedClassNamesTest	partial	SharedClassNamesProbe		service	Probed: KeysetClause in repository. The fetch of page_size + 1 is no observable of the wire and no form the static probes read; it stays with review.
+C10.1	to build: ConflictTokenIT (two writes in the same microsecond yield two tokens; a no-op write keeps it)	partial	ConflictTokenProbe, ClockUsageProbe		service, edition	Probed: the token at microsecond precision, rising over two changes, kept by a change that changes nothing; no column default and no trigger of the database on a token column (ClockUsageProbe). Missing: two writes in one microsecond and a clock set back (classified d in K3: needs a declared test clock).
+C10.2	to build: ConcurrentWriteIT (two writers, one token: exactly one succeeds)	to-build		ConcurrentWriteProbe	service, edition	Black-box with two callers in parallel. LockedReadRefreshProbe holds C11.1, not the atomic comparison.
+C10.3	ConflictTokenIT	probed	ConflictTokenProbe		service, edition	
+C10.4	to build: IdempotencyIT (including: the object is removed, then the repeat is refused)	partial	IdempotencyProbe		service, edition	Probed: same key and arguments, one key on both surfaces, a spent key with other arguments, another caller's key, a key of 256 characters, a repeat after removal (conditional on a remove in the fixture). Missing: the expiry after 24 hours and the removal of expired keys (classified d in K3: needs a declared test clock); a key on claim.
+C10.5	to build: ReceiptIT	to-build		ReceiptProbe	service	Conditional: only where a hold issues a receipt.
+C10.6	DeclarationConformanceIT	to-build		LeaseProbe	service	Conditional: only where a call takes a lease; duration ISO-8601 with the default PT30M, read from the declaration.
+C11.1	LockedReadRefreshTest (to spread)	probed	LockedReadRefreshProbe		service, edition	
+C11.2	to build: LeaseExpiryIT	to-build		LeaseProbe	service	Conditional: only where a call takes a lease; a short lease read after its end, nothing written back.
+C12.1	MessageBundleTest	probed	MessageBundleProbe		service, router, edition	
+C12.2	to build: clause in MessageBundleTest	probed	MessageBundleProbe		service, router, edition	
+C12.3	MessagePlaceholderTypeTest	probed	MessagePlaceholderTypeProbe		service, router, edition	The router carries a placeholder type of its own (ProtocolMethod), which C12.3 does not name: red for the router, material for step R.
+C12.4	MessageBundleTest	probed	MessageBundleProbe		service, router, edition	
+C12.5	PositivePhrasingLintTest	probed	PositivePhrasingLintProbe		service, router, edition	
+C13.1	to build: LogConfigTest; to build: LogFacadeAccessTest	partial	LogConfigProbe, LogFacadeAccessProbe	EditionLayerProbe	service, router, edition	Service, router: the format and the two facades. Edition: the format (LogConfigProbe); the facades are the core's and LogFacadeAccessProbe asks for them in the module's own tree, so it is not bound; that the closed module holds no logger is to be built as EditionLayerProbe. See Contract gaps (C13.1 and the router).
+C13.2	to build: LogFacadeTypeTest; LogContentGuardTest stays until the log calls are behind the facade	probed	LogFacadeTypeProbe, LogFacadeAccessProbe		service, router	LogContentGuardTest is replaced by LogFacadeTypeProbe and LogFacadeAccessProbe as C13.2 says; it is built in the kit under no name of its own.
+C13.3	review criterion	partial	UnexpectedFailureProbe, RequestIdProbe	LogLevelProbe	service, router, edition	Probed: the ERROR line of UNEXPECTED_FAILURE, the line a completed write logs. Missing: DEBUG for every refusal, the INFO line naming the verb, the technical address and the scope's id and never the canonical address or the scope's name, WARN, nothing else at ERROR; read from the container's output.
+C14.1	to build: router RequestIdIT	to-build		RouterRequestIdProbe	router	The router's RequestIdHandlerTest is its present form.
+C14.2	to build: RequestIdIT	probed	RequestIdProbe		service, edition	
+C14.3	to build: router SurfaceHeaderIT	to-build		RouterSurfaceHeaderProbe	router	The router's TransportHeaderWireTest is its present form.
+C14.4	to build: SurfaceHeaderIT	probed	SurfaceHeaderProbe, ReadOnlySurfaceHeaderProbe		service, edition	
+C14.5	to build: SurfaceHeaderIT	probed	SurfaceHeaderProbe		service, edition	
+C15.1	HealthEndpointIT (only /q/health without token)	partial	IdentityConfigurationGuardProbe, HealthAndWhoamiProbe	AuthenticatedResourceProbe	service, edition	Probed: principal-claim sub and the audience from <SERVICE>_OIDC_AUDIENCE in the shipped file, health without a token, whoami refused without one. Missing: @Authenticated on every resource, read from the compiled classes.
+C15.2	IdentityConfigurationGuardTest (dispatch, memory, worklist)	start-check	IdentityConfigurationGuardProbe		service	The start check is the service's IdentityConfigurationGuard. IdentityConfigurationGuardProbe holds the shipped file and the check present at the start; its refusal cases are the service's unit tests (classified b in K2).
+C15.3	review criterion	to-build		TokenRoleReadProbe	service, edition	Static: no read of a roles or groups claim, no configured roles claim, no @RolesAllowed. The kit realm still hands out roles for services that read them today (README, The identities).
+C15.4	review criterion	partial	CheckOrderConformanceProbe, DeclarationAccessProbe, HealthAndWhoamiProbe		service, edition	Probed: a REST call without a token answers 401 with WWW-Authenticate: Bearer and no envelope. Missing: a token the service refuses (expired, another audience) and MCP without a token; ActorClaimProbe, to be built, adds the refused actor tokens.
+C15.5	to build: ActorClaimIT	to-build		ActorClaimProbe	service, edition	
+C15.6	to build: ReservedActIT	to-build		ReservedActProbe	service, edition	Conditional: only where a call is reserved for a person acting directly.
+C16.1	HealthEndpointIT	probed	HealthAndWhoamiProbe		service, edition	
+C16.2	HealthAndWhoamiIT	probed	HealthAndWhoamiProbe		service, edition	
+C17.1	PersistenceBoundaryTest	probed	PersistenceBoundaryProbe		service, edition	The tenant converter of the tenancy template is a declared departure (Contract gaps: StringUuidConverter, K4).
+C17.2	RawSqlArchitectureTest (memory form)	probed	RawSqlArchitectureProbe		service, edition	
+C17.3	review criterion	to-build		JsonbMappingProbe	service, edition	Static: every JSONB column mapped with @JdbcTypeCode(SqlTypes.JSON), and quarkus.hibernate-orm.mapping.format.global=ignore.
+C18.1	MigrationNamingTest (to build, C18.3)	probed	MigrationNamingProbe, MigrationCallbackWitnessProbe, ColdStartProbe		service, edition	Edition: the migrations of the composed image, black-box.
+C18.2	review criterion 9; to build: the migration hygiene workflow of platform in each service; the excluded-range test in infra	to-build		MigrationCompatibilityProbe	service, edition	The previous image started against the schema the new image migrated, and the migration line read for DROP and RENAME. ColdStartProbe, whose row in the appendix cites C18.2, starts one image twice and does not hold this rule. The excluded-range test stays in infra.
+C18.3	to build: MigrationNamingTest	probed	MigrationNamingProbe		service	
+C19.1	to build: TenancyTemplateDriftTest against a checksum list in the test tree	probed	TemplateDriftProbe		service	
+C19.2	TenancyConfigurationGuard	start-check	TenancyConfigurationGuardProbe		service	The start check is the service's TenancyConfigurationGuard, a class of the tenancy template, whose refusal cases run once in template-copies. TenancyConfigurationGuardProbe holds the shipped file and the check present at the start.
+C19.3	TransactionalReadArchitectureTest	partial	TransactionalReadArchitectureProbe	TransactionBoundaryProbe	service, edition	Probed: the first sentence. Missing: a @TenantBound resource in adapter carries no @Transactional (C1.4).
+C19.4	ServiceRoleConformanceIT	probed	RowLevelSecurityProbe, FailClosedProbe, TenancyCompletenessProbe, ServiceRoleConformanceProbe, ServiceRolePrivilegeProbe, ServiceRoleAttributeGuardProbe, MigratorAttributeProbe, MissingGrantProbe, MigrationCallbackWitnessProbe, ForeignTenantCursorProbe		service, edition	
+C20.1	to build: ClockUsageTest	probed	ClockUsageProbe		service, edition	
+C21.1	review criterion; to build: the deploy gate in infra	partial	TenancyConfigurationGuardProbe, IdentityConfigurationGuardProbe	ConfigurationFormProbe	service	Probed: <SERVICE>_TENANT_ID and <SERVICE>_OIDC_AUDIENCE. Missing: <SERVICE>_DB_* and <SERVICE>_MIGRATOR_*, the keys <service>.*, no %dev or %prod profile in the main configuration, secrets from the environment alone. The deploy gate belongs to the deploy path in infra, not to the kit.
+C21.2	review criterion 6	review			service	Reads prose against code; Open point 5: no guard reads prose reliably.
+C22.1	to build: TestTaxonomyTest	probed	TestTaxonomyProbe		service, edition	
+C22.2	TestTaxonomyTest	probed	TestTaxonomyProbe		service, edition	
+C22.3	TestTaxonomyTest (admits both annotations and a container of the test's own)	partial	TestTaxonomyProbe	BuildShapeProbe	service, edition	Probed: an *IT is a @QuarkusTest or @QuarkusMainTest with a resource that starts the database, or starts it itself. Missing: postgres:16, the real roles and grants (review criterion 7), Failsafe running every *IT on verify.
+C22.4	RedStateAnnotationTest	probed	RedStateAnnotationProbe		service, edition	
+C22.5	to build: CounterProbeIndependenceTest	probed	CounterProbeIndependenceProbe		service	
+C23.1	to build: cross-repo check in the release chain	to-build		BuildShapeProbe	service, edition	Per repository: one module backend/, release 21, the Quarkus BOM of the kit's version. The comparison across repositories reads the board (README, The conformance board).
+C23.2	review criterion	to-build		BuildShapeProbe	service, edition	Surefire and Failsafe 3.5.0, JaCoCo with prepare-agent, merge and report, read from the POM.
+C23.3	review criterion	to-build		SonarExclusionProbe	service, edition	sonar.exclusions holds **/db/migration/** and every further entry carries its reason as a comment on its line.
+C24.1	review criterion	to-build		ContainerImageProbe	service, edition	Read from the Dockerfile. ColdStartProbe, whose row in the appendix cites C24.1, starts the image and does not read its build.
+C25.1	to build: CI grep over every main file and every migration above the repository's baseline	to-build		CopyrightBlockProbe	service, router, edition	The block of the repository's licence on every file, the migrations up to .github/copyright-baseline exempt.
+C25.2	review criterion	review			service, router, edition	A comment that contradicts the code is decided by reading.
+C26.1	to build: router BoundDeclarationTest (every routed scheme bound, none transcribed)	to-build		BoundDeclarationProbe	router	The router's BoundDeclarationTest is its present form.
+C26.2	to build: router DeclarationRouteIT	to-build		DeclarationRouteProbe	router	
+C26.3	to build: router BoundVersionRecordTest with a planted deviation	to-build		BoundVersionRecordProbe	router	The router's BoundVersionRecordTest is its present form; the functional smoke stays in the deployment.
+C27.1	review criterion	review			service, router, edition	A judgement between two forms.
+C27.2	baseline run (to schedule)	service			service	A recorded measurement of each service's Sonar run, with no verdict until thresholds are set from the baseline; it stays with the services' analysis.
+C28.1	to build: AuditIdentityConformanceTest	to-build		AuditIdentityConformanceProbe	service, edition	
+C28.2	to build: DeliveryRecordIT	to-build		DeliveryRecordProbe	service, edition	
+C29.1	review criterion	review			service	No service is required to emit telemetry yet.
+C29.2	to build: TelemetryContentGuardTest	to-build		TelemetryContentGuardProbe	service, edition	
+C29.3	to build: in TelemetryContentGuardTest	to-build		TelemetryContentGuardProbe	service, edition	
+C29.4	review criterion	review			service	Holds only where telemetry is switched on.
+DEC-0060/C11	no contract rule; derived for the profiles service and edition	partial	EnterpriseCatalogueAbsenceProbe	EnterpriseCataloguePresenceProbe	service, edition	Service: the community code names neither enterprise type. Edition, the opposite direction: the enterprise build replaces the type check, the read filter and the additional store with the enterprise parts of the catalogue.
+DEC-0038/C3	no contract rule; derived for the profile edition	to-build		EditionCompositionProbe	edition	The closed module consumes exactly one community core at a pinned version and composes no second (C4), without runtime discovery (ADR-0018/C5). ee-dispatch's CompositionIT is its present form.
+ADR-0018/C6	no contract rule; derived for the profile edition	to-build		LicenceGateProbe	edition	The dependency licence gate of DEC-0024/C5: no GPL, AGPL or LGPL dependency in the production tree of the closed module.

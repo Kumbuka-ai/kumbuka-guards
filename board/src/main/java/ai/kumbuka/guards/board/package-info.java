@@ -7,6 +7,9 @@
  */
 /**
  * The conformance board: per repository, the kit version it pins, its profile and
- * the probes that do not pass against it.
+ * the probes that do not pass against it. {@link ai.kumbuka.guards.board.BoardReport}
+ * writes the entry of one consuming build from its test reports;
+ * {@link ai.kumbuka.guards.board.BoardOverview} gathers the entries of many
+ * repositories into one overview.
  */
 package ai.kumbuka.guards.board;

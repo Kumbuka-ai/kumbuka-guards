@@ -21,13 +21,15 @@ class BoardEntryTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final BoardEntry entry = new BoardEntry("Kumbuka-ai/kumbuka-memory", "0.1.0", ProfileKind.SERVICE,
-        List.of("ClockUsageProbe", "NativeSqlProbe"));
+        List.of("ClockUsageProbe", "NativeSqlProbe"),
+        List.of(new BoardEntry.SkippedProbe("IdempotencyProbe", "the probe fixture names no remove")));
 
     @Test
     void serialises_to_its_json_form() throws Exception {
         assertThat(JSON.writeValueAsString(entry)).isEqualTo("{\"repository\":\"Kumbuka-ai/kumbuka-memory\","
             + "\"kitVersion\":\"0.1.0\",\"profile\":\"service\","
-            + "\"failingProbes\":[\"ClockUsageProbe\",\"NativeSqlProbe\"]}");
+            + "\"failingProbes\":[\"ClockUsageProbe\",\"NativeSqlProbe\"],"
+            + "\"skippedProbes\":[{\"probe\":\"IdempotencyProbe\",\"reason\":\"the probe fixture names no remove\"}]}");
     }
 
     @Test
@@ -37,8 +39,9 @@ class BoardEntryTest {
 
     @Test
     void serialises_an_entry_without_failing_probes_with_an_empty_list() throws Exception {
-        BoardEntry clean = new BoardEntry("Kumbuka-ai/ee-memory", "0.1.0", ProfileKind.EDITION, List.of());
+        BoardEntry clean = new BoardEntry("Kumbuka-ai/ee-memory", "0.1.0", ProfileKind.EDITION, List.of(), List.of());
 
-        assertThat(JSON.writeValueAsString(clean)).endsWith("\"profile\":\"edition\",\"failingProbes\":[]}");
+        assertThat(JSON.writeValueAsString(clean))
+            .endsWith("\"profile\":\"edition\",\"failingProbes\":[],\"skippedProbes\":[]}");
     }
 }

@@ -1,0 +1,80 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+#
+# The manifest of the profile service: a domain service, the community repository
+# of a service. It binds every probe of the kit.
+probe	binding	condition
+time.ClockUsageProbe	every	
+tests.CounterProbeIndependenceProbe	every	
+declaration.DeclarationShapeProbe	every	
+layers.LockedReadRefreshProbe	every	
+logging.LogConfigProbe	every	
+logging.LogFacadeAccessProbe	every	
+logging.LogFacadeTypeProbe	every	
+texts.MessageBundleProbe	every	
+texts.MessagePlaceholderTypeProbe	every	
+migrations.MigrationNamingProbe	every	
+layers.NamingConventionProbe	every	
+layers.PackageDirectionProbe	every	
+layers.PackageStructureProbe	every	
+layers.PayloadShapeProbe	every	
+layers.PersistenceBoundaryProbe	every	
+texts.PositivePhrasingLintProbe	every	
+tests.RedStateAnnotationProbe	every	
+refusals.RefusalReasonFormProbe	every	
+tests.TestTaxonomyProbe	every	
+declaration.ToolNameProbe	every	
+layers.ValidationPlacementProbe	every	
+layers.EntryPathProbe	every	
+layers.SharedClassNamesProbe	every	
+refusals.RefusalTypeProbe	every	
+refusals.RefusalCatchProbe	every	
+refusals.UnmintedReferenceProbe	every	
+refusals.RefusalCoverageProbe	every	
+permissions.PermissionConformanceProbe	every	the role half where settings.PermissionConformanceProbe.roleSource names a role source
+tenancy.RawSqlArchitectureProbe	every	
+tenancy.TransactionalReadArchitectureProbe	every	
+configuration.TenancyConfigurationGuardProbe	every	
+configuration.IdentityConfigurationGuardProbe	every	
+surface.VerbSurfaceConformanceProbe	conditional	settings.VerbSurfaceConformanceProbe.administrationSurface is true: the service keeps scope vocabulary through an administration surface (C1.6); red, not skipped, where it carries AdministrationSurface without the switch
+edition.EnterpriseCatalogueAbsenceProbe	every	
+declaration.VocabularyFormProbe	every	
+declaration.ToolSchemaProjectionProbe	every	
+declaration.SurfaceDeclarationGuardProbe	every	
+declaration.RefusalCatalogueGuardProbe	every	
+templates.TemplateDriftProbe	every	
+refusals.SharedCodeTableProbe	every	
+kit.CopiedProbeProbe	every	
+packaged.TestScopeProbe	every	
+wire.CheckOrderConformanceProbe	every	
+wire.IdempotencyProbe	every	the second test, a repeat after the object is gone, where the probe fixture names a remove
+wire.NotFoundIdentityProbe	every	
+wire.NullIsAbsentProbe	every	
+wire.RequestIdProbe	every	
+wire.SerialisationProbe	every	
+wire.McpProtocolProbe	every	
+wire.ConflictTokenProbe	every	
+wire.SurfaceHeaderProbe	every	
+wire.DeclarationAccessProbe	every	
+wire.HealthAndWhoamiProbe	every	
+wire.AnswerShapeConformanceProbe	every	
+wire.UnexpectedFailureProbe	every	
+wire.UnknownArgumentProbe	every	
+isolation.ScopeIsolationProbe	every	
+isolation.ForeignTenantCursorProbe	every	
+isolation.RowLevelSecurityProbe	every	
+isolation.FailClosedProbe	every	
+isolation.TenancyCompletenessProbe	every	
+isolation.ServiceRoleConformanceProbe	every	
+isolation.ServiceRolePrivilegeProbe	every	
+isolation.MissingGrantProbe	every	
+isolation.ServiceRoleAttributeGuardProbe	every	
+isolation.MigratorAttributeProbe	every	
+isolation.ColdStartProbe	every	
+isolation.MigrationCallbackWitnessProbe	every	
+isolation.PermissionBeforeLockProbe	every	
+isolation.ReadOnlySurfaceHeaderProbe	every	
+isolation.PermissionRefusalProbe	every	

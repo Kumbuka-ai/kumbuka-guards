@@ -26,7 +26,9 @@
     <!--
         A profile artefact carries no classes of its own: it only gathers the
         modules a kind of repository runs. A service pins exactly one profile
-        artefact, with <scope>test</scope>.
+        artefact, with <scope>test</scope>. Which probes it binds stands in the
+        manifest of the profile service in kumbuka-guards-core; the board writes
+        the build's entry from what ran.
     -->
 
     <dependencies>
@@ -45,6 +47,10 @@
         <dependency>
             <groupId>ai.kumbuka</groupId>
             <artifactId>kumbuka-guards-templates</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-board</artifactId>
         </dependency>
     </dependencies>
 </project>

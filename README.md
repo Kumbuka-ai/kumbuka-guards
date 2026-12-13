@@ -37,6 +37,8 @@ repository root for the full licence text.
 - [What it does not contain](#what-it-does-not-contain)
 - [How a service uses it](#how-a-service-uses-it)
 - [How a guard enters the kit](#how-a-guard-enters-the-kit)
+- [The catalogue, the profiles and the board](#the-catalogue-the-profiles-and-the-board)
+- [Still to come](#still-to-come)
 - [Part of kumbuka](#part-of-kumbuka)
 - [Licence](#licence)
 
@@ -61,15 +63,16 @@ pins, run green against it.
 | **Conformance probes** | Black-box tests that start the service image with Testcontainers (PostgreSQL, Keycloak) and drive it through its own declaration at `GET /api/declaration`: check order, conflict tokens, idempotency, serialisation, MCP protocol, tenant isolation; and that read the database the image migrated: row level security, the database roles and their grants, the migrations. |
 | **Canonical templates** | The code that must be byte-identical in every service after its service name (the tenancy template, the types of the log facades, the page, the canonical JSON form of the declaration's version), with checksums. Services carry copies written by the kit's sync tool; the drift probe compares each copy against the kit. Beside them the shared code table of C8.7, a canonical table under the same checksums, against which each service's own code table is measured. |
 | **Guards of the kit itself** | That a service copies no probe of the kit into its tree (ADR-0027 C11), and that the kit reaches it in test scope alone and stays out of its packaged program (ADR-0027 C9). |
-| **Profiles** | `service` for the domain services, `router` for the platform router, `edition` for the enterprise edition repositories. |
+| **Catalogue** | Every rule of the service contract with where the kit stands on it -- probed, partly probed, to be built, kept by the service --, the probes that check it and the probes planned: [CATALOGUE.md](CATALOGUE.md), generated from the data the kit carries. |
+| **Profiles** | `service` for the domain services, `router` for the platform router, `edition` for the enterprise edition repositories: each a manifest of the probes it binds. |
 | **Service skeleton** | The starting point of a new service, with the complete guard set in place. |
-| **Conformance board** | A report, per repository, of the pinned kit version, the profile and the guards that do not yet pass. |
+| **Conformance board** | The entry each consuming build writes about itself -- the pinned kit version, the profile, the probes that do not pass --, and the tool that gathers the entries of many repositories into one overview. |
 
 The parts are Maven modules under the group `ai.kumbuka`:
 
 | Artefact | Purpose |
 |---|---|
-| `kumbuka-guards-core` | The guard profile (`GuardProfile`), its loader for `kumbuka-guards.yaml`, and the JUnit extension that hands a probe its profile. |
+| `kumbuka-guards-core` | The guard profile (`GuardProfile`), its loader for `kumbuka-guards.yaml`, the JUnit extension that hands a probe its profile and skips a probe the profile does not bind, the manifests of the profiles (`ProfileManifest`), and the catalogue by the rules of the contract (`RuleCatalogue`). |
 | `kumbuka-guards-static` | The static guards, and the import of the classes under the profile's base package that every one of them inspects. |
 | `kumbuka-guards-probes` | The black-box conformance probes, run against the service image with Testcontainers, and their mechanism: the image and environment settings, the probe fixture and its loader, the kit's test realms. |
 | `kumbuka-guards-templates` | The canonical sources under `canonical/`, their checksum list `canonical/SHA256SUMS`, and the sync tool `TemplateSync` that writes their copies into a service. |
@@ -78,11 +81,11 @@ The parts are Maven modules under the group `ai.kumbuka`:
 | `kumbuka-guards-fixture-service` | A small Quarkus service with one switchable defect per black-box probe, and the red proof of every black-box probe against its image. Built in this repository, **never published**. |
 | `kumbuka-guards-template-copies` | The canonical sources compiled as the copies of a fixture service, written by the sync tool in the build, and the unit tests of the template classes. Built in this repository, **never published**. |
 | `kumbuka-guards-adoption` | A small service that takes the kit in as a service does, and proves that Surefire finds and runs every static probe and Failsafe every black-box probe. Built in this repository, **never published**. |
-| `kumbuka-guards-board` | The conformance board. |
+| `kumbuka-guards-board` | The conformance board: `BoardReport`, which writes a build's entry, and `BoardOverview`, which gathers entries into an overview. |
 | `kumbuka-guards-skeleton` | The service skeleton. |
-| `kumbuka-guards-service` | Profile artefact for a domain service: core, static, probes, templates. |
-| `kumbuka-guards-router` | Profile artefact for the platform router: core, static, probes. |
-| `kumbuka-guards-edition` | Profile artefact for an enterprise edition repository: core, static. |
+| `kumbuka-guards-service` | Profile artefact for a domain service: core, static, probes, templates, board. |
+| `kumbuka-guards-router` | Profile artefact for the platform router: core, static, probes, board. |
+| `kumbuka-guards-edition` | Profile artefact for an enterprise edition repository: core, static, probes, board. |
 
 **A service pins exactly one profile artefact**, in test scope, and nothing else
 of the kit:
@@ -153,6 +156,17 @@ runs from: `src/main/java`, `src/main/resources` and `src/test/java` by default,
 each settable under `settings.SourceTree` (`mainJava`, `mainResources`,
 `testJava`, `configuration`, `migrationLines`, `declaration`, `tools`).
 
+### Which probes run: the profile's manifest
+
+**The profile binds the probes of its manifest, and no other.** The manifest
+of each profile is a resource of `kumbuka-guards-core`,
+`ai/kumbuka/guards/core/profiles/<profile>.tsv`, one row per probe with its
+binding; [CATALOGUE.md](CATALOGUE.md) ("The profiles") lists all three. A
+probe the profile of a repository does not bind is skipped before any of its
+tests runs, with the reason that the manifest does not list it: Surefire and
+Failsafe report it as skipped, never as passed. A probe the profile binds that
+does not run is red on the board (below).
+
 ### Conditional probes
 
 A few probes hold a rule that binds only some repositories of a profile, and
@@ -166,13 +180,11 @@ settings:
     roleSource: platform.SystemRoles # the community edition maps roles to permissions
 ```
 
-`EnterpriseCatalogueAbsenceProbe` runs where the profile is `service`, the
-community repository of a service, and not against `edition` or `router`.
 Where the condition does not hold, the probe is aborted with its reason, and
 Surefire reports it as skipped with that reason: a probe that does not run is
 never reported as passed. A service that carries an administration surface
-and does not set the switch is red. [CATALOGUE.md](CATALOGUE.md) lists each
-condition.
+and does not set the switch is red. The manifests name each condition beside
+the binding.
 
 ### Running the probes: Surefire scans the static artefact
 
@@ -626,6 +638,120 @@ Each guard ships with a fixture project that plants the defect it detects, and i
 released. A black-box probe is observed red against the image of the module
 `fixture-service`, with its defect switched on by `FIXTURE_DEFECT`. A release changes the yardstick for every service and is reviewed before
 it is published.
+
+## The catalogue, the profiles and the board
+
+**The catalogue.** [CATALOGUE.md](CATALOGUE.md) is ordered by the rules of the
+service contract. Its data is `core/src/main/resources/ai/kumbuka/guards/core/catalogue/rules.tsv`:
+one row per rule, with its status (`probed`, `partial`, `to-build`, `service`,
+`start-check`, `none-buildable`, `review`), the probes of the kit that check it,
+the probes planned where the kit lacks one, the profiles it binds and why; and
+`kit-probes.tsv` beside it, the probes that hold a rule of another node. The
+file names the commit of the contract it is written against. The kit's build
+holds it consistent (`RuleCatalogueTest`): every probe it names is built and
+bound by one of the row's profiles, every built probe stands in a row or in
+`kit-probes.tsv`, no rule stands twice, every status has the columns it needs,
+and the rules are exactly those of the contract at that commit. The main part
+of the document is rendered from the data and checked against it
+(`CatalogueDocumentTest`).
+
+**The profiles.** Each profile is a manifest (above): `service` binds every
+probe of the kit; `router` the probes of the rules C26 binds the router by and
+the guards of the kit itself; `edition` the static probes whose rule holds for
+the code a closed module carries, and every black-box probe, run against the
+composed image. `ProfileManifestTest` holds the manifests closed against the
+probes the kit builds: every probe in a manifest is built, and every built
+probe is bound by a profile or listed in `profiles/unbound.tsv` with the
+reason none binds it.
+
+**The board entry.** A consuming build writes an entry about itself after its
+probes, with the tool `ai.kumbuka.guards.board.BoardReport` of the profile
+artefact, run on the test class path:
+
+```xml
+<plugin>
+    <groupId>org.codehaus.mojo</groupId>
+    <artifactId>exec-maven-plugin</artifactId>
+    <version>3.5.0</version>
+    <executions>
+        <execution>
+            <id>kumbuka-guards-board</id>
+            <phase>post-integration-test</phase>
+            <goals>
+                <goal>java</goal>
+            </goals>
+            <configuration>
+                <skip>${skipITs}</skip>
+                <mainClass>ai.kumbuka.guards.board.BoardReport</mainClass>
+                <classpathScope>test</classpathScope>
+                <arguments>
+                    <argument>--repository</argument>
+                    <argument>Kumbuka-ai/kumbuka-memory</argument>
+                    <argument>--base</argument>
+                    <argument>${project.basedir}</argument>
+                    <argument>--check</argument>
+                </arguments>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+It reads the profile (`src/test/resources/kumbuka-guards.yaml`), the reports
+of Surefire and Failsafe (`target/surefire-reports`,
+`target/surefire-reports-packaged`, `target/failsafe-reports`; `--reports`
+names others) and the version of the kit it runs from, which is the version
+the build pins, and writes `target/kumbuka-guards/board-entry.json`:
+
+```json
+{
+  "repository" : "Kumbuka-ai/kumbuka-memory",
+  "kitVersion" : "0.1.0",
+  "profile" : "service",
+  "failingProbes" : [ "SharedCodeTableProbe" ],
+  "skippedProbes" : [ { "probe" : "IdempotencyProbe", "reason" : "..." } ]
+}
+```
+
+Of the probes the profile binds, one that failed and one that left no report
+-- it did not run -- are failing; one that was skipped (its condition, or no
+Docker) stands under `skippedProbes` with the reason its report gives; a
+probe the profile does not bind is in neither list. With `--check` the tool
+fails the build after writing the entry where a bound probe is failing. A
+build that skips the integration tests skips the entry with them, as above.
+To write the entry of a red build, run `mvn verify
+-Dmaven.test.failure.ignore=true`: the probes report and do not stop the
+build, and the entry, with `--check`, fails it after it is written. The
+module `adoption` writes its own entry in every build of the kit, and
+`BoardEntryOfThisModuleTest` reads it.
+
+**The overview.** `ai.kumbuka.guards.board.BoardOverview` gathers entries,
+without the network, into `overview.md` and `overview.json`: per repository
+the kit version it pins, how many kit versions among the entries are newer
+than that, its profile, and the number and names of the probes that do not
+pass and of those skipped.
+
+```
+java -cp <kumbuka-guards-board and its dependencies> ai.kumbuka.guards.board.BoardOverview \
+    --out board/ entries/
+```
+
+*Proposal, not built:* each repository's CI uploads its
+`board-entry.json` as a workflow artefact of its `main` build, named
+`kumbuka-guards-board-entry`. A scheduled workflow of this repository fetches
+the newest such artefact of every repository that pins the kit (`gh run
+download` with the organisation's read token), runs `BoardOverview` over them
+and publishes `overview.md` to a branch `board` of this repository, whose
+file is the board; `overview.json` lies beside it for tools. A repository
+without an entry is listed as missing. No workflow of this kind exists yet.
+
+## Still to come
+
+Step K5 is built in two orders. The first gives the catalogue by the rules of
+the contract, the profiles as manifests and the conformance board. The second
+build order of step K5 adds the service skeleton in the module `skeleton`,
+and completes step K5. Then the kit is released as 0.1.0. The probes the
+catalogue plans are built in later orders.
 
 ---
 

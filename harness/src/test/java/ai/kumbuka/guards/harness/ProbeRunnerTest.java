@@ -74,6 +74,15 @@ class ProbeRunnerTest {
     }
 
     @Test
+    void counts_a_probe_skipped_as_a_whole_as_a_failure_with_its_reason() {
+        ProbeOutcome outcome = ProbeRunner.run(WholeDisabledProbe.class, "harness/alpha.yaml");
+
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
+        assertThat(outcome.testsRun()).isZero();
+        assertThat(outcome.messages()).containsExactly("skipped: stands for a probe the profile does not bind");
+    }
+
+    @Test
     void refuses_a_probe_without_a_test() {
         assertThatThrownBy(() -> ProbeRunner.run(EmptyProbe.class, "harness/alpha.yaml"))
             .isInstanceOf(IllegalStateException.class)
