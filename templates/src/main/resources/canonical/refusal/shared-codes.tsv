@@ -14,17 +14,17 @@ VERB_NOT_CARRIED	405	every	accepts	verb unknown or not carried at this address
 CONFLICT_TOKEN_MISSING	428	every	-	conflict token missing
 CONFLICT_TOKEN_STALE	412	every	address,conflict_token,fields,service,state,next,waiting_for	conflict token stale
 ADDRESS_OCCUPIED	409	conditional	next	address occupied on create
-IDEMPOTENCY_KEY_REUSED	409	every	-	idempotency key spent within 24 hours, and its first result cannot be answered again (C10.4)
+IDEMPOTENCY_KEY_REUSED	409	every	-	idempotency key spent within 24 hours, and its first result cannot be answered again: another call, other arguments, or the object it produced no longer exists (C10.4)
 CLAIM_HELD	409	conditional	state,next	object held by someone else
-CLAIM_ABSENT	409	conditional	state,next	call needs a hold and none stands for the caller
+CLAIM_ABSENT	409	conditional	state,next	call needs a hold and none stands for the caller: nobody holds the object, or the caller's lease has ended, whatever receipt it presents
 RECEIPT_WRONG	409	conditional	state,next	a hold stands and the receipt presented is not the holder's
 DRAW_EMPTY	409	conditional	next	nothing to draw
 TRANSITION_REFUSED	409	conditional	state,next,waiting_for	transition refused by state
-ROLE_INSUFFICIENT	403	conditional	next	the caller holds a permission of the service, not the one the call declares, and not read permissions only
-SCOPE_READ_ONLY	403	every	-	the caller's permissions of the service are read permissions only, and the call declares another
-PROCESS_RULE_VIOLATED	403	conditional	next	a process rule of the instance refuses the caller at this step, the permission being held
-ACTOR_DELEGATED	403	conditional	-	the call is reserved for a person acting directly and comes from a delegated identity
-SCOPE_LOCKED	409	every	-	scope locked: it refuses every write the caller's permissions admit
+ROLE_INSUFFICIENT	403	conditional	next	the caller holds a permission of the service, not the one the call declares, and its permissions of the service are not read permissions only
+SCOPE_READ_ONLY	403	every	-	the caller's permissions of the service are read permissions only (<service>.<object>.read), and the call declares another
+PROCESS_RULE_VIOLATED	403	conditional	next	a process rule of the instance refuses the caller at this step, the permission being held (DEC-0054)
+ACTOR_DELEGATED	403	conditional	-	the call is reserved for a person acting directly and comes from a delegated identity (DEC-0053, C15.6)
+SCOPE_LOCKED	409	every	-	scope locked: it refuses every write the caller's permissions admit, decided after the permission
 PAGE_SIZE_REJECTED	400	every	offenders	page size outside 1 to 200
 CURSOR_FOREIGN	400	every	offenders	cursor of another query
 CURSOR_MALFORMED	400	every	offenders	cursor not readable

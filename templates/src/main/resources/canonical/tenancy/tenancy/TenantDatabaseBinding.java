@@ -50,9 +50,14 @@ public class TenantDatabaseBinding {
 
     /**
      * Bind the current tenant onto the active transaction. Idempotent per
-     * transaction; a second call is a no-op, and a second call with a
-     * DIFFERENT tenant is logged because it can only be a programming error —
-     * one transaction cannot honestly belong to two tenants.
+     * transaction: a second call with the same tenant is a no-op. A second
+     * call with a DIFFERENT tenant is refused: it is logged, because it can
+     * only be a programming error, and it throws an
+     * {@link IllegalStateException} without setting the GUC again, so the
+     * transaction keeps the tenant it was bound to first. One transaction
+     * cannot honestly belong to two tenants, and switching it halfway would
+     * let its later statements read and write under another tenant than its
+     * earlier ones.
      *
      * <p>Called from inside an open transaction boundary. Outside one there
      * is no envelope for {@code SET LOCAL} and the call returns quietly; the
@@ -72,9 +77,10 @@ public class TenantDatabaseBinding {
             return;
         }
         if (!alreadyBound.isEmpty()) {
-            TenancyLog.rebinding(
-                TenancyLog.TenantId.of(UUID.fromString(alreadyBound.iterator().next())),
-                TenancyLog.TenantId.of(current));
+            UUID bound = UUID.fromString(alreadyBound.iterator().next());
+            TenancyLog.rebinding(TenancyLog.TenantId.of(bound), TenancyLog.TenantId.of(current));
+            throw new IllegalStateException(
+                "tenant rebinding inside one transaction refused; the transaction keeps its first tenant");
         }
         em.createNativeQuery("SELECT set_config('app.tenant_id', :v, true)")
             .setParameter("v", tenant)

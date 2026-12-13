@@ -15,8 +15,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
@@ -25,8 +25,14 @@ import javax.xml.parsers.ParserConfigurationException;
 
 /**
  * The reports Surefire and Failsafe wrote for the probes of a build, one
- * {@code TEST-<class>.xml} per probe class, read from the report directories
- * of the build.
+ * {@code TEST-<class>.xml} per probe class and report directory, read from the
+ * report directories of the build.
+ *
+ * <p>Only a report of this build counts: one whose file was last written
+ * before the build began ({@code since}) was left by an earlier build and is
+ * no evidence that the probe ran now. Where several reports of this build
+ * stand for one probe, in several of the directories, every one of them is
+ * read, and the probe passes only where each of them passes.
  */
 final class ProbeReports {
 
@@ -42,7 +48,10 @@ final class ProbeReports {
         /** No test failed and at least one was skipped. */
         SKIPPED,
 
-        /** No report of the probe stands in any of the directories: it did not run. */
+        /**
+         * No report of the probe from this build stands in any of the
+         * directories: it did not run, whatever an earlier build left.
+         */
         NOT_RUN
     }
 
@@ -56,21 +65,59 @@ final class ProbeReports {
     }
 
     private final List<Path> directories;
+    private final Instant since;
 
-    ProbeReports(List<Path> directories) {
+    /**
+     * The reports in {@code directories} that were written at or after
+     * {@code since}, the moment the build began.
+     */
+    ProbeReports(List<Path> directories, Instant since) {
         this.directories = List.copyOf(directories);
+        this.since = since;
     }
 
-    /** The outcome of the probe of the fully qualified class name {@code className}. */
+    /**
+     * The outcome of the probe of the fully qualified class name {@code
+     * className}, from every report of it this build wrote: failed where one
+     * of them fails, skipped where none fails and one skips, passed only where
+     * every one passes.
+     */
     Outcome outcome(String className) {
-        Optional<Path> report = directories.stream()
+        List<Path> reports = directories.stream()
             .map(directory -> directory.resolve("TEST-" + className + ".xml"))
             .filter(Files::isRegularFile)
-            .findFirst();
-        if (report.isEmpty()) {
-            return new Outcome(Verdict.NOT_RUN, "no report under " + directories);
+            .toList();
+        List<Path> current = reports.stream().filter(this::ofThisBuild).toList();
+        if (current.isEmpty()) {
+            return new Outcome(Verdict.NOT_RUN, reports.isEmpty()
+                ? "no report under " + directories
+                : "no report of this build, only reports written before it began at " + since + ": " + reports);
         }
-        Element suite = parse(report.get()).getDocumentElement();
+        List<Outcome> outcomes = current.stream().map(ProbeReports::read).toList();
+        for (Verdict verdict : List.of(Verdict.FAILED, Verdict.SKIPPED)) {
+            for (int i = 0; i < outcomes.size(); i++) {
+                if (outcomes.get(i).verdict() == verdict) {
+                    return current.size() == 1 ? outcomes.get(i)
+                        : new Outcome(verdict, outcomes.get(i).detail() + " (" + current.get(i) + ", one of "
+                            + current.size() + " reports of the probe)");
+                }
+            }
+        }
+        return new Outcome(Verdict.PASSED, "");
+    }
+
+    /** Whether {@code report} was written by this build: not before it began. */
+    private boolean ofThisBuild(Path report) {
+        try {
+            return !Files.getLastModifiedTime(report).toInstant().isBefore(since);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** What one report says. */
+    private static Outcome read(Path report) {
+        Element suite = parse(report).getDocumentElement();
         int tests = count(suite, "tests");
         int failed = count(suite, "failures") + count(suite, "errors");
         int skipped = count(suite, "skipped");

@@ -15,6 +15,7 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +31,12 @@ import java.util.Locale;
  * drift probe reads it from. A copy that differs is overwritten; a copy that
  * is already the canonical source's is left as it is, so a second run writes
  * nothing. Nothing outside those paths is written, and nothing is deleted.
+ *
+ * <p>The paths are confined to the source root before anything is written:
+ * where an element of a copy's path below the source root is a symbolic link,
+ * or the real path of the copy's nearest existing element lies outside the
+ * real path of the source root, the tool refuses and writes no copy at all,
+ * so that no link in the tree of a service can turn a write outwards.
  *
  * <p>Run from the module directory of a service, through the test class path
  * on which the service's profile artefact puts this module:
@@ -109,6 +116,9 @@ public final class TemplateSync {
             throw new IllegalStateException("the source root " + sourceRoot.toAbsolutePath().normalize()
                 + " is no directory; run the tool from the module directory of the service");
         }
+        for (CanonicalSource source : sources.all()) {
+            confine(sourceRoot, copyPath(sourceRoot, name, source));
+        }
         List<Copy> copies = new ArrayList<>();
         for (CanonicalSource source : sources.all()) {
             Path target = copyPath(sourceRoot, name, source);
@@ -126,6 +136,53 @@ public final class TemplateSync {
             copies.add(new Copy(target, Outcome.WRITTEN));
         }
         return copies;
+    }
+
+    /**
+     * Refuses {@code target} where a write to it could leave {@code sourceRoot}:
+     * where an element of its path below the root, the file itself included,
+     * is a symbolic link, or where the real path of its nearest existing
+     * element lies outside the real path of the root. The root itself may be
+     * reached through a link; it is the measure.
+     */
+    static void confine(Path sourceRoot, Path target) {
+        Path root = sourceRoot.toAbsolutePath().normalize();
+        Path file = target.toAbsolutePath().normalize();
+        if (!file.startsWith(root)) {
+            throw new IllegalStateException("the copy " + file + " lies outside the source root " + root
+                + "; the tool writes nothing");
+        }
+        if (!Files.exists(root)) {
+            return;
+        }
+        Path realRoot;
+        try {
+            realRoot = root.toRealPath();
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot resolve the source root " + root, e);
+        }
+        Path existing = root;
+        for (Path element : root.relativize(file)) {
+            Path next = existing.resolve(element);
+            if (Files.isSymbolicLink(next)) {
+                throw new IllegalStateException("the path of the copy " + file + " runs through the symbolic link "
+                    + next + "; the tool writes nothing through a link and wrote no copy");
+            }
+            if (!Files.exists(next, LinkOption.NOFOLLOW_LINKS)) {
+                break;
+            }
+            existing = next;
+        }
+        Path realExisting;
+        try {
+            realExisting = existing.toRealPath();
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot resolve " + existing, e);
+        }
+        if (!realExisting.startsWith(realRoot)) {
+            throw new IllegalStateException("the copy " + file + " resolves to " + realExisting
+                + ", outside the source root " + realRoot + "; the tool wrote no copy");
+        }
     }
 
     /** Where the copy of {@code source} stands for {@code name} under {@code sourceRoot}. */

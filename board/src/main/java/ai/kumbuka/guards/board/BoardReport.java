@@ -17,8 +17,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -38,7 +41,8 @@ import java.util.Properties;
  * BoardReport --repository Kumbuka-ai/kumbuka-memory [--base &lt;module dir&gt;]
  *             [--profile src/test/resources/kumbuka-guards.yaml]
  *             [--reports target/surefire-reports,target/surefire-reports-packaged,target/failsafe-reports]
- *             [--out target/kumbuka-guards/board-entry.json] [--kit-version &lt;version&gt;] [--check]
+ *             [--out target/kumbuka-guards/board-entry.json] [--kit-version &lt;version&gt;]
+ *             [--since &lt;ISO-8601 instant&gt;] [--check]
  * </pre>
  *
  * <p>Relative paths are resolved against {@code --base}, by default the
@@ -50,6 +54,15 @@ import java.util.Properties;
  * the report gives. With {@code --check} the tool fails after writing the
  * entry where a bound probe is failing: a probe the profile binds and that
  * does not run is red.
+ *
+ * <p>A report counts only where this build wrote it. The build began, by
+ * default, when the Java process the tool runs in started: run as the
+ * README shows it, through {@code exec:java} inside the Maven process, that is
+ * the start of the build, before any test ran, and a report written earlier
+ * was left by an earlier build and is not read. {@code --since} names the
+ * moment instead, for a tool started apart from the build or a build in a
+ * process that outlives it. Where several reports of this build stand for one
+ * probe, each is read, and the probe passes only where every one passes.
  */
 public final class BoardReport {
 
@@ -79,8 +92,9 @@ public final class BoardReport {
         List<Path> reports = Arrays.stream(options.getOrDefault("reports", String.join(",", REPORTS)).split(","))
             .map(String::strip).filter(p -> !p.isEmpty()).map(base::resolve).toList();
         String kitVersion = options.containsKey("kit-version") ? options.get("kit-version") : kitVersion();
+        Instant since = options.containsKey("since") ? since(options.get("since")) : processStart();
         BoardEntry entry = entry(repository, kitVersion, profile, ProfileManifest.of(profile.profile()), reports,
-            System.out);
+            since, System.out);
         Path out = base.resolve(options.getOrDefault("out", OUT));
         write(entry, out);
         System.out.println("written " + out);
@@ -93,12 +107,13 @@ public final class BoardReport {
 
     /**
      * The entry of a build whose profile {@code profile} binds the probes of
-     * {@code manifest}, from the reports in {@code reports}; every bound
-     * probe's outcome is printed to {@code log}, one line each.
+     * {@code manifest}, from the reports in {@code reports} written at or
+     * after {@code since}, the moment the build began; every bound probe's
+     * outcome is printed to {@code log}, one line each.
      */
     public static BoardEntry entry(String repository, String kitVersion, GuardProfile profile,
-            ProfileManifest manifest, List<Path> reports, PrintStream log) {
-        ProbeReports read = new ProbeReports(reports);
+            ProfileManifest manifest, List<Path> reports, Instant since, PrintStream log) {
+        ProbeReports read = new ProbeReports(reports, since);
         List<String> failing = new ArrayList<>();
         List<BoardEntry.SkippedProbe> skipped = new ArrayList<>();
         for (ProfileManifest.Binding binding : manifest.bindings()) {
@@ -149,9 +164,23 @@ public final class BoardReport {
         }
     }
 
+    /** When the Java process this tool runs in started: through {@code exec:java}, the start of the build. */
+    static Instant processStart() {
+        return Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime());
+    }
+
+    private static Instant since(String value) {
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("--since names the moment the build began as an ISO-8601 instant, "
+                + "e.g. 2026-12-13T15:00:00Z; '" + value + "' is none");
+        }
+    }
+
     /** {@code --name value} pairs and the switch {@code --check}; anything else is refused. */
     static Map<String, String> options(String[] args) {
-        List<String> known = List.of("repository", "base", "profile", "reports", "out", "kit-version");
+        List<String> known = List.of("repository", "base", "profile", "reports", "out", "kit-version", "since");
         Map<String, String> options = new LinkedHashMap<>();
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];

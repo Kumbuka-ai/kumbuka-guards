@@ -23,8 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The canonical code table is the table of C8.7, row for row, and a table the
- * kit cannot read faithfully is refused as a defect of the kit.
+ * The canonical code table is the table of C8.7, row for row, its conditions
+ * in the contract's words, and a table the kit cannot read faithfully is
+ * refused as a defect of the kit.
  *
  * <p>The expectation below is written out from C8.7 of the contract at the
  * commit canonical/README.md names, in the contract's order; it is a second
@@ -71,12 +72,103 @@ class CanonicalCodeTableTest {
         C8_7.put("UNEXPECTED_FAILURE", 500);
     }
 
+    /**
+     * C8.7, code and condition, in the contract's order: the column Condition
+     * of the table, word for word, with the code marks of the Markdown left
+     * out.
+     */
+    private static final Map<String, String> C8_7_CONDITIONS = new LinkedHashMap<>();
+
+    static {
+        C8_7_CONDITIONS.put("PAYLOAD_MALFORMED",
+            "body not parseable or not an object");
+        C8_7_CONDITIONS.put("ADDRESS_MALFORMED",
+            "address not in the grammar");
+        C8_7_CONDITIONS.put("ADDRESS_TRUNCATED",
+            "write to an address without identifier");
+        C8_7_CONDITIONS.put("ARGUMENT_UNKNOWN",
+            "unknown argument, also inside fields");
+        C8_7_CONDITIONS.put("ARGUMENT_MISSING",
+            "mandatory argument missing");
+        C8_7_CONDITIONS.put("ARGUMENT_INVALID",
+            "value outside its declared form");
+        C8_7_CONDITIONS.put("HEADER_INVALID",
+            "Kumbuka-Surface with another value or more than once (C14.5)");
+        C8_7_CONDITIONS.put("VALUE_UNDECLARED",
+            "value not in the vocabulary of the scope");
+        C8_7_CONDITIONS.put("PREDICATE_UNKNOWN",
+            "filter on an undeclared field");
+        C8_7_CONDITIONS.put("SELECTOR_UNDECLARED",
+            "selector not declared in the scope");
+        C8_7_CONDITIONS.put("SELECTOR_WITHDRAWN",
+            "selector withdrawn");
+        C8_7_CONDITIONS.put("VERB_NOT_CARRIED",
+            "verb unknown or not carried at this address");
+        C8_7_CONDITIONS.put("CONFLICT_TOKEN_MISSING",
+            "conflict token missing");
+        C8_7_CONDITIONS.put("CONFLICT_TOKEN_STALE",
+            "conflict token stale");
+        C8_7_CONDITIONS.put("ADDRESS_OCCUPIED",
+            "address occupied on create");
+        C8_7_CONDITIONS.put("IDEMPOTENCY_KEY_REUSED",
+            "idempotency key spent within 24 hours, and its first result cannot be answered again: another "
+                + "call, other arguments, or the object it produced no longer exists (C10.4)");
+        C8_7_CONDITIONS.put("CLAIM_HELD",
+            "object held by someone else");
+        C8_7_CONDITIONS.put("CLAIM_ABSENT",
+            "call needs a hold and none stands for the caller: nobody holds the object, or the caller's lease"
+                + " has ended, whatever receipt it presents");
+        C8_7_CONDITIONS.put("RECEIPT_WRONG",
+            "a hold stands and the receipt presented is not the holder's");
+        C8_7_CONDITIONS.put("DRAW_EMPTY",
+            "nothing to draw");
+        C8_7_CONDITIONS.put("TRANSITION_REFUSED",
+            "transition refused by state");
+        C8_7_CONDITIONS.put("ROLE_INSUFFICIENT",
+            "the caller holds a permission of the service, not the one the call declares, and its permissions"
+                + " of the service are not read permissions only");
+        C8_7_CONDITIONS.put("SCOPE_READ_ONLY",
+            "the caller's permissions of the service are read permissions only (<service>.<object>.read), and"
+                + " the call declares another");
+        C8_7_CONDITIONS.put("PROCESS_RULE_VIOLATED",
+            "a process rule of the instance refuses the caller at this step, the permission being held "
+                + "(DEC-0054)");
+        C8_7_CONDITIONS.put("ACTOR_DELEGATED",
+            "the call is reserved for a person acting directly and comes from a delegated identity (DEC-0053,"
+                + " C15.6)");
+        C8_7_CONDITIONS.put("SCOPE_LOCKED",
+            "scope locked: it refuses every write the caller's permissions admit, decided after the "
+                + "permission");
+        C8_7_CONDITIONS.put("PAGE_SIZE_REJECTED",
+            "page size outside 1 to 200");
+        C8_7_CONDITIONS.put("CURSOR_FOREIGN",
+            "cursor of another query");
+        C8_7_CONDITIONS.put("CURSOR_MALFORMED",
+            "cursor not readable");
+        C8_7_CONDITIONS.put("SORT_UNDECLARED",
+            "sort field not declared");
+        C8_7_CONDITIONS.put("NOT_FOUND",
+            "absent, invisible or unroutable");
+        C8_7_CONDITIONS.put("UNEXPECTED_FAILURE",
+            "unanticipated failure");
+    }
+
     @Test
     void the_table_is_the_table_of_c8_7_in_its_order() {
         Map<String, Integer> read = new LinkedHashMap<>();
         CanonicalCodeTable.load().rows().forEach(row -> read.put(row.code(), row.status()));
 
         assertThat(read).containsExactlyEntriesOf(C8_7);
+    }
+
+    @Test
+    void every_condition_is_the_contract_s_wording() {
+        Map<String, String> read = new LinkedHashMap<>();
+        CanonicalCodeTable.load().rows().forEach(row -> read.put(row.code(), row.condition()));
+
+        assertThat(read)
+            .as("the column condition carries the wording of C8.7 for every row, as CanonicalCodeTable promises")
+            .containsExactlyEntriesOf(C8_7_CONDITIONS);
     }
 
     @Test

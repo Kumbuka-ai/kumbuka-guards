@@ -110,11 +110,11 @@ class TenantBindingEdgeCaseIT {
             attempt = rebinding.bindASecondTenant(second);
         }
 
-        assertThat(attempt.refusal()).as("the second tenant is refused")
+        assertThat(attempt.refusal())
+            .as("RED STATE, observed in the checks before the refusal: the binding took the second tenant without "
+                + "a refusal")
             .contains("tenant rebinding inside one transaction refused");
-        assertThat(attempt.settingAfterward())
-            .as("RED STATE, observed: before the refusal set_config ran again and the transaction read under "
-                + "the second tenant")
+        assertThat(attempt.settingAfterward()).as("PostgreSQL still holds the first tenant")
             .isEqualTo(first.toString());
         assertThat(setting.unbound()).as("and the binding still ends with its transaction").isNullOrEmpty();
     }
