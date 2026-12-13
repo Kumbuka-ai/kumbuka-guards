@@ -21,7 +21,7 @@
     <packaging>jar</packaging>
 
     <name>kumbuka-guards-board</name>
-    <description>The home of the conformance board: per repository, the pinned kit version and the probes that do not pass.</description>
+    <description>The conformance board: the entry a consuming build writes about itself, and the overview of many entries.</description>
 
     <dependencies>
         <dependency>
@@ -43,4 +43,25 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <!-- The kit's version, written into the artefact: the version a consuming build pins. -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <kumbuka.guards.version>${project.version}</kumbuka.guards.version>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
