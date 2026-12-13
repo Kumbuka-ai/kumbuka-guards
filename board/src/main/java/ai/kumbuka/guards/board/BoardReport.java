@@ -113,7 +113,10 @@ public final class BoardReport {
                     log.println("failed  " + binding.simpleName() + ": " + outcome.detail());
                     failing.add(binding.simpleName());
                 }
-                case NOT_RUN -> log.println("not run " + binding.simpleName() + ": " + outcome.detail());
+                case NOT_RUN -> {
+                    log.println("not run " + binding.simpleName() + ": " + outcome.detail());
+                    failing.add(binding.simpleName());
+                }
             }
         }
         return new BoardEntry(repository, kitVersion, profile.profile(), failing, skipped);
