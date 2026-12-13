@@ -1177,8 +1177,9 @@ order, neither weakening what is checked:
 
 ### What the review of the release showed
 
-The review of the release state 0.1.0 found seven defects, each mended with a
-test that was red before the mending and is green after it:
+The review of the release state 0.1.0 found seven defects, and the review of
+their mending an eighth, each mended with a test that was red before the
+mending and is green after it:
 
 - **An unbind out of order left the request's bindings on the thread.** Where
   the code of a request bound a second tenant over the request's and left it
@@ -1190,6 +1191,14 @@ test that was red before the mending and is green after it:
   identity rather than by tenant, so a handle whose binding ended with its
   request does not pop a binding of the same tenant that a later request made
   (`TenantRequestFilterTest`, `TenantBindingEdgeCaseTest`).
+- **A binding without its stored handle stayed on the thread.** The response
+  filter returned before emptying the thread where the request property that
+  holds the handle was absent -- removed by the request's code, or never
+  stored because storing it failed after the bind -- so the request's binding
+  stayed on the pooled thread. The response filter now empties the thread on
+  every path, closing a handle first where there is one, its failure still a
+  500; and the request filter empties the thread and rethrows where storing
+  the handle fails (`TenantRequestFilterTest`).
 - **A second tenant in one transaction switched the transaction.**
   `TenantDatabaseBinding` logged a second, different tenant and ran
   `set_config` again. It now logs it and refuses it with an

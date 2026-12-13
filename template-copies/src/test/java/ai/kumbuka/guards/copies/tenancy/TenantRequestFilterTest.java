@@ -137,6 +137,66 @@ class TenantRequestFilterTest {
         assertThat(context.current()).isEqualTo(resolved);
     }
 
+    /**
+     * The request binds its tenant, and the property that holds the handle is
+     * gone by the response -- removed by the request's code. The response
+     * filter has no handle to close and still leaves the thread without any
+     * binding: the configured resolver answers, not the request's tenant.
+     */
+    @Test
+    void a_response_whose_handle_property_is_gone_still_leaves_the_thread_without_a_binding() {
+        UUID resolved = UUID.fromString("00000000-0000-0000-0000-0000000000ff");
+        UUID requestTenant = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = () -> resolved;
+        TenantRequestFilter filter = filter(context, () -> requestTenant);
+        Map<String, Object> properties = new HashMap<>();
+        ContainerRequestContext request = request(properties);
+        filter.filter(request);
+        assertThat(context.current()).isEqualTo(requestTenant);
+        request.removeProperty(TenantRequestFilter.CONTEXT_HANDLE);
+
+        filter.filter(request, null);
+
+        assertThat(context.current())
+            .as("RED STATE, observed: without the handle the response filter returned before clearing the thread, "
+                + "and current() answered " + requestTenant + " for the next request on this pooled thread")
+            .isEqualTo(resolved);
+        assertThat(properties).isEmpty();
+    }
+
+    /**
+     * The request filter binds, and storing the handle fails. The failure
+     * stays the request's, and the binding does not outlive it: no response
+     * filter would find a handle to close.
+     */
+    @Test
+    void a_failure_to_store_the_handle_leaves_the_thread_without_a_binding() {
+        UUID resolved = UUID.fromString("00000000-0000-0000-0000-0000000000ff");
+        UUID requestTenant = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = () -> resolved;
+        TenantRequestFilter filter = filter(context, () -> requestTenant);
+        IllegalStateException refused = new IllegalStateException("property store refused");
+        ContainerRequestContext request = (ContainerRequestContext) Proxy.newProxyInstance(
+            TenantRequestFilterTest.class.getClassLoader(), new Class<?>[] {ContainerRequestContext.class},
+            (proxy, method, args) -> {
+                if (method.getName().equals("setProperty")) {
+                    throw refused;
+                }
+                throw new UnsupportedOperationException(method.getName());
+            });
+
+        assertThatThrownBy(() -> filter.filter(request))
+            .as("the failure to store the handle stays loud")
+            .isSameAs(refused);
+
+        assertThat(context.current())
+            .as("RED STATE, observed: the binding made before the failed store stayed on the thread, "
+                + "and current() answered " + requestTenant + " for the next request on this pooled thread")
+            .isEqualTo(resolved);
+    }
+
     @Test
     void the_configured_resolver_answers_the_tenant_the_start_check_judged() {
         ConfiguredTenantResolver resolver = new ConfiguredTenantResolver(
