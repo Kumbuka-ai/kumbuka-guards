@@ -1,0 +1,139 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.contract;
+
+import @@package@@.DatabaseResource;
+import @@package@@.WithoutRealm;
+import @@package@@.platform.CallerPermissions;
+import @@package@@.surface.RefusalCode;
+import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
+import io.quarkus.test.security.TestSecurity;
+import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The marked test of C8.8: every code of the catalogue is raised on the wire,
+ * each with the marked value {@link #MARK} in what the call sends, and no
+ * answer gives the value back (DEC-0043 R18). Against the running service and
+ * PostgreSQL under the real roles (C22.3); the callers are carried by
+ * {@code @TestSecurity}, with the permission check of the service.
+ */
+@QuarkusTest
+@WithTestResource(DatabaseResource.class)
+@TestProfile(WithoutRealm.class)
+class RefusalMarkIT {
+
+    static final String MARK = "marked7f3a";
+
+    private static final String WRITER = "mark-writer";
+    private static final String READER = "mark-reader";
+    private static final String VISIBLE = "mark-notes";
+    private static final String LOCKED = "mark-locked";
+    private static final String NOTES = "/api/" + VISIBLE + "/note";
+
+    @BeforeAll
+    static void layDownTheScopes() {
+        String tenant = DatabaseResource.TENANT;
+        DatabaseResource.execute(
+            "INSERT INTO @@service@@.scope_directory (id, tenant_id, slug, locked) VALUES "
+                + "('5a1c3e5f-7a9b-4c1d-8e2f-4a6c8e0a2c4e', '" + tenant + "', '" + VISIBLE + "', false), "
+                + "('7c3e5a7b-9c1d-4e3f-8a4b-6c8e0a2c4e6a', '" + tenant + "', '" + LOCKED + "', true) "
+                + "ON CONFLICT DO NOTHING",
+            "INSERT INTO @@service@@.scope_access (tenant_id, slug, subject, role) VALUES "
+                + "('" + tenant + "', '" + VISIBLE + "', '" + WRITER + "', 'owner'), "
+                + "('" + tenant + "', '" + VISIBLE + "', '" + READER + "', '@@service@@-reader'), "
+                + "('" + tenant + "', '" + LOCKED + "', '" + WRITER + "', 'owner') "
+                + "ON CONFLICT DO NOTHING");
+    }
+
+    @Test
+    @TestSecurity(user = WRITER, augmentors = CallerPermissions.class)
+    void no_refusal_of_the_writer_gives_the_marked_value_back() {
+        String note = created("a note", null);
+        created("first", "mark-key");
+
+        refused(RefusalCode.PAYLOAD_MALFORMED, json().body("{" + MARK).post(NOTES));
+        refused(RefusalCode.ADDRESS_MALFORMED, given().get(NOTES + "/" + MARK));
+        refused(RefusalCode.ADDRESS_TRUNCATED, json().body("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
+            + "\"params\":{\"name\":\"@@service@@_update\",\"arguments\":{\"address\":\"@@service@@://" + VISIBLE
+            + "/note\",\"fields\":{\"title\":\"" + MARK + "\"}}}}").post("/mcp"));
+        refused(RefusalCode.ARGUMENT_UNKNOWN, given().queryParam(MARK, "1").get(NOTES));
+        refused(RefusalCode.ARGUMENT_MISSING, json().body(fields("\"body\":\"" + MARK + "\"")).post(NOTES));
+        refused(RefusalCode.ARGUMENT_INVALID, json().body(fields("\"title\":\"" + MARK + "\",\"body\":7")).post(NOTES));
+        refused(RefusalCode.HEADER_INVALID, given().header("Kumbuka-Surface", MARK).get(NOTES));
+        refused(RefusalCode.VERB_NOT_CARRIED, json().body(MARK).put(note));
+        refused(RefusalCode.CONFLICT_TOKEN_MISSING, json().body(fields("\"title\":\"" + MARK + "\"")).patch(note));
+        refused(RefusalCode.CONFLICT_TOKEN_STALE, json().header("If-Match", "\"" + MARK + "\"")
+            .body(fields("\"title\":\"another\"")).patch(note));
+        refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, json().header("Idempotency-Key", "mark-key")
+            .body(fields("\"title\":\"" + MARK + "\"")).post(NOTES));
+        refused(RefusalCode.SCOPE_LOCKED, json().body(fields("\"title\":\"" + MARK + "\""))
+            .post("/api/" + LOCKED + "/note"));
+        refused(RefusalCode.PAGE_SIZE_REJECTED, given().queryParam("page_size", MARK).get(NOTES));
+        String cursor = given().queryParam("page_size", 1).get(NOTES).jsonPath().getString("next_cursor");
+        assertThat(cursor).as("a listing of two notes, one a page, hands out a cursor").isNotBlank();
+        refused(RefusalCode.CURSOR_FOREIGN, given().header("Kumbuka-Request-Id", MARK).queryParam("after", cursor)
+            .get("/api/" + LOCKED + "/note"));
+        refused(RefusalCode.CURSOR_MALFORMED, given().queryParam("after", MARK).get(NOTES));
+        refused(RefusalCode.SORT_UNDECLARED, given().queryParam("sort", MARK).get(NOTES));
+        refused(RefusalCode.NOT_FOUND, given().get("/api/" + MARK + "/note/1"));
+        DatabaseResource.execute("REVOKE SELECT ON @@service@@.note FROM kumbuka_@@service@@");
+        try {
+            refused(RefusalCode.UNEXPECTED_FAILURE, given().header("Kumbuka-Request-Id", MARK).get(note));
+        } finally {
+            DatabaseResource.execute("GRANT SELECT ON @@service@@.note TO kumbuka_@@service@@");
+        }
+    }
+
+    @Test
+    @TestSecurity(user = READER, augmentors = CallerPermissions.class)
+    void no_refusal_of_the_reader_gives_the_marked_value_back() {
+        refused(RefusalCode.SCOPE_READ_ONLY, json().body(fields("\"title\":\"" + MARK + "\"")).post(NOTES));
+    }
+
+    /** Lays down a note as the writer, and answers its REST path. */
+    private static String created(String title, String idempotencyKey) {
+        RequestSpecification request = json().body(fields("\"title\":\"" + title + "\""));
+        if (idempotencyKey != null) {
+            request = request.header("Idempotency-Key", idempotencyKey);
+        }
+        Response answer = request.post(NOTES);
+        assertThat(answer.statusCode()).as(answer.asString()).isEqualTo(201);
+        String address = answer.jsonPath().getString("address");
+        return "/api/" + address.substring(address.indexOf("://") + 3);
+    }
+
+    /** That {@code answer} is the refusal {@code code}, on its surface, and gives the marked value back nowhere. */
+    private static void refused(RefusalCode code, Response answer) {
+        String body = answer.asString();
+        if (body.contains("\"jsonrpc\"")) {
+            assertThat(answer.jsonPath().getBoolean("result.isError")).as(body).isTrue();
+            assertThat(answer.jsonPath().getString("result.structuredContent.reason")).as(body).isEqualTo(code.name());
+        } else {
+            assertThat(answer.statusCode()).as(body).isEqualTo(code.status());
+            assertThat(answer.jsonPath().getString("reason")).as(body).isEqualTo(code.name());
+        }
+        assertThat(body).as("the answer to %s", code).doesNotContain(MARK);
+        assertThat(answer.headers().toString()).as("the headers of the answer to %s", code).doesNotContain(MARK);
+    }
+
+    private static RequestSpecification json() {
+        return given().contentType("application/json");
+    }
+
+    private static String fields(String members) {
+        return "{\"fields\":{" + members + "}}";
+    }
+}

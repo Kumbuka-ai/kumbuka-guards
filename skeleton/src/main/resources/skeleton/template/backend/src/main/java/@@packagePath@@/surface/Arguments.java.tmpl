@@ -1,0 +1,40 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.surface;
+
+import @@package@@.domain.PageRequest;
+import @@package@@.domain.SortKey;
+
+import java.util.Optional;
+
+/**
+ * The arguments of a call, closed against the declaration and in their
+ * declared form: what the adapters hand the verb surface once the form checks
+ * have passed (C1.2).
+ *
+ * @param scope          the slug of the scope the call addresses
+ * @param address        the address of the object, for a call on one
+ * @param title          the title, where the call sends one
+ * @param body           the body, where the call sends one
+ * @param idempotencyKey the idempotency key, where the call sends one (C10.4)
+ * @param conflictToken  the conflict token, where the call sends one (C10.3)
+ * @param page           the page asked for, for a listing
+ */
+public record Arguments(String scope, Optional<AddressParser.Address> address, Optional<String> title,
+                        Optional<String> body, Optional<String> idempotencyKey, Optional<String> conflictToken,
+                        PageRequest page) {
+
+    /** The page of a call that lists nothing. */
+    public static final PageRequest FIRST_PAGE =
+        new PageRequest(PageRequest.DEFAULT_SIZE, SortKey.CREATED_AT, false, Optional.empty());
+
+    /** The identifier of the object the call addresses. */
+    public long id() {
+        return address.orElseThrow(() -> new IllegalStateException("the call addresses no object")).id();
+    }
+}

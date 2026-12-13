@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+    SPDX-License-Identifier: AGPL-3.0-only
+    This file is part of Kumbuka and is licensed under the GNU Affero
+    General Public License v3.0 only. See the LICENSE file in the
+    repository root for the full licence text.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.kumbuka</groupId>
+        <artifactId>kumbuka-guards-parent</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>kumbuka-guards-skeleton-proof</artifactId>
+    <packaging>jar</packaging>
+
+    <name>kumbuka-guards-skeleton-proof</name>
+    <description>Writes a service from the skeleton in every build and builds it as a service builds. Never published.</description>
+
+    <!--
+        NEVER PUBLISHED. The proof that the skeleton is the green start of a
+        service: in every build of the kit, the generator of the module skeleton
+        writes the service `sample` (base package ai.kumbuka.sample) into
+        target/it/sample, and the maven-invoker-plugin builds it as its own Maven
+        project, with `mvn verify` in target/it/sample/backend, against the
+        artefacts of this build of the kit.
+
+        WHY THE INVOKER. The generated tree is a repository of its own, with its
+        own POM: the POM is part of what is proven (the kit pinned in test scope at
+        the version of this build, the executions of Surefire, Failsafe and the
+        board entry), and only a separate build reads it as a service's build does.
+        Generated sources compiled in this reactor would prove the classes and not
+        the build. invoker:install puts the artefacts of this reactor that the
+        generated build pins (kumbuka-guards-service and what it brings) into the
+        repository target/it-repo; every other artefact is read from the local
+        repository of this build, which the invoked build takes as the tail of its
+        own (maven.repo.local.tail), so that nothing is fetched twice.
+
+        THE STEPS, in the phases of this module:
+          pre-integration-test   ProofSetup writes the tree and the goals of the
+                                 invoked build; invoker:install fills target/it-repo
+          integration-test       invoker:run builds target/it/sample/backend, its log
+                                 streamed into this build's log and kept in build.log
+          post-integration-test  GeneratedSkeletonTest reads what the invoked build
+                                 wrote: the reports of its probes and its board entry
+          verify                 invoker:verify fails the build where it failed
+
+        Where Docker is reachable (the CI of the kit on apollo), the invoked
+        build runs everything: the service's own integration tests, every
+        black-box probe against an image built from the generated tree (a test
+        image of this build, never published), the probes of the declaration and
+        the board entry, which fails that build where a probe the profile binds
+        did not pass. Where it is not, ProofSetup gives the invoked build
+        -DskipITs, and the static probes and the probe of the packaged program run
+        alone; GeneratedSkeletonTest then reports the half that needs Docker as
+        skipped, never as passed.
+    -->
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-skeleton</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- What the generated build pins; invoker:install takes it and what it brings from this reactor. -->
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-service</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>**/GeneratedSkeletonTest.java</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <!-- Reads what the invoked build wrote, after it ran. -->
+                    <execution>
+                        <id>skeleton-proof-report</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/GeneratedSkeletonTest.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
+                            <systemPropertyVariables>
+                                <kumbuka.guards.skeleton.proof>${project.build.directory}/it</kumbuka.guards.skeleton.proof>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>skeleton-proof-setup</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>ai.kumbuka.guards.skeletonproof.ProofSetup</mainClass>
+                            <classpathScope>test</classpathScope>
+                            <arguments>
+                                <argument>${project.build.directory}/it</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-invoker-plugin</artifactId>
+                <version>${invoker-plugin.version}</version>
+                <configuration>
+                    <localRepositoryPath>${project.build.directory}/it-repo</localRepositoryPath>
+                    <projectsDirectory>${project.build.directory}/it</projectsDirectory>
+                    <pomIncludes>
+                        <pomInclude>sample/backend/pom.xml</pomInclude>
+                    </pomIncludes>
+                    <streamLogs>true</streamLogs>
+                    <properties>
+                        <maven.repo.local.tail>${settings.localRepository}</maven.repo.local.tail>
+                    </properties>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>skeleton-proof-install</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>install</goal>
+                        </goals>
+                        <configuration>
+                            <!-- The kit reaches the generated build in test scope, as it reaches a service. -->
+                            <scope>test</scope>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>skeleton-proof-build</id>
+                        <phase>integration-test</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>skeleton-proof-verify</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-deploy-plugin</artifactId>
+                <version>${deploy-plugin.version}</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

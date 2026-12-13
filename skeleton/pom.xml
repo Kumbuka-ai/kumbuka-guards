@@ -21,6 +21,52 @@
     <packaging>jar</packaging>
 
     <name>kumbuka-guards-skeleton</name>
-    <description>The home of the skeleton of a new service, with the complete guard set in place.</description>
+    <description>The skeleton of a new service, with the complete guard set in place, and the tool that writes it.</description>
 
+    <!--
+        The template of a service repository under src/main/resources/skeleton/template,
+        every file with the suffix .tmpl and the placeholders of SkeletonGenerator,
+        and the generator, which writes the tree for a service name and a base
+        package and the copies of the canonical sources through TemplateSync.
+
+        Only skeleton/versions.properties is filtered: it carries the versions of
+        this build of the kit, which the generated build pins. The template is
+        copied byte for byte, so the ${...} of the generated POM stay as written.
+    -->
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-templates</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>skeleton/versions.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>skeleton/versions.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
+    </build>
 </project>

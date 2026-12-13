@@ -1,0 +1,222 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.surface;
+
+import @@package@@.domain.PageRequest;
+import @@package@@.domain.SortKey;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The declaration of the service (C5.3, C5.4, C5.5, C5.8): the document
+ * {@code GET /api/declaration} serves, built once from the verbs and the texts
+ * of the bundles, the one answer built as a canonical map, because its version
+ * is a hash over its canonical form (C7.1). The tool list is generated from it
+ * (C4.2). EXAMPLE: the calls of the notes; a new service declares its own.
+ */
+@ApplicationScoped
+public class SurfaceDeclaration {
+
+    /** The one shape of every declaration (C5.5). */
+    public static final String SHAPE_VERSION = "3";
+
+    /** The budget of a description (C5.6). */
+    public static final int DESCRIPTION_BUDGET = 500;
+
+    private final ToolDescriptions tools;
+    private final ArgumentDescriptions arguments;
+    private final ValueDescriptions values;
+    private final RefusalTexts refusals;
+    private volatile Map<String, Object> document;
+
+    public SurfaceDeclaration(ToolDescriptions tools, ArgumentDescriptions arguments, ValueDescriptions values,
+                              RefusalTexts refusals) {
+        this.tools = tools;
+        this.arguments = arguments;
+        this.values = values;
+        this.refusals = refusals;
+    }
+
+    /** The declaration, as the route serves it: a map of maps, lists and values, in its order. */
+    public Map<String, Object> document() {
+        Map<String, Object> built = document;
+        if (built == null) {
+            built = build();
+            document = built;
+        }
+        return built;
+    }
+
+    /** The version of the declaration, {@code sha256:} and the hex digest of its canonical form. */
+    public String version() {
+        return (String) document().get("version");
+    }
+
+    /** The declaration as JSON text, as the route serves it. */
+    public String text() {
+        try {
+            return new ObjectMapper().writeValueAsString(document());
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("the declaration cannot be written as JSON", e);
+        }
+    }
+
+    /** The description of the {@code fields} of a call, as the tool schema names it. */
+    public String fieldsDescription() {
+        return arguments.fields();
+    }
+
+    private Map<String, Object> build() {
+        List<RefusalCode> common = List.of(RefusalCode.ARGUMENT_UNKNOWN, RefusalCode.ARGUMENT_MISSING,
+            RefusalCode.ARGUMENT_INVALID, RefusalCode.ADDRESS_MALFORMED, RefusalCode.NOT_FOUND,
+            RefusalCode.UNEXPECTED_FAILURE);
+        List<RefusalCode> writes = List.of(RefusalCode.SCOPE_READ_ONLY, RefusalCode.SCOPE_LOCKED);
+        Map<String, Object> declaration = new LinkedHashMap<>();
+        declaration.put("shape_version", SHAPE_VERSION);
+        declaration.put("service", Verb.SERVICE);
+        declaration.put("scheme", Verb.SERVICE);
+        declaration.put("address_form", AddressParser.FORM);
+        List<String> effects = new ArrayList<>();
+        for (Verb verb : Verb.values()) {
+            if (!effects.contains(verb.effectClass())) {
+                effects.add(verb.effectClass());
+            }
+        }
+        declaration.put("effect_classes", effects);
+        declaration.put("rule_carrying", List.of());
+        declaration.put("calls", List.of(
+            call(Verb.CREATE, tools.create(), "object", List.of(
+                argument("scope", "string", true, arguments.scope()),
+                selector(true, arguments.selector()),
+                argument("idempotency_key", "string", false, arguments.idempotencyKey()),
+                field("title", true, arguments.title()),
+                field("body", false, arguments.body())),
+                codes(common, writes, RefusalCode.IDEMPOTENCY_KEY_REUSED)),
+            call(Verb.READ, tools.read(), "object", List.of(
+                argument("address", "string", true, arguments.address())),
+                codes(common, List.of())),
+            call(Verb.UPDATE, tools.update(), "object", List.of(
+                argument("address", "string", true, arguments.address()),
+                argument("conflict_token", "string", false, arguments.conflictToken()),
+                field("title", false, arguments.titleChange()),
+                field("body", false, arguments.bodyChange())),
+                codes(common, writes, RefusalCode.ADDRESS_TRUNCATED, RefusalCode.CONFLICT_TOKEN_MISSING,
+                    RefusalCode.CONFLICT_TOKEN_STALE)),
+            call(Verb.QUERY, tools.query(), "page", List.of(
+                argument("scope", "string", true, arguments.scope()),
+                selector(false, arguments.selectorFilter()),
+                pageSize(),
+                argument("after", "string", false, arguments.after()),
+                fixed(argument("sort", "string", false, arguments.sort()), SortKey.CREATED_AT.value(),
+                    List.of(SortKey.CREATED_AT.value()), List.of(values.sortCreatedAt())),
+                fixed(argument("direction", "string", false, arguments.direction()), PageRequest.ASCENDING,
+                    List.of(PageRequest.ASCENDING, PageRequest.DESCENDING),
+                    List.of(values.directionAscending(), values.directionDescending()))),
+                codes(common, List.of(), RefusalCode.PAGE_SIZE_REJECTED, RefusalCode.CURSOR_FOREIGN,
+                    RefusalCode.CURSOR_MALFORMED, RefusalCode.SORT_UNDECLARED)),
+            call(Verb.WITHDRAW, tools.withdraw(), "object", List.of(
+                argument("address", "string", true, arguments.address()),
+                argument("conflict_token", "string", false, arguments.conflictToken())),
+                codes(common, writes, RefusalCode.ADDRESS_TRUNCATED, RefusalCode.CONFLICT_TOKEN_MISSING,
+                    RefusalCode.CONFLICT_TOKEN_STALE))));
+        List<Map<String, Object>> reasons = new ArrayList<>();
+        for (RefusalCode code : RefusalCode.values()) {
+            Map<String, Object> reason = new LinkedHashMap<>();
+            reason.put("reason", code.name());
+            reason.put("message_pattern", refusals.message(code));
+            Map<String, Object> message = new LinkedHashMap<>();
+            message.put("key", RefusalTexts.key(code));
+            message.put("template", refusals.message(code));
+            reason.put("messages", List.of(message));
+            reason.put("remedy", refusals.remedy(code));
+            reasons.add(reason);
+        }
+        declaration.put("reasons", reasons);
+        Map<String, Object> versioned = new LinkedHashMap<>();
+        versioned.put("version", CanonicalJson.version(declaration));
+        versioned.putAll(declaration);
+        return versioned;
+    }
+
+    private static List<String> codes(List<RefusalCode> common, List<RefusalCode> writes, RefusalCode... more) {
+        List<String> codes = new ArrayList<>();
+        common.forEach(code -> codes.add(code.name()));
+        writes.forEach(code -> codes.add(code.name()));
+        for (RefusalCode code : more) {
+            codes.add(code.name());
+        }
+        return codes;
+    }
+
+    private static Map<String, Object> call(Verb verb, String description, String shape,
+                                            List<Map<String, Object>> arguments, List<String> refusals) {
+        Map<String, Object> call = new LinkedHashMap<>();
+        call.put("identity", verb.tool());
+        call.put("call", verb.tool());
+        call.put("rest_name", verb.rest());
+        call.put("effect_class", verb.effectClass());
+        call.put("description", description);
+        call.put("arguments", arguments);
+        call.put("answer", Map.of("shape", shape));
+        call.put("refusals", refusals);
+        return call;
+    }
+
+    private static Map<String, Object> argument(String name, String type, boolean required, String description) {
+        Map<String, Object> argument = new LinkedHashMap<>();
+        argument.put("name", name);
+        argument.put("type", type);
+        argument.put("required", required);
+        argument.put("placement", "TOP");
+        argument.put("description", description);
+        return argument;
+    }
+
+    private static Map<String, Object> field(String name, boolean required, String description) {
+        Map<String, Object> argument = argument(name, "string", required, description);
+        argument.put("placement", "FIELDS");
+        return argument;
+    }
+
+    private Map<String, Object> selector(boolean required, String description) {
+        return fixed(argument("selector", "string", required, description), null, List.of(AddressParser.SELECTOR),
+            List.of(values.selectorNote()));
+    }
+
+    private static Map<String, Object> fixed(Map<String, Object> argument, String fallback, List<String> values,
+                                             List<String> descriptions) {
+        if (fallback != null) {
+            argument.put("default", fallback);
+        }
+        argument.put("values", values);
+        List<Map<String, Object>> described = new ArrayList<>();
+        for (int i = 0; i < values.size(); i++) {
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("value", values.get(i));
+            value.put("description", descriptions.get(i));
+            described.add(value);
+        }
+        argument.put("value_descriptions", described);
+        return argument;
+    }
+
+    private Map<String, Object> pageSize() {
+        Map<String, Object> argument = argument("page_size", "integer", false, arguments.pageSize(
+            Bound.of(1), Bound.of(PageRequest.MAXIMUM_SIZE), Bound.of(PageRequest.DEFAULT_SIZE)));
+        argument.put("default", PageRequest.DEFAULT_SIZE);
+        argument.put("minimum", 1);
+        argument.put("maximum", PageRequest.MAXIMUM_SIZE);
+        return argument;
+    }
+}

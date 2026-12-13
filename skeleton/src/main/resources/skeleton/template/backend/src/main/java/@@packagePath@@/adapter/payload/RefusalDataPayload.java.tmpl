@@ -1,0 +1,46 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.adapter.payload;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The members of {@code data} of a refusal, each with its one meaning (C8.7);
+ * a member without a value is absent, and a refusal carries no member outside
+ * the shared list.
+ *
+ * @param attempted     the call, as the caller's surface names it; absent before the route stands
+ * @param offenders     the declared names of the arguments the refusal concerns; absent where it names none
+ * @param accepts       what the call or the address accepts; absent where it names nothing
+ * @param address       the address of the object of a stale conflict token; absent otherwise
+ * @param conflictToken the current conflict token of that object; absent otherwise
+ * @param fields        the current fields of that object; absent otherwise
+ * @param service       the service of that object; absent otherwise
+ * @param next          the calls open to the caller on that object; absent otherwise
+ * @param reference     the reference of an unexpected failure; absent otherwise
+ */
+public record RefusalDataPayload(@JsonProperty("attempted") @Nullable String attempted,
+                                 @JsonProperty("offenders") @Nullable List<String> offenders,
+                                 @JsonProperty("accepts") @Nullable List<String> accepts,
+                                 @JsonProperty("address") @Nullable String address,
+                                 @JsonProperty("conflict_token") @Nullable String conflictToken,
+                                 @JsonProperty("fields") @Nullable Map<String, Object> fields,
+                                 @JsonProperty("service") @Nullable String service,
+                                 @JsonProperty("next") @Nullable List<StepPayload> next,
+                                 @JsonProperty("reference") @Nullable String reference) {
+
+    /** Whether no member carries a value. */
+    boolean empty() {
+        return attempted == null && offenders == null && accepts == null && address == null && conflictToken == null
+            && fields == null && service == null && next == null && reference == null;
+    }
+}

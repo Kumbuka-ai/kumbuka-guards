@@ -1,0 +1,87 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.domain;
+
+import @@package@@.tenancy.StringUuidConverter;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.TenantId;
+import org.jspecify.annotations.Nullable;
+
+import java.time.Instant;
+
+/**
+ * A spent idempotency key: the caller's key, the fingerprint of the call it
+ * came with, and the object that call produced (C10.4). Held 24 hours.
+ */
+@Entity
+@Table(name = "idempotency_key")
+public class IdempotencyKey {
+
+    /** How long a key is held. */
+    public static final java.time.Duration HELD = java.time.Duration.ofHours(24);
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private @Nullable Long id;
+
+    @TenantId
+    @Convert(converter = StringUuidConverter.class)
+    @Column(name = "tenant_id", nullable = false, updatable = false)
+    private @Nullable String tenantId;
+
+    @Column(name = "caller", nullable = false, updatable = false)
+    private String caller;
+
+    @Column(name = "key", nullable = false, updatable = false)
+    private String key;
+
+    @Column(name = "fingerprint", nullable = false, updatable = false)
+    private String fingerprint;
+
+    @Column(name = "scope", nullable = false, updatable = false)
+    private String scope;
+
+    @Column(name = "object_id", nullable = false, updatable = false)
+    private long objectId;
+
+    @Column(name = "first_seen_at", nullable = false, updatable = false)
+    private Instant firstSeenAt;
+
+    /** For the ORM. */
+    protected IdempotencyKey() {
+        this("", "", "", "", 0, Instant.EPOCH);
+    }
+
+    IdempotencyKey(String caller, String key, String fingerprint, String scope, long objectId, Instant firstSeenAt) {
+        this.caller = caller;
+        this.key = key;
+        this.fingerprint = fingerprint;
+        this.scope = scope;
+        this.objectId = objectId;
+        this.firstSeenAt = firstSeenAt;
+    }
+
+    public String fingerprint() {
+        return fingerprint;
+    }
+
+    public String scope() {
+        return scope;
+    }
+
+    public long objectId() {
+        return objectId;
+    }
+}

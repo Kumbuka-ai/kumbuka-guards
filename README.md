@@ -36,6 +36,7 @@ repository root for the full licence text.
 - [What it contains](#what-it-contains)
 - [What it does not contain](#what-it-does-not-contain)
 - [How a service uses it](#how-a-service-uses-it)
+- [How a new service starts: the skeleton](#how-a-new-service-starts-the-skeleton)
 - [How a guard enters the kit](#how-a-guard-enters-the-kit)
 - [The catalogue, the profiles and the board](#the-catalogue-the-profiles-and-the-board)
 - [Still to come](#still-to-come)
@@ -65,7 +66,7 @@ pins, run green against it.
 | **Guards of the kit itself** | That a service copies no probe of the kit into its tree (ADR-0027 C11), and that the kit reaches it in test scope alone and stays out of its packaged program (ADR-0027 C9). |
 | **Catalogue** | Every rule of the service contract with where the kit stands on it -- probed, partly probed, to be built, kept by the service --, the probes that check it and the probes planned: [CATALOGUE.md](CATALOGUE.md), generated from the data the kit carries. |
 | **Profiles** | `service` for the domain services, `router` for the platform router, `edition` for the enterprise edition repositories: each a manifest of the probes it binds. |
-| **Service skeleton** | The starting point of a new service, with the complete guard set in place. |
+| **Service skeleton** | The starting point of a new service: a repository tree with the complete guard set in place, written by a tool from a service name and a base package, and green against every probe of the profile `service` from its first build. |
 | **Conformance board** | The entry each consuming build writes about itself -- the pinned kit version, the profile, the probes that do not pass --, and the tool that gathers the entries of many repositories into one overview. |
 
 The parts are Maven modules under the group `ai.kumbuka`:
@@ -82,7 +83,8 @@ The parts are Maven modules under the group `ai.kumbuka`:
 | `kumbuka-guards-template-copies` | The canonical sources compiled as the copies of a fixture service, written by the sync tool in the build, and the unit tests of the template classes. Built in this repository, **never published**. |
 | `kumbuka-guards-adoption` | A small service that takes the kit in as a service does, and proves that Surefire finds and runs every static probe and Failsafe every black-box probe. Built in this repository, **never published**. |
 | `kumbuka-guards-board` | The conformance board: `BoardReport`, which writes a build's entry, and `BoardOverview`, which gathers entries into an overview. |
-| `kumbuka-guards-skeleton` | The service skeleton. |
+| `kumbuka-guards-skeleton` | The service skeleton: the template of a service repository and `SkeletonGenerator`, which writes it for a service name and a base package, with the copies of the canonical sources written by `TemplateSync`. |
+| `kumbuka-guards-skeleton-proof` | Writes the service `sample` from the skeleton in every build and builds it as its own Maven project, against the artefacts of the build, with every probe of the profile `service`. Built in this repository, **never published**. |
 | `kumbuka-guards-service` | Profile artefact for a domain service: core, static, probes, templates, board. |
 | `kumbuka-guards-router` | Profile artefact for the platform router: core, static, probes, board. |
 | `kumbuka-guards-edition` | Profile artefact for an enterprise edition repository: core, static, probes, board. |
@@ -631,6 +633,71 @@ probe of the artefact run green against its image, and nothing else of the
 artefact run at all. Its classes are no runnable application, so its image
 runs the sound service of the module `fixture-service`.
 
+## How a new service starts: the skeleton
+
+**A new service is written from the skeleton, not copied from another
+service.** The module `skeleton` holds the template of a service repository
+and the tool that writes it, `ai.kumbuka.guards.skeleton.SkeletonGenerator`,
+which needs no network:
+
+```
+mvn -f skeleton/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+    -Dexec.mainClass=ai.kumbuka.guards.skeleton.SkeletonGenerator \
+    -Dexec.args="--service sample --base-package ai.kumbuka.sample --target ../kumbuka-sample"
+```
+
+run from a checkout of the kit at the version the service is to pin, after
+`mvn install` of it. The service name is one word of lower-case letters (it
+names the tools `<service>_<verb>`, the schema, the roles and the variables
+`<SERVICE>_*`), the base package lies under `ai.kumbuka.`, and the target
+directory is new or empty: the tool overwrites nothing. `--artifact-id` sets
+the artefact and the repository the board entry names, `kumbuka-<service>` by
+default. The tool writes:
+
+- `backend/pom.xml`, which pins `kumbuka-guards-service` in test scope at the
+  version of the kit that wrote it and runs every probe in the executions of
+  "How a service uses it", the board entry with `--check` after them;
+- the guard profile and the probe fixture, with only the departures every
+  service of this form declares, each with its reason;
+- the packages of C2.1 with the classes C2.4 asks of every service, the log
+  facade, the message bundles, a first additive migration, and the service's
+  own tests (the counter-probe of its catalogue, the marked test of C8.8 and
+  the test that writes the declaration the declaration probes read);
+- the copies of the canonical sources, written by `TemplateSync`, never by
+  hand.
+
+**What a new service replaces.** The note is an example, marked `EXAMPLE`
+wherever it stands: the entity `Note`, its view, its repository, the domain
+service `NoteService` with its permissions, the verbs of `Verb` and
+`VerbSurface`, the routes of `NoteResource`, the declaration in
+`SurfaceDeclaration`, the texts under `messages/`, the table of
+`V1__create_notes.sql`, the calls of the probe fixture and the permission
+catalogue of the profile. A service replaces them by its own kind of object
+before its first release, and keeps the form; `mvn verify` says where it
+departs. The scope directory of the skeleton (`scope_directory`,
+`scope_access`) stands in for the platform's read contract, and
+`domain.ScopePermission` with `platform.CallerPermissions` for the permission
+check of the platform's security library, which the skeleton cannot reach
+without the organisation's package registry; a service bound to the platform
+replaces both.
+
+**No probe is ever copied.** The tree holds no probe of the kit, under any
+name: Surefire and Failsafe find the probes in the artefacts, and
+`CopiedProbeProbe` runs in the written service like every other probe. A
+departure is a declared entry in the profile with its reason, never a changed
+probe (ADR-0027 C11).
+
+The module `skeleton-proof` is the proof: in every build of the kit it writes
+the service `sample` and builds it with the maven-invoker-plugin as its own
+Maven project, against the artefacts of the build (the comment of its POM
+says how). Where Docker is reachable, as in the CI of the kit, that build runs every
+probe the profile `service` binds -- the black-box probes against an image built
+from the written tree, a test image that is never published -- and its board
+entry names no failing probe and skips only `VerbSurfaceConformanceProbe`,
+whose condition the skeleton does not have; `GeneratedSkeletonTest` reads
+both. Where Docker is not reachable, the written service is built with
+`-DskipITs`, and the half that needs Docker is reported as skipped.
+
 ## How a guard enters the kit
 
 Each guard ships with a fixture project that plants the defect it detects, and is
@@ -747,11 +814,10 @@ without an entry is listed as missing. No workflow of this kind exists yet.
 
 ## Still to come
 
-Step K5 is built in two orders. The first gives the catalogue by the rules of
-the contract, the profiles as manifests and the conformance board. The second
-build order of step K5 adds the service skeleton in the module `skeleton`,
-and completes step K5. Then the kit is released as 0.1.0. The probes the
-catalogue plans are built in later orders.
+Step K5 is complete: the catalogue by the rules of the contract, the profiles
+as manifests, the conformance board, and the service skeleton with its proof.
+Next comes the release 0.1.0 of the kit, then the services take it in, one
+service at a time. The probes the catalogue plans are built in later orders.
 
 ---
 

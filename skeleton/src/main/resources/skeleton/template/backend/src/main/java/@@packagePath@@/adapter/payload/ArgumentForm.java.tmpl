@@ -1,0 +1,187 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.adapter.payload;
+
+import @@package@@.domain.PageCursor;
+import @@package@@.domain.PageRequest;
+import @@package@@.domain.SortKey;
+import @@package@@.surface.AddressParser;
+import @@package@@.surface.Arguments;
+import @@package@@.surface.Caller;
+import @@package@@.surface.RefusalCode;
+import @@package@@.surface.SurfaceException;
+import @@package@@.surface.Verb;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+/**
+ * The form checks of a call, once for both adapters (C1.2): the arguments are
+ * closed against the declaration -- an argument it does not declare is refused
+ * at every depth (C7.8), {@code null} is an absent argument (C7.4) -- and read
+ * into their declared form. Every refusal here answers 400 and is decided
+ * before any scope is looked at (C1.3). EXAMPLE: the arguments of the notes.
+ */
+public final class ArgumentForm {
+
+    private static final Pattern KEY = Pattern.compile("[\\x20-\\x7E]{1,255}");
+    private static final int TEXT_LIMIT = 2000;
+
+    private ArgumentForm() {
+    }
+
+    /** The arguments of {@code verb}, closed and in their declared form. */
+    public static Arguments close(Verb verb, Map<String, Object> sent, Caller caller) {
+        Map<String, Object> arguments = present(sent);
+        List<String> unknown = arguments.keySet().stream().filter(name -> !verb.top().contains(name)).toList();
+        if (!unknown.isEmpty()) {
+            throw SurfaceException.accepts(RefusalCode.ARGUMENT_UNKNOWN, verb.top());
+        }
+        Map<String, Object> fields = fields(verb, arguments);
+        return switch (verb) {
+            case CREATE -> create(arguments, fields);
+            case READ, UPDATE, WITHDRAW -> object(verb, arguments, fields, caller);
+            case QUERY -> query(arguments);
+        };
+    }
+
+    private static Arguments create(Map<String, Object> arguments, Map<String, Object> fields) {
+        required(arguments, "scope", "selector", "fields");
+        text(arguments, "scope", "selector", "idempotency_key");
+        if (!fields.containsKey("title")) {
+            throw SurfaceException.offenders(RefusalCode.ARGUMENT_MISSING, List.of("fields.title"));
+        }
+        fieldTexts(fields);
+        String scope = AddressParser.scope((String) arguments.get("scope"));
+        selector(arguments.get("selector"));
+        Optional<String> key = Optional.ofNullable((String) arguments.get("idempotency_key"));
+        if (key.isPresent() && !KEY.matcher(key.get()).matches()) {
+            throw SurfaceException.offenders(RefusalCode.ARGUMENT_INVALID, List.of("idempotency_key"));
+        }
+        return new Arguments(scope, Optional.empty(), Optional.of((String) fields.get("title")),
+            Optional.ofNullable((String) fields.get("body")), key, Optional.empty(), Arguments.FIRST_PAGE);
+    }
+
+    private static Arguments object(Verb verb, Map<String, Object> arguments, Map<String, Object> fields,
+                                    Caller caller) {
+        required(arguments, "address");
+        text(arguments, "address", "conflict_token");
+        fieldTexts(fields);
+        String text = (String) arguments.get("address");
+        if (verb != Verb.READ && AddressParser.truncated(text)) {
+            throw SurfaceException.accepts(RefusalCode.ADDRESS_TRUNCATED, caller.names(List.of(Verb.CREATE,
+                Verb.QUERY)));
+        }
+        AddressParser.Address address = AddressParser.read(text);
+        return new Arguments(address.scope(), Optional.of(address), Optional.ofNullable((String) fields.get("title")),
+            Optional.ofNullable((String) fields.get("body")), Optional.empty(),
+            Optional.ofNullable((String) arguments.get("conflict_token")), Arguments.FIRST_PAGE);
+    }
+
+    private static Arguments query(Map<String, Object> arguments) {
+        required(arguments, "scope");
+        text(arguments, "scope", "selector", "after", "sort", "direction");
+        String scope = AddressParser.scope((String) arguments.get("scope"));
+        if (arguments.containsKey("selector")) {
+            selector(arguments.get("selector"));
+        }
+        Object size = arguments.getOrDefault("page_size", PageRequest.DEFAULT_SIZE);
+        if (!(size instanceof Integer number) || number < 1 || number > PageRequest.MAXIMUM_SIZE) {
+            throw SurfaceException.offenders(RefusalCode.PAGE_SIZE_REJECTED, List.of("page_size"));
+        }
+        SortKey sort = SortKey.spelled((String) arguments.getOrDefault("sort", SortKey.CREATED_AT.value()))
+            .orElseThrow(() -> SurfaceException.offenders(RefusalCode.SORT_UNDECLARED, List.of("sort")));
+        String direction = (String) arguments.getOrDefault("direction", PageRequest.ASCENDING);
+        if (!direction.equals(PageRequest.ASCENDING) && !direction.equals(PageRequest.DESCENDING)) {
+            throw SurfaceException.offenders(RefusalCode.ARGUMENT_INVALID, List.of("direction"));
+        }
+        Optional<PageCursor> after = Optional.ofNullable((String) arguments.get("after")).map(ArgumentForm::cursor);
+        PageRequest page = new PageRequest(number(size), sort, direction.equals(PageRequest.DESCENDING), after);
+        return new Arguments(scope, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), page);
+    }
+
+    private static int number(Object size) {
+        return (Integer) size;
+    }
+
+    private static PageCursor cursor(String text) {
+        try {
+            return PageCursor.read(text);
+        } catch (IllegalArgumentException unreadable) {
+            throw SurfaceException.offenders(RefusalCode.CURSOR_MALFORMED, List.of("after"));
+        }
+    }
+
+    /** The arguments that carry a value: {@code null} is an absent argument (C7.4). */
+    private static Map<String, Object> present(Map<String, Object> sent) {
+        Map<String, Object> present = new LinkedHashMap<>();
+        sent.forEach((name, value) -> {
+            if (value != null) {
+                present.put(name, value);
+            }
+        });
+        return present;
+    }
+
+    /** The members of {@code fields}, closed against the declaration; {@code null} is an absent member. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> fields(Verb verb, Map<String, Object> arguments) {
+        Object given = arguments.get("fields");
+        if (given == null) {
+            return Map.of();
+        }
+        if (!(given instanceof Map<?, ?> members)) {
+            throw SurfaceException.offenders(RefusalCode.ARGUMENT_INVALID, List.of("fields"));
+        }
+        Map<String, Object> fields = present((Map<String, Object>) members);
+        if (fields.keySet().stream().anyMatch(name -> !verb.fields().contains(name))) {
+            throw SurfaceException.accepts(RefusalCode.ARGUMENT_UNKNOWN,
+                verb.fields().stream().map(name -> "fields." + name).toList());
+        }
+        return fields;
+    }
+
+    private static void required(Map<String, Object> arguments, String... names) {
+        List<String> missing = new ArrayList<>();
+        for (String name : names) {
+            if (!arguments.containsKey(name)) {
+                missing.add(name);
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw SurfaceException.offenders(RefusalCode.ARGUMENT_MISSING, missing);
+        }
+    }
+
+    private static void text(Map<String, Object> arguments, String... names) {
+        for (String name : names) {
+            if (arguments.containsKey(name) && !(arguments.get(name) instanceof String)) {
+                throw SurfaceException.offenders(RefusalCode.ARGUMENT_INVALID, List.of(name));
+            }
+        }
+    }
+
+    private static void fieldTexts(Map<String, Object> fields) {
+        for (Map.Entry<String, Object> field : fields.entrySet()) {
+            if (!(field.getValue() instanceof String text) || text.isBlank() || text.length() > TEXT_LIMIT) {
+                throw SurfaceException.offenders(RefusalCode.ARGUMENT_INVALID, List.of("fields." + field.getKey()));
+            }
+        }
+    }
+
+    private static void selector(Object selector) {
+        if (!AddressParser.SELECTOR.equals(selector)) {
+            throw SurfaceException.offenders(RefusalCode.ARGUMENT_INVALID, List.of("selector"));
+        }
+    }
+}

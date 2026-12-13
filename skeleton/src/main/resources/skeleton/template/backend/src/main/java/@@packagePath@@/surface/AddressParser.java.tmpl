@@ -1,0 +1,88 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.surface;
+
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The grammar of an address, {@code @@service@@://<scope>/note/<id>}, and of a
+ * scope's name. The literal paths {@code declaration} and {@code whoami} are
+ * reserved and never the name of a scope (C3.2).
+ */
+public final class AddressParser {
+
+    /** The one selector of the service. EXAMPLE: a new service names its own. */
+    public static final String SELECTOR = "note";
+
+    /** The form of an address, as the declaration states it. */
+    public static final String FORM = Verb.SERVICE + "://<scope>/" + SELECTOR + "/<id>";
+
+    private static final Pattern SLUG = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
+    private static final Pattern ADDRESS = Pattern.compile(Pattern.quote(Verb.SERVICE) + "://([^/]+)/([^/]+)/([^/]+)");
+    private static final Pattern TRUNCATED = Pattern.compile(Pattern.quote(Verb.SERVICE) + "://([^/]+)/([^/]+)/?");
+    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,17}");
+    private static final List<String> RESERVED = List.of("declaration", "whoami");
+
+    private AddressParser() {
+    }
+
+    /**
+     * The address of one object.
+     *
+     * @param scope the slug of its scope
+     * @param id    its identifier
+     */
+    public record Address(String scope, long id) {
+
+        @Override
+        public String toString() {
+            return render(scope, id);
+        }
+    }
+
+    /** The address {@code text} spells, or the refusal {@code ADDRESS_MALFORMED} naming {@code address}. */
+    public static Address read(String text) {
+        Matcher address = ADDRESS.matcher(text);
+        if (!address.matches() || !isSlug(address.group(1)) || !SELECTOR.equals(address.group(2))
+                || !ID.matcher(address.group(3)).matches()) {
+            throw SurfaceException.offenders(RefusalCode.ADDRESS_MALFORMED, List.of("address"));
+        }
+        return new Address(address.group(1), Long.parseLong(address.group(3)));
+    }
+
+    /** Whether {@code text} names a scope and the selector, and no object: an address without identifier. */
+    public static boolean truncated(String text) {
+        Matcher address = TRUNCATED.matcher(text);
+        return address.matches() && isSlug(address.group(1)) && SELECTOR.equals(address.group(2));
+    }
+
+    /** The name of a scope, or the refusal {@code ADDRESS_MALFORMED} naming {@code scope}. */
+    public static String scope(String slug) {
+        if (!isSlug(slug)) {
+            throw SurfaceException.offenders(RefusalCode.ADDRESS_MALFORMED, List.of("scope"));
+        }
+        return slug;
+    }
+
+    /** Whether {@code slug} is the name of a scope: words joined by hyphens, and none of the reserved names. */
+    public static boolean isSlug(String slug) {
+        return SLUG.matcher(slug).matches() && !RESERVED.contains(slug);
+    }
+
+    /** Whether {@code segment} is one of the reserved literal paths. */
+    public static boolean reserved(String segment) {
+        return RESERVED.contains(segment);
+    }
+
+    /** The address of the object {@code id} in {@code scope}. */
+    public static String render(String scope, long id) {
+        return Verb.SERVICE + "://" + scope + "/" + SELECTOR + "/" + id;
+    }
+}

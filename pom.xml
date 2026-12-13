@@ -82,6 +82,8 @@
         <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
         <!-- Runs the sync tool of the canonical sources, in this kit and in a service. -->
         <exec-plugin.version>3.5.0</exec-plugin.version>
+        <!-- Builds the service the skeleton writes, in the module skeleton-proof. -->
+        <invoker-plugin.version>3.9.1</invoker-plugin.version>
     </properties>
 
     <!--
@@ -92,7 +94,8 @@
         Surefire and Failsafe find and run its probes, `fixture-service`,
         the service the black-box probes are seen red against, and
         `template-copies`, which compiles the canonical sources as the copies
-        of a service and runs their unit tests.
+        of a service and runs their unit tests; and so is `skeleton-proof`, which
+        writes a service from the skeleton and builds it as a service builds.
     -->
     <modules>
         <module>core</module>
@@ -109,6 +112,7 @@
         <module>router</module>
         <module>edition</module>
         <module>adoption</module>
+        <module>skeleton-proof</module>
     </modules>
 
     <dependencyManagement>

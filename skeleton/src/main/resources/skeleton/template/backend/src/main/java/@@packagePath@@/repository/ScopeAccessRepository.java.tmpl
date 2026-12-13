@@ -1,0 +1,50 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.repository;
+
+import @@package@@.domain.Scope;
+import @@package@@.domain.ScopeGrant;
+import @@package@@.tenancy.TenantBound;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The read of the scope directory: the scopes of the tenant and the roles a
+ * subject holds in each. The service reads them and writes nothing; the
+ * platform keeps them.
+ */
+@ApplicationScoped
+@TenantBound
+public class ScopeAccessRepository {
+
+    private final EntityManager entities;
+
+    public ScopeAccessRepository(EntityManager entities) {
+        this.entities = entities;
+    }
+
+    /** The scope named {@code slug}. */
+    @Transactional
+    public Optional<Scope> scope(String slug) {
+        return entities.createQuery("SELECT s FROM Scope s WHERE s.slug = :slug", Scope.class)
+            .setParameter("slug", slug).getResultStream().findFirst();
+    }
+
+    /** The roles {@code subject} holds in the scope named {@code slug}. */
+    @Transactional
+    public List<String> roles(String slug, String subject) {
+        return entities.createQuery("SELECT g FROM ScopeGrant g WHERE g.slug = :slug AND g.subject = :subject",
+                ScopeGrant.class)
+            .setParameter("slug", slug).setParameter("subject", subject).getResultList().stream()
+            .map(ScopeGrant::role).toList();
+    }
+}

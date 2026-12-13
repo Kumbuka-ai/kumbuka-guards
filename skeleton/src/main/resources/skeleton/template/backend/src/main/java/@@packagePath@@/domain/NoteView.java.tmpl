@@ -1,0 +1,51 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.domain;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * EXAMPLE: a note as a caller reads it, outside the transaction (C1.5). The
+ * one mapping of the kind of object to the content of {@code fields} (C7.1),
+ * and its conflict token: {@code updated_at} at the microsecond, as ISO-8601
+ * text (C10.1).
+ *
+ * @param scope     the slug of the scope the note lies in
+ * @param id        its identifier
+ * @param title     its title
+ * @param body      its body; empty where the note has none
+ * @param createdAt when it was laid down
+ * @param updatedAt when it last changed
+ */
+public record NoteView(String scope, long id, String title, Optional<String> body, Instant createdAt,
+                       Instant updatedAt) {
+
+    static NoteView of(Note note) {
+        return new NoteView(note.scope(), note.id(), note.title(), Optional.ofNullable(note.body()),
+            note.createdAt().truncatedTo(ChronoUnit.MICROS), note.updatedAt().truncatedTo(ChronoUnit.MICROS));
+    }
+
+    /** The conflict token. */
+    public String conflictToken() {
+        return updatedAt.toString();
+    }
+
+    /** The content of {@code fields}, in its order; a member without a value is absent (C7.2). */
+    public Map<String, Object> fields() {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("title", title);
+        body.ifPresent(text -> fields.put("body", text));
+        fields.put("created_at", createdAt);
+        fields.put("updated_at", updatedAt);
+        return fields;
+    }
+}

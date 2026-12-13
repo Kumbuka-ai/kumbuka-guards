@@ -1,0 +1,24 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+#
+# What each argument of a call is (ArgumentDescriptions, C12.2). A placeholder
+# names a bound the declaration states (C12.3). EXAMPLE: the arguments of the notes.
+
+scope=The scope the call addresses, by its name.
+selector=The kind of object: a note.
+selectorFilter=The kind of object the listing holds: a note.
+idempotencyKey=A key of 1 to 255 printable characters; a repeat of the call with the same key within 24 hours answers its first result.
+fields=The fields of the note.
+title=The title of the note.
+body=The body of the note.
+address=The address of the note, as an answer names it.
+conflictToken=The conflict token of the note as last read, which a change or a removal requires.
+titleChange=The new title; the title stays as it is where the call leaves it out.
+bodyChange=The new body; the body stays as it is where the call leaves it out.
+pageSize=How many notes a page holds, from {minimum} to {maximum}; {standard} where the call leaves it out.
+after=The cursor the page before handed out; the first page where the call leaves it out.
+sort=The member the listing sorts by.
+direction=The direction of the listing.
