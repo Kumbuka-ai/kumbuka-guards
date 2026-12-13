@@ -1157,6 +1157,24 @@ Settings, not departures: `RedStateAnnotationProbe.minimumGates: 0`, because
 the gates of the skeleton are the probes of the kit, and the floor of
 `PositivePhrasingLintProbe` just below the count of its instructing texts.
 
+### What the skeleton showed of the kit
+
+Two defects of the kit showed at the written service and are mended in this
+order, neither weakening what is checked:
+
+- `wire.UnexpectedFailureProbe` read a log line as carrying the message of the
+  failure where it held the word `Connection`, and the class name the line
+  must carry (C8.3, C13.2) was
+  `org.hibernate.exception.JDBCConnectionException`. The probe now takes the
+  fully qualified class names out of the line before it looks for `jdbc:`,
+  `Connection` and `refused`; a message such as `Connection refused` is found
+  as before (`UnexpectedFailureLineTest`).
+- `BoardReport` read the reason of a skip from the attribute `message` alone,
+  which Surefire writes for a disabled test; for a test aborted by an
+  assumption -- a conditional probe whose condition is not met -- it writes the
+  reason into the text of the element, and the entry said "skipped without a
+  reason". It now reads that text as well (`BoardReportTest`).
+
 ### Conditional probes in the skeleton
 
 `VerbSurfaceConformanceProbe` is the one probe the skeleton does not run: it

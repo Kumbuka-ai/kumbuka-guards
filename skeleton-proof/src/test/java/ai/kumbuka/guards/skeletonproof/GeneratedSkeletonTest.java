@@ -95,17 +95,22 @@ class GeneratedSkeletonTest {
     @Test
     void the_board_entry_names_no_failing_probe_and_skips_only_the_unmet_condition() throws IOException {
         Assumptions.assumeTrue(docker(), "no Docker was reachable, so the generated build wrote no board entry");
-        JsonNode entry = new ObjectMapper().readTree(backend.resolve("target/kumbuka-guards/board-entry.json").toFile());
+        Path written = backend.resolve("target/kumbuka-guards/board-entry.json");
+        System.out.println("the board entry of the generated service, " + written + ":");
+        System.out.println(Files.readString(written, StandardCharsets.UTF_8));
+        JsonNode entry = new ObjectMapper().readTree(written.toFile());
         assertThat(entry.path("repository").asText()).isEqualTo("Kumbuka-ai/kumbuka-" + ProofSetup.SERVICE);
         assertThat(entry.path("profile").asText()).isEqualTo("service");
         assertThat(entry.path("failingProbes")).as("the failing probes of the board entry").isEmpty();
         List<String> skipped = new ArrayList<>();
+        List<String> reasons = new ArrayList<>();
         entry.path("skippedProbes").forEach(node -> {
             skipped.add(node.path("probe").asText());
-            assertThat(node.path("reason").asText()).as("the reason %s is skipped", node.path("probe").asText())
-                .isNotBlank();
+            reasons.add(node.path("reason").asText());
         });
         assertThat(skipped).as("the skipped probes of the board entry").containsExactly(CONDITIONAL);
+        assertThat(reasons).as("the reason %s is skipped, as its report gives it", CONDITIONAL).singleElement()
+            .asString().contains("administration surface");
     }
 
     private boolean docker() throws IOException {
