@@ -106,7 +106,7 @@ public final class SharedCodeTableProbe {
                             + row.condition() + ")"
                         : "is a code of the shared table and not carried; where the service has no occasion for its "
                             + "condition (" + row.condition() + "), declare that with the reason");
-                } else if (false && !Integer.valueOf(row.status()).equals(status)) {
+                } else if (!Integer.valueOf(row.status()).equals(status)) {
                     findings.add(row.code() + " status", "answers " + status + "; the shared table says "
                         + row.status());
                 }
