@@ -42,9 +42,12 @@ import java.util.stream.Stream;
  * <p>From a service name, a base package and a target directory it writes the
  * repository tree of the template ({@code skeleton/template/} on the class
  * path), every file without its suffix {@value #SUFFIX} and with its
- * placeholders replaced, and then the copies of the canonical sources of
+ * placeholders replaced, and the copies of the canonical sources of
  * {@code kumbuka-guards-templates} into {@code backend/src/main/java}, written by
- * {@link TemplateSync} and by nothing else. It works without the network and
+ * {@link TemplateSync}. The template carries no copy: the copies are written
+ * first and the template after them, so a copy the template carried by hand
+ * would stand in the written tree, where the drift probe of its build reports
+ * it, rather than vanish unseen. It works without the network and
  * refuses a target directory that is not empty, a service name that is not one
  * word of lower-case letters (the form C5.3 gives {@code service} and
  * {@code scheme}), and a base package that is no Java
@@ -144,18 +147,22 @@ public final class SkeletonGenerator {
     public static List<Path> generate(Request request) {
         Map<String, String> placeholders = placeholders(request);
         refuseOccupied(request.target());
-        Map<String, String> template = template();
-        List<Path> written = new ArrayList<>();
-        for (Map.Entry<String, String> file : template.entrySet()) {
+        Map<Path, String> rendered = new LinkedHashMap<>();
+        for (Map.Entry<String, String> file : template().entrySet()) {
             String relative = replace(file.getKey(), placeholders, file.getKey());
             relative = relative.substring(0, relative.length() - SUFFIX.length());
-            Path target = request.target().resolve(relative);
-            write(target, replace(file.getValue(), placeholders, file.getKey()));
-            written.add(target);
+            rendered.put(request.target().resolve(relative), replace(file.getValue(), placeholders, file.getKey()));
         }
         ServiceName name = ServiceName.of(request.basePackage(), request.service());
+        List<Path> written = new ArrayList<>();
         TemplateSync.sync(name, request.target().resolve(SOURCE_ROOT), CanonicalSources.load())
             .forEach(copy -> written.add(copy.path()));
+        rendered.forEach((target, text) -> {
+            write(target, text);
+            if (!written.contains(target)) {
+                written.add(target);
+            }
+        });
         return written;
     }
 
