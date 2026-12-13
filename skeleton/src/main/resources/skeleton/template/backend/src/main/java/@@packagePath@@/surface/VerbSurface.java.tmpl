@@ -1,0 +1,120 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.surface;
+
+import @@package@@.domain.@@Service@@Exception;
+import @@package@@.domain.NoteService;
+import @@package@@.domain.NoteView;
+import @@package@@.domain.Page;
+import @@package@@.domain.PageRequest;
+import @@package@@.platform.ScopeDirectory;
+import @@package@@.tenancy.TenantBound;
+import @@package@@.tenancy.TenantContext;
+import io.quarkus.security.ForbiddenException;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
+
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * The verb surface: the one entry of every call, from both adapters (C1.1),
+ * and the place of the check order (C1.3). The adapters hand it arguments
+ * whose form they have closed; it then decides, in this order, the scope's
+ * visibility (an invisible scope answers {@code NOT_FOUND} whatever else is
+ * wrong), the object, the permission of the call -- checked by the security
+ * layer on the domain service, before its body -- and the object rules the
+ * domain service holds. The transaction opens on its public methods (C1.4),
+ * with the tenant bound (C19.3).
+ *
+ * <p>EXAMPLE: the verbs of the notes. A new service keeps the class and its
+ * order, and carries its own verbs.
+ */
+@ApplicationScoped
+@Transactional
+@TenantBound
+public class VerbSurface {
+
+    private final NoteService notes;
+    private final ScopeDirectory directory;
+    private final AnswerShape shape;
+    private final TenantContext tenants;
+
+    public VerbSurface(NoteService notes, ScopeDirectory directory, AnswerShape shape, TenantContext tenants) {
+        this.notes = notes;
+        this.directory = directory;
+        this.shape = shape;
+        this.tenants = tenants;
+    }
+
+    public Answer create(Arguments arguments, Caller caller) {
+        ScopeDirectory.VisibleScope scope = visible(arguments.scope(), caller);
+        NoteView note = permitted(() -> notes.create(scope.slug(), caller.subject(), arguments.title().orElseThrow(),
+            arguments.body(), arguments.idempotencyKey()));
+        PlatformLog.written(Verb.CREATE.name(false), PlatformLog.TechnicalAddress.of(note),
+            PlatformLog.ScopeId.of(scope));
+        return shape.of(note, caller);
+    }
+
+    public Answer read(Arguments arguments, Caller caller) {
+        visible(arguments.scope(), caller);
+        return shape.of(permitted(() -> notes.read(arguments.scope(), arguments.id())), caller);
+    }
+
+    public Answer update(Arguments arguments, Caller caller) {
+        ScopeDirectory.VisibleScope scope = visible(arguments.scope(), caller);
+        permitted(() -> notes.read(arguments.scope(), arguments.id()));
+        NoteView note = permitted(() -> notes.update(arguments.scope(), arguments.id(), arguments.conflictToken(),
+            arguments.title(), arguments.body()));
+        PlatformLog.written(Verb.UPDATE.name(false), PlatformLog.TechnicalAddress.of(note),
+            PlatformLog.ScopeId.of(scope));
+        return shape.of(note, caller);
+    }
+
+    public Answer withdraw(Arguments arguments, Caller caller) {
+        ScopeDirectory.VisibleScope scope = visible(arguments.scope(), caller);
+        permitted(() -> notes.read(arguments.scope(), arguments.id()));
+        NoteView removed = permitted(() -> notes.withdraw(arguments.scope(), arguments.id(),
+            arguments.conflictToken()));
+        PlatformLog.written(Verb.WITHDRAW.name(false), PlatformLog.TechnicalAddress.of(removed),
+            PlatformLog.ScopeId.of(scope));
+        return shape.removed(removed, caller);
+    }
+
+    public Listing query(Arguments arguments, Caller caller) {
+        PageRequest page = arguments.page();
+        boolean foreign = page.after().map(cursor -> !cursor.belongsTo(tenants.current(), arguments.scope(),
+            page.sort(), page.descending())).orElse(false);
+        if (foreign) {
+            throw SurfaceException.offenders(RefusalCode.CURSOR_FOREIGN, List.of("after"));
+        }
+        visible(arguments.scope(), caller);
+        Page<NoteView> found = permitted(() -> notes.list(arguments.scope(), page));
+        return new Listing(found.objects().stream().map(note -> shape.of(note, caller)).toList(),
+            found.nextCursor());
+    }
+
+    private ScopeDirectory.VisibleScope visible(String slug, Caller caller) {
+        return directory.visible(caller.subject(), slug)
+            .orElseThrow(() -> new @@Service@@Exception(@@Service@@Exception.Reason.NOT_FOUND));
+    }
+
+    /**
+     * The call of a gate, where the security layer admits it; its refusal of
+     * the permission is the permission refusal of the contract. The caller sees
+     * the scope, so it holds a read permission there, and a refused call is one
+     * its read permissions do not admit (C8.7, {@code SCOPE_READ_ONLY}).
+     */
+    private static <T> T permitted(Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (ForbiddenException denied) {
+            throw new @@Service@@Exception(@@Service@@Exception.Reason.SCOPE_READ_ONLY);
+        }
+    }
+}

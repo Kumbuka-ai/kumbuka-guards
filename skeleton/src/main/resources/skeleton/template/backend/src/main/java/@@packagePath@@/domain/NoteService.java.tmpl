@@ -1,0 +1,160 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.domain;
+
+import @@package@@.repository.IdempotencyRepository;
+import @@package@@.repository.NoteRepository;
+import @@package@@.repository.ScopeAccessRepository;
+import @@package@@.tenancy.TenantContext;
+import io.quarkus.security.PermissionsAllowed;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * EXAMPLE: the domain service of the notes, the gate of every call on them.
+ *
+ * <p>Each public method declares the one permission the platform's permission
+ * catalogue gives its call, over the scope it addresses, and the security
+ * layer checks it before the body runs (ADR-0053, DEC-0054). The object rules
+ * -- the lock of the scope, the conflict token, the idempotency key -- are
+ * decided in the body, after the permission and never instead of it (C8.7,
+ * "permission before object rules"). The time comes from the injected clock
+ * (C20.1). A new service keeps the form for its own kind of object: one
+ * permission per public method, the scope parameter named {@code scope}.
+ */
+@ApplicationScoped
+public class NoteService {
+
+    /** The permission to read the notes of a scope, as the permission catalogue names it. */
+    public static final String READ = "@@service@@.note.read";
+
+    /** The permission to lay down, change and remove the notes of a scope. */
+    public static final String WRITE = "@@service@@.note.write";
+
+    private final NoteRepository notes;
+    private final IdempotencyRepository keys;
+    private final ScopeAccessRepository scopes;
+    private final TenantContext tenants;
+    private final Clock clock;
+
+    public NoteService(NoteRepository notes, IdempotencyRepository keys, ScopeAccessRepository scopes,
+                       TenantContext tenants, Clock clock) {
+        this.notes = notes;
+        this.keys = keys;
+        this.scopes = scopes;
+        this.tenants = tenants;
+        this.clock = clock;
+    }
+
+    /**
+     * Lays down a note; a repeated idempotency key answers the note its first
+     * call laid down while that note stands (C10.4).
+     */
+    @PermissionsAllowed(value = WRITE, permission = ScopePermission.class, params = "scope")
+    public NoteView create(String scope, String caller, String title, Optional<String> body,
+                           Optional<String> idempotencyKey) {
+        requireUnlocked(scope);
+        Instant now = now();
+        String fingerprint = String.join("\n", scope, title, body.map(text -> "=" + text).orElse(""));
+        if (idempotencyKey.isPresent()) {
+            keys.removeExpired(caller, now.minus(IdempotencyKey.HELD));
+            Optional<IdempotencyKey> spent = keys.spent(caller, idempotencyKey.get());
+            if (spent.isPresent()) {
+                if (!spent.get().fingerprint().equals(fingerprint)) {
+                    throw new @@Service@@Exception(@@Service@@Exception.Reason.IDEMPOTENCY_KEY_REUSED);
+                }
+                return notes.find(spent.get().scope(), spent.get().objectId()).map(NoteView::of)
+                    .orElseThrow(() -> new @@Service@@Exception(@@Service@@Exception.Reason.IDEMPOTENCY_KEY_REUSED));
+            }
+        }
+        Note note = notes.insert(new Note(scope, title, body.orElse(null), now));
+        idempotencyKey.ifPresent(key -> keys.spend(new IdempotencyKey(caller, key, fingerprint, scope, note.id(), now)));
+        return NoteView.of(note);
+    }
+
+    /** The note {@code id} of {@code scope}. */
+    @PermissionsAllowed(value = READ, permission = ScopePermission.class, params = "scope")
+    public NoteView read(String scope, long id) {
+        return notes.find(scope, id).map(NoteView::of)
+            .orElseThrow(() -> new @@Service@@Exception(@@Service@@Exception.Reason.NOT_FOUND));
+    }
+
+    /**
+     * Changes title or body under the conflict token (C10.1, C10.2): the row is
+     * locked and read again under the lock before the token is compared. A
+     * change that changes nothing changes neither the note nor its token.
+     */
+    @PermissionsAllowed(value = WRITE, permission = ScopePermission.class, params = "scope")
+    public NoteView update(String scope, long id, Optional<String> conflictToken, Optional<String> title,
+                           Optional<String> body) {
+        Note note = locked(scope, id, conflictToken);
+        String nextTitle = title.orElse(note.title());
+        String nextBody = body.orElse(note.body());
+        if (nextTitle.equals(note.title()) && Objects.equals(nextBody, note.body())) {
+            return NoteView.of(note);
+        }
+        Instant now = now();
+        Instant previous = note.updatedAt().truncatedTo(ChronoUnit.MICROS);
+        note.change(nextTitle, nextBody, now.isAfter(previous) ? now : previous.plus(1, ChronoUnit.MICROS));
+        notes.save(note);
+        return NoteView.of(note);
+    }
+
+    /** Removes a note under the conflict token, and answers it as it stood. */
+    @PermissionsAllowed(value = WRITE, permission = ScopePermission.class, params = "scope")
+    public NoteView withdraw(String scope, long id, Optional<String> conflictToken) {
+        Note note = locked(scope, id, conflictToken);
+        NoteView removed = NoteView.of(note);
+        notes.remove(note);
+        return removed;
+    }
+
+    /** One page of the notes of {@code scope} (ADR-0049). */
+    @PermissionsAllowed(value = READ, permission = ScopePermission.class, params = "scope")
+    public Page<NoteView> list(String scope, PageRequest request) {
+        List<Note> found = notes.page(scope, request);
+        List<NoteView> page = found.stream().limit(request.size()).map(NoteView::of).toList();
+        Optional<String> next = Optional.empty();
+        if (found.size() > request.size()) {
+            NoteView last = page.get(page.size() - 1);
+            next = Optional.of(new PageCursor(tenants.current(), scope, request.sort(), request.descending(),
+                last.createdAt(), last.id()).write());
+        }
+        return new Page<>(page, next);
+    }
+
+    private Note locked(String scope, long id, Optional<String> conflictToken) {
+        Note note = notes.lock(scope, id)
+            .orElseThrow(() -> new @@Service@@Exception(@@Service@@Exception.Reason.NOT_FOUND));
+        requireUnlocked(scope);
+        String token = conflictToken
+            .orElseThrow(() -> new @@Service@@Exception(@@Service@@Exception.Reason.CONFLICT_TOKEN_MISSING));
+        NoteView standing = NoteView.of(note);
+        if (!standing.conflictToken().equals(token)) {
+            throw @@Service@@Exception.stale(standing);
+        }
+        return note;
+    }
+
+    /** The lock of a scope, an object rule: decided after the permission (C8.7). */
+    private void requireUnlocked(String scope) {
+        if (scopes.scope(scope).map(Scope::locked).orElse(false)) {
+            throw new @@Service@@Exception(@@Service@@Exception.Reason.SCOPE_LOCKED);
+        }
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
+    }
+}

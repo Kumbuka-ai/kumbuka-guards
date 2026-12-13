@@ -1,0 +1,67 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The configuration of the @@service@@ service. Every value that depends on the
+# deployment comes from an environment variable <SERVICE>_* (C21.1); the tenant
+# and the audience have no default, and the passwords only a development
+# placeholder, which the deploy gate refuses in production.
+
+quarkus.application.name=@@service@@
+quarkus.banner.enabled=false
+quarkus.default-locale=en
+quarkus.locales=en
+
+# One format for every service, with the request id and without the exception (C13.1, C13.2).
+quarkus.log.console.format=%d{HH:mm:ss} %-5p [%c{2.}] (%t) [%X{request_id}] %s%n
+
+# The runtime connection, as the runtime role kumbuka_@@service@@, which holds the
+# grants of the migrations and owns nothing (C19.4).
+quarkus.datasource.db-kind=postgresql
+quarkus.datasource.jdbc.url=${@@SERVICE@@_DB_JDBC_URL:jdbc:postgresql://localhost:5432/@@service@@}
+quarkus.datasource.username=${@@SERVICE@@_DB_USERNAME:kumbuka_@@service@@}
+quarkus.datasource.password=${@@SERVICE@@_DB_PASSWORD:change-me-@@service@@}
+quarkus.datasource.jdbc.additional-jdbc-properties.currentSchema=@@service@@
+# Hibernate's @TenantId filter sends the tenant as the entity field's type, a
+# String (the tenant resolver SPI of Quarkus is String-only), while the column
+# is uuid; with this, PostgreSQL infers the parameter's type from the column
+# instead of refusing uuid = varchar.
+quarkus.datasource.jdbc.additional-jdbc-properties.stringtype=unspecified
+# A database that is gone is a failure within seconds, not after the default wait.
+quarkus.datasource.jdbc.acquisition-timeout=3S
+
+# The migrating connection, as a separate role that owns the schema and everything
+# in it. The tenancy callback binds the tenant before every migration (C18.1).
+quarkus.flyway.migrate-at-start=true
+quarkus.flyway.schemas=@@service@@
+quarkus.flyway.default-schema=@@service@@
+quarkus.flyway.create-schemas=true
+quarkus.flyway.jdbc-url=${@@SERVICE@@_DB_JDBC_URL:jdbc:postgresql://localhost:5432/@@service@@}
+quarkus.flyway.username=${@@SERVICE@@_MIGRATOR_USERNAME:@@service@@_migrator}
+quarkus.flyway.password=${@@SERVICE@@_MIGRATOR_PASSWORD:change-me-@@service@@-migrator}
+quarkus.flyway.callbacks=@@package@@.tenancy.TenantMigrationCallback
+
+# The schema is the migrations'; Hibernate reads it and writes none of it. Every
+# entity carries the tenant column, and the ORM filters on the bound tenant
+# (layer 1); the policies of the schema enforce it again (layer 2, C19.4).
+quarkus.hibernate-orm.schema-management.strategy=none
+quarkus.hibernate-orm.multitenant=DISCRIMINATOR
+
+# The bearer service of the platform (C15.1): the acting identity is the token's
+# subject, and the audience is checked (C15.2).
+quarkus.oidc.auth-server-url=${@@SERVICE@@_OIDC_ISSUER}
+quarkus.oidc.client-id=@@service@@
+quarkus.oidc.application-type=service
+quarkus.oidc.token.audience=${@@SERVICE@@_OIDC_AUDIENCE}
+quarkus.oidc.token.principal-claim=sub
+
+# The REST and MCP adapters answer an anonymous call with the challenge
+# themselves, once the request id is taken; a token that is present and invalid
+# is refused by the security layer before them (C15.4).
+quarkus.http.auth.permission.open.paths=/api/*,/mcp
+quarkus.http.auth.permission.open.policy=permit
+
+# The tenant of this installation, from @@SERVICE@@_TENANT_ID alone: no value and no default (C19.2).
+@@service@@.tenant-id=${@@SERVICE@@_TENANT_ID}

@@ -26,6 +26,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * A failure nobody foresaw is answered as {@code UNEXPECTED_FAILURE} 500 with
@@ -46,6 +47,9 @@ import java.util.Map;
 @Testcontainers(disabledWithoutDocker = true)
 @ExtendWith({GuardProfileExtension.class, ServiceExtension.class})
 public final class UnexpectedFailureProbe {
+
+    /** A fully qualified class name: packages in lower case, then the class. */
+    private static final Pattern CLASS_NAME = Pattern.compile("\\b(?:[a-z_][a-z0-9_]*\\.)+[A-Z][A-Za-z0-9_$]*");
 
     @Test
     void a_failure_below_the_surface_answers_unexpected_failure_with_a_logged_reference(
@@ -107,7 +111,7 @@ public final class UnexpectedFailureProbe {
                 findings.add("the log of the " + logged.getKey() + " failure", "prints a stack trace after the "
                     + "line of the reference; the line names the class names of the failure only (C13.2)");
             }
-            if (line.contains("jdbc:") || line.contains("Connection") || line.contains("refused")) {
+            if (carriesTheMessage(line)) {
                 findings.add("the log of the " + logged.getKey() + " failure", "carries the message of the failure: "
                     + line);
             }
@@ -118,5 +122,18 @@ public final class UnexpectedFailureProbe {
             "Catch everything that is no WebApplicationException in each adapter's catch-all, answer "
                 + "UNEXPECTED_FAILURE with a fresh UUID under data.reference, and log it once at ERROR with the "
                 + "class names of the failure, never its message (C8.3, C13.2).");
+    }
+
+    /**
+     * Whether a log line carries the message of a failure that lost its
+     * database: the JDBC address, or the words of a refused connection. Read
+     * with the class names taken out, which C8.3 and C13.2 have the line name:
+     * a class such as {@code org.hibernate.exception.JDBCConnectionException}
+     * names what failed and carries no message, while
+     * {@code Connection to db:5432 refused} is a message wherever it stands.
+     */
+    static boolean carriesTheMessage(String line) {
+        String text = CLASS_NAME.matcher(line).replaceAll("");
+        return text.contains("jdbc:") || text.contains("Connection") || text.contains("refused");
     }
 }

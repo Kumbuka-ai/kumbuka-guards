@@ -86,12 +86,30 @@ final class ProbeReports {
         return new Outcome(Verdict.PASSED, "");
     }
 
+    /**
+     * The reason of a skip: the {@code message} of a {@code skipped} element, as
+     * Surefire writes it for a disabled test; else, as it writes it for a test
+     * aborted by an assumption, the first line of the element's text without the
+     * type of the exception that aborted it.
+     */
     private static String skipReason(Element suite) {
         NodeList skipped = suite.getElementsByTagName("skipped");
         for (int i = 0; i < skipped.getLength(); i++) {
-            String message = ((Element) skipped.item(i)).getAttribute("message");
+            Element element = (Element) skipped.item(i);
+            String message = element.getAttribute("message");
             if (!message.isBlank()) {
                 return message.strip();
+            }
+            String text = element.getTextContent().strip();
+            if (!text.isEmpty()) {
+                String first = text.lines().findFirst().orElse("").strip();
+                String type = element.getAttribute("type");
+                if (!type.isBlank() && first.startsWith(type + ":")) {
+                    first = first.substring(type.length() + 1).strip();
+                }
+                if (!first.isEmpty()) {
+                    return first;
+                }
             }
         }
         return "skipped without a reason in its report";

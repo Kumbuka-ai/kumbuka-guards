@@ -1,0 +1,62 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.domain;
+
+import org.jspecify.annotations.Nullable;
+
+import java.util.Optional;
+
+/**
+ * The domain refusal of the service (C8.1): one reason, and for a stale
+ * conflict token the object as the caller's own read would answer it
+ * (DEC-0041). {@code surface.RefusalCode} maps every reason to its code by one
+ * exhaustive switch (C8.5); the adapters answer it at the edge (C8.2).
+ */
+public class @@Service@@Exception extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Why a call is refused. */
+    public enum Reason {
+        NOT_FOUND,
+        SCOPE_READ_ONLY,
+        SCOPE_LOCKED,
+        CONFLICT_TOKEN_MISSING,
+        CONFLICT_TOKEN_STALE,
+        IDEMPOTENCY_KEY_REUSED
+    }
+
+    private final Reason reason;
+
+    /** The object a stale conflict token was presented for, as it stands; absent for every other reason. */
+    private final transient @Nullable NoteView current;
+
+    public @@Service@@Exception(Reason reason) {
+        this(reason, null);
+    }
+
+    private @@Service@@Exception(Reason reason, @Nullable NoteView current) {
+        super(reason.name(), null, false, false);
+        this.reason = reason;
+        this.current = current;
+    }
+
+    /** The refusal of a stale conflict token, carrying the object as it stands. */
+    public static @@Service@@Exception stale(NoteView current) {
+        return new @@Service@@Exception(Reason.CONFLICT_TOKEN_STALE, current);
+    }
+
+    public Reason reason() {
+        return reason;
+    }
+
+    /** The object as it stands, where the token was stale. */
+    public Optional<NoteView> current() {
+        return Optional.ofNullable(current);
+    }
+}

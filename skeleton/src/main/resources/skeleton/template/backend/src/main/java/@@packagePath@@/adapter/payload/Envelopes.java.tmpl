@@ -1,0 +1,91 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.adapter.payload;
+
+import @@package@@.domain.@@Service@@Exception;
+import @@package@@.domain.NoteView;
+import @@package@@.surface.Answer;
+import @@package@@.surface.AnswerShape;
+import @@package@@.surface.Caller;
+import @@package@@.surface.PlatformLog;
+import @@package@@.surface.RefusalCode;
+import @@package@@.surface.RefusalTexts;
+import @@package@@.surface.SurfaceException;
+import @@package@@.surface.UnexpectedFailures;
+import @@package@@.surface.Verb;
+import @@package@@.surface.VerbName;
+import jakarta.enterprise.context.ApplicationScoped;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The envelopes of the refusals (C8.4), once for both adapters, which map a
+ * refusal at the outermost edge and nowhere else (C8.2). Every refusal that
+ * falls once the route stands names the call as {@code attempted} (C6.2);
+ * {@code NOT_FOUND} carries no {@code data} and is the same for every cause
+ * (C8.4); an unexpected failure is reported by {@code UnexpectedFailures},
+ * which mints its reference (C8.3).
+ */
+@ApplicationScoped
+public class Envelopes {
+
+    private final RefusalTexts texts;
+    private final AnswerShape shape;
+
+    public Envelopes(RefusalTexts texts, AnswerShape shape) {
+        this.texts = texts;
+        this.shape = shape;
+    }
+
+    /** The envelope of a refusal of grammar or transport. */
+    public RefusalPayload of(SurfaceException refused, @Nullable VerbName attempted) {
+        RefusalCode code = refused.code();
+        String named = refused.isBeforeTheRoute() || attempted == null ? null : attempted.toString();
+        return envelope(code, new RefusalDataPayload(named, emptyAsAbsent(refused.offenders()),
+            emptyAsAbsent(refused.accepts()), null, null, null, null, null, null));
+    }
+
+    /** The envelope of a domain refusal; a stale conflict token carries the object as the caller's read answers it. */
+    public RefusalPayload of(@@Service@@Exception refused, Caller caller, VerbName attempted) {
+        RefusalCode code = RefusalCode.of(refused.reason());
+        Optional<NoteView> current = refused.current();
+        if (current.isEmpty()) {
+            return envelope(code, new RefusalDataPayload(attempted.toString(), null, null, null, null, null, null,
+                null, null));
+        }
+        Answer standing = shape.of(current.get(), caller);
+        return envelope(code, new RefusalDataPayload(attempted.toString(), null, null, standing.address(),
+            standing.view().conflictToken(), standing.view().fields(), Verb.SERVICE,
+            standing.next().stream().map(StepPayload::of).toList(), null));
+    }
+
+    /** The envelope of {@code NOT_FOUND}: the same for an absent, an invisible and an unroutable address. */
+    public RefusalPayload notFound() {
+        return envelope(RefusalCode.NOT_FOUND, null);
+    }
+
+    /** The envelope of a failure nobody foresaw, reported under a fresh reference. */
+    public RefusalPayload unexpected(Throwable failure, @Nullable VerbName attempted) {
+        String reference = UnexpectedFailures.report(failure).toString();
+        return new RefusalPayload(RefusalCode.UNEXPECTED_FAILURE.name(),
+            texts.message(RefusalCode.UNEXPECTED_FAILURE), new RefusalDataPayload(
+                attempted == null ? null : attempted.toString(), null, null, null, null, null, null, null, reference));
+    }
+
+    private RefusalPayload envelope(RefusalCode code, @Nullable RefusalDataPayload data) {
+        PlatformLog.refused(code);
+        boolean bare = code == RefusalCode.NOT_FOUND || data == null || data.empty();
+        return new RefusalPayload(code.name(), texts.message(code), bare ? null : data);
+    }
+
+    private static @Nullable List<String> emptyAsAbsent(List<String> names) {
+        return names.isEmpty() ? null : names;
+    }
+}

@@ -1,0 +1,107 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The guard profile of the @@service@@ service: what the service is, the
+# departures it declares, each with its reason, and the settings of the probes
+# that read them (kumbuka-guards, README "How a service uses it"). A departure
+# that the service no longer makes is reported by its probe; a departure is
+# never the way to make a probe green that the service can hold.
+profile: service
+service: @@service@@
+basePackage: @@package@@
+exceptions:
+  # The copies of the canonical tenancy template (C19.1) make these departures in
+  # every service that carries them; the kit's catalogue lists them.
+  - guard: RawSqlArchitectureProbe
+    target: @@package@@.tenancy.TenantDatabaseBinding native 1
+    reason: The transaction-local binding is set_config, a function call JPQL has no form for (C17.2, C19.4).
+  - guard: RawSqlArchitectureProbe
+    target: @@package@@.tenancy.TenantMigrationCallback native 1
+    reason: The binding before a migration is set_config on Flyway's connection, outside any entity manager (C17.2, C18.1).
+  - guard: RefusalCatchProbe
+    target: @@package@@.tenancy.TenantRequestFilter
+    reason: AutoCloseable.close declares Exception; a failed unbind is turned into a failure of the request, not swallowed.
+  - guard: PersistenceBoundaryProbe
+    target: @@package@@.tenancy.StringUuidConverter
+    reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; a known gap of the contract.
+  # The rows of the shared code table whose condition this service does not have
+  # (C8.7, the rows bound "conditional"). A service that gains the condition
+  # carries the code and removes the line.
+  - guard: SharedCodeTableProbe
+    target: VALUE_UNDECLARED not carried
+    reason: No argument takes a value from a scope's vocabulary.
+  - guard: SharedCodeTableProbe
+    target: PREDICATE_UNKNOWN not carried
+    reason: The listing takes no filter on declared fields.
+  - guard: SharedCodeTableProbe
+    target: SELECTOR_UNDECLARED not carried
+    reason: The service fixes its one selector, note; no scope declares a selector.
+  - guard: SharedCodeTableProbe
+    target: SELECTOR_WITHDRAWN not carried
+    reason: The service fixes its one selector, note, so none is withdrawn.
+  - guard: SharedCodeTableProbe
+    target: ADDRESS_OCCUPIED not carried
+    reason: The service allocates every address it creates.
+  - guard: SharedCodeTableProbe
+    target: CLAIM_HELD not carried
+    reason: No call holds an object.
+  - guard: SharedCodeTableProbe
+    target: CLAIM_ABSENT not carried
+    reason: No call needs a hold.
+  - guard: SharedCodeTableProbe
+    target: RECEIPT_WRONG not carried
+    reason: No call takes a receipt.
+  - guard: SharedCodeTableProbe
+    target: DRAW_EMPTY not carried
+    reason: No call draws.
+  - guard: SharedCodeTableProbe
+    target: TRANSITION_REFUSED not carried
+    reason: A note has no lifecycle a state refuses a call by.
+  - guard: SharedCodeTableProbe
+    target: ROLE_INSUFFICIENT not carried
+    reason: The service knows a read and a write permission alone, so every refusal of a permission is SCOPE_READ_ONLY.
+  - guard: SharedCodeTableProbe
+    target: PROCESS_RULE_VIOLATED not carried
+    reason: The service carries no process rule.
+  - guard: SharedCodeTableProbe
+    target: ACTOR_DELEGATED not carried
+    reason: No call is reserved for a person acting directly.
+settings:
+  ClockUsageProbe:
+    tokenColumns: note.updated_at
+  # Just below the count of the instructing texts the bundles hold (C12.5).
+  PositivePhrasingLintProbe:
+    floor: 45
+  # The gates of the skeleton are the probes of the kit; it carries no gate of its own (C22.4).
+  RedStateAnnotationProbe:
+    minimumGates: 0
+  RefusalCoverageProbe:
+    marked: contract/RefusalMarkIT.java
+    marker: MARK
+    raised: '\brefused\(\s*RefusalCode\.([A-Z_]+)'
+  PermissionConformanceProbe:
+    gates: domain.NoteService
+    catalogue: NoteService.create=@@service@@.note.write, NoteService.read=@@service@@.note.read, NoteService.update=@@service@@.note.write, NoteService.withdraw=@@service@@.note.write, NoteService.list=@@service@@.note.read
+    roleSource: platform.SystemRoles
+    roles: owner=@@service@@.note.read @@service@@.note.write; @@service@@-reader=@@service@@.note.read
+    rolesWithoutPermission: administration, member
+  # The black-box probes start the image of this service, built from the
+  # application this build packs.
+  Image:
+    name: @@artifactId@@:probe
+    dockerfile: src/main/docker/Dockerfile
+    context: target/quarkus-app
+  Environment:
+    @@SERVICE@@_DB_JDBC_URL: "{database.jdbc-url}"
+    @@SERVICE@@_DB_USERNAME: kumbuka_@@service@@
+    @@SERVICE@@_DB_PASSWORD: kit-test-only-runtime
+    @@SERVICE@@_MIGRATOR_USERNAME: @@service@@_migrator
+    @@SERVICE@@_MIGRATOR_PASSWORD: kit-test-only-migrator
+    @@SERVICE@@_OIDC_ISSUER: "{oidc.issuer}"
+    @@SERVICE@@_OIDC_AUDIENCE: "{oidc.audience}"
+    @@SERVICE@@_TENANT_ID: "{tenant.a}"
+  McpProtocolProbe:
+    version: "${project.version}"

@@ -1,0 +1,82 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
+# @@artifactId@@
+
+The @@service@@ service of the Kumbuka platform, built by the platform's
+service contract and held to it by the conformance kit
+[kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards), pinned at
+`@@kitVersion@@` in test scope.
+
+This repository was written by the service skeleton of the kit. Its one kind
+of object, the note, is an **example**: it shows the form every kind of object
+of a service takes, and is replaced by the service's own before its first
+release.
+
+## Build
+
+```
+cd backend
+mvn verify
+```
+
+`verify` runs the service's own tests, every probe of the kit's profile
+`service` against this tree, its packaged program and its image, and writes
+the board entry `target/kumbuka-guards/board-entry.json`, which fails the build
+where a probe the profile binds did not pass. The integration tests and the
+black-box probes need Docker; `mvn verify -DskipITs` leaves them out, together
+with the probes that read what they write and the board entry.
+
+The probes of the kit are never copied into this tree (ADR-0027 C11). What is
+particular to this service stands in two files of the test resources: the guard
+profile `kumbuka-guards.yaml` (the service, its base package, the departures it
+declares with their reasons, the image and its environment) and the probe
+fixture `kumbuka-guards-probe.yaml` (the calls that create, read, change, list
+and remove an object, the scopes, the seed and the grants of the runtime role).
+
+## Layout
+
+| Package | What it holds |
+|---|---|
+| `adapter.rest` | The REST adapter: the routes under `/api`, the declaration, `whoami`, the refusal mapper. |
+| `adapter.mcp` | The MCP adapter at `POST /mcp`, written by hand, and the tool list. |
+| `adapter.payload` | The records of every answer and refusal, the form checks of the arguments, the JSON customizer. |
+| `surface` | The verb surface and its check order, the address grammar, the refusal catalogue, the declaration, the start checks, the log facade, the message bundles. |
+| `domain` | The domain service, the gate of every call with its permissions, the entities, the clock. |
+| `repository` | The access to the store, the keyset clause of a page. |
+| `platform` | The scope directory and the role source of the community edition. |
+| `tenancy` | The tenancy template, copied from the kit by its sync tool and held against it by the drift probe. |
+
+The copies under `tenancy`, `surface.CanonicalJson`, `surface.Count`,
+`surface.VerbName` and `domain.Page` are the kit's canonical sources: they are
+never changed here, and are written again by the sync tool of the kit version
+the build pins:
+
+```
+cd backend
+mvn org.codehaus.mojo:exec-maven-plugin:@@execVersion@@:java \
+    -Dexec.mainClass=ai.kumbuka.guards.templates.TemplateSync -Dexec.classpathScope=test
+```
+
+## Configuration
+
+| Variable | What it sets |
+|---|---|
+| `@@SERVICE@@_DB_JDBC_URL` | The database of the service. |
+| `@@SERVICE@@_DB_USERNAME`, `@@SERVICE@@_DB_PASSWORD` | The runtime role, `kumbuka_@@service@@`, which owns nothing. |
+| `@@SERVICE@@_MIGRATOR_USERNAME`, `@@SERVICE@@_MIGRATOR_PASSWORD` | The migrator, which owns the schema `@@service@@`. |
+| `@@SERVICE@@_OIDC_ISSUER`, `@@SERVICE@@_OIDC_AUDIENCE` | The realm of the tenant and the audience every token carries; the service refuses to start without the audience. |
+| `@@SERVICE@@_TENANT_ID` | The tenant this installation serves; the service refuses to start without it. |
+
+Both roles exist before the first start, and neither is a superuser or carries
+`BYPASSRLS`: the first migration refuses to run otherwise.
+
+## Licence
+
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert.
+Licensed under the GNU Affero General Public License v3.0 only; see
+[LICENSE](LICENSE).

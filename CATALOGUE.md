@@ -622,18 +622,20 @@ contract; each is reported for the contract to settle.
 | C2 and C22 for the router (new) | C26 does not name sections 2, 20 and 22 for the router, which carries its own package, naming and test guards. | Not bound for the router; the router's `PackageStructureTest` and `NamingConventionTest` stay the router's. | The contract binds the router by the sections C26 lists. |
 | Edition and the contract (new) | The contract binds "every platform service" and says nothing of an enterprise edition repository. | The profile `edition` binds the static probes whose rule holds for the code the closed module carries, and every black-box probe against the composed image (ADR-0018/C9); rules of DEC-0038, ADR-0018 and DEC-0060 stand in the last section. | ADR-0018/C9 asks that the open code embedded in the composed product be verified. |
 | C18.2 and C24.1 (catalogue correction) | The appendix row of `isolation.ColdStartProbe` (step K3) cites C18.2 and C24.1. | Neither rule counts `ColdStartProbe` among its probes; both are `to-build`. | Starting one image twice holds neither N-1 compatibility nor the shape of the container build. |
+| C9.1 against C1.3 (new) | C9.1 binds a cursor to the technical identity of its scope; C1.3 decides the paging codes, `CURSOR_FOREIGN` among them, without knowing the scope. | The skeleton binds its cursor to the tenant, the name of the scope, the sort and the direction, and decides `CURSOR_FOREIGN` before the scope's visibility, as `fixture-service` does (second build order of step K5). | A binding to the technical identity can only be read once the scope has resolved, after the codes C1.3 has answered first. |
+| C8.5 and C13.2 (new) | C8.5 gives each constant of `RefusalCode` its HTTP status; C13.2 admits the reason code in a log line, and `LogFacadeTypeProbe` admits no enum that carries a value in an instance field. | The skeleton answers the status of a code by one exhaustive switch, so the constants carry no value (second build order of step K5). | Both rules hold; a status held in a field would bar the catalogue from a log line. |
+| C24.1 and the black-box probes (new) | C24.1 asks for a multi-stage build with a Maven stage; the black-box probes build the image from the application the service's build packed. | The skeleton carries the runtime stage alone, `src/main/docker/Dockerfile` over `target/quarkus-app`, as `fixture-service` does (second build order of step K5). | A Maven stage inside the image build would fetch the kit from the organisation's registry; C24.1 is a review criterion. |
 
 ## Still to come
 
-Step K5 is built in two orders. The first, this one, gives the catalogue by
-the rules of the contract with its data and its test, the profiles as
-manifests that bind each probe for each kind of repository, and the
-conformance board: the entry a consuming build writes about itself and the
-tool that gathers the entries into an overview. The second build order of
-step K5 adds the service skeleton in the module `skeleton`, and completes the
-step. The release 0.1.0 follows. The planned probes above are built in later
-orders; the guard column of the contract is switched to the classes of this
-catalogue by the concept side.
+Step K5 is complete. Its first build order gave the catalogue by the rules of
+the contract with its data and its test, the profiles as manifests that bind
+each probe for each kind of repository, and the conformance board; its second
+build order gave the service skeleton in the module `skeleton`, with the
+module `skeleton-proof`, which builds a service written from it in every
+build. Next comes the release 0.1.0, then the services take the kit in. The
+planned probes above are built in later orders; the guard column of the
+contract is switched to the classes of this catalogue by the concept side.
 
 # Appendix: the probes by build order
 
@@ -1119,6 +1121,68 @@ Out of this order by its own terms: `SharedCodeTableTest` (m, d) and
 of C8.7, is `refusals.SharedCodeTableProbe` against the canonical table
 `canonical/refusal/shared-codes.tsv` (second build order of step K4, "The
 shared code table" and "The cases of `SharedCodeTableTest`").
+
+## The service skeleton of the second build order of step K5
+
+The module `skeleton` holds the template of a service repository and
+`SkeletonGenerator`, which writes it for a service name and a base package
+(README.md, "How a new service starts: the skeleton"); the module
+`skeleton-proof` writes the service `sample` (base package `ai.kumbuka.sample`)
+in every build of the kit and builds it with the maven-invoker-plugin as its
+own Maven project, against the artefacts of the build. No probe is new and no
+manifest changes: the written service is held to the manifest of the profile
+`service` as it stands.
+
+| What | Where | Proven by |
+|---|---|---|
+| Placeholders replaced, none left; a target that is not empty refused; a service name or base package out of form refused; the copies of the canonical sources at the checksums of `canonical/SHA256SUMS`; no probe of the kit in the template | `SkeletonGenerator` | `SkeletonGeneratorTest` (module `skeleton`) |
+| Every static probe the profile binds green against the written tree, the probe of the packaged program against its `target/quarkus-app` | the build of `target/it/sample/backend` | `GeneratedSkeletonTest` (module `skeleton-proof`), from the reports of that build |
+| Every black-box probe green against an image built from the written tree, the declaration probes against the declaration its `DeclarationFileIT` writes | the same build, with Docker | `GeneratedSkeletonTest`, from the Failsafe reports |
+| The board entry: no failing probe, `VerbSurfaceConformanceProbe` the one skipped probe, with its reason | `target/kumbuka-guards/board-entry.json` of that build, written with `--check` | `GeneratedSkeletonTest` |
+
+### The departures of the skeleton's profile
+
+The departures every service of the skeleton's form makes, and no other; the
+service name and base package stand for those of the written service.
+
+| Departing probe | Target | Reason | Rule |
+|---|---|---|---|
+| `RawSqlArchitectureProbe` | `tenancy.TenantDatabaseBinding native 1` | The transaction-local binding is `set_config`, a function call JPQL has no form for. | C17.2, C19.4 |
+| `RawSqlArchitectureProbe` | `tenancy.TenantMigrationCallback native 1` | The binding before a migration is `set_config` on Flyway's connection, outside any entity manager. | C17.2, C18.1 |
+| `RefusalCatchProbe` | `tenancy.TenantRequestFilter` | `AutoCloseable.close` declares `Exception`; a failed unbind becomes a failure of the request. | C8.2 against C19.1 |
+| `PersistenceBoundaryProbe` | `tenancy.StringUuidConverter` | The tenant converter is a class of the tenancy template, which C17.1 does not name. | C17.1 against C19.1 (gap above) |
+| `SharedCodeTableProbe` | `<CODE> not carried` for `VALUE_UNDECLARED`, `PREDICATE_UNKNOWN`, `SELECTOR_UNDECLARED`, `SELECTOR_WITHDRAWN`, `ADDRESS_OCCUPIED`, `CLAIM_HELD`, `CLAIM_ABSENT`, `RECEIPT_WRONG`, `DRAW_EMPTY`, `TRANSITION_REFUSED`, `ROLE_INSUFFICIENT`, `PROCESS_RULE_VIOLATED`, `ACTOR_DELEGATED` | The skeleton has no occasion for the row's condition: no vocabulary of a scope, no filter, one fixed selector, allocated addresses, no hold, no receipt, no draw, no lifecycle, a read and a write permission alone, no process rule, no call reserved for a person. | C8.7, the rows bound `conditional` (C8.7 against C8.8, gap above) |
+
+Settings, not departures: `RedStateAnnotationProbe.minimumGates: 0`, because
+the gates of the skeleton are the probes of the kit, and the floor of
+`PositivePhrasingLintProbe` just below the count of its instructing texts.
+
+### What the skeleton showed of the kit
+
+Two defects of the kit showed at the written service and are mended in this
+order, neither weakening what is checked:
+
+- `wire.UnexpectedFailureProbe` read a log line as carrying the message of the
+  failure where it held the word `Connection`, and the class name the line
+  must carry (C8.3, C13.2) was
+  `org.hibernate.exception.JDBCConnectionException`. The probe now takes the
+  fully qualified class names out of the line before it looks for `jdbc:`,
+  `Connection` and `refused`; a message such as `Connection refused` is found
+  as before (`UnexpectedFailureLineTest`).
+- `BoardReport` read the reason of a skip from the attribute `message` alone,
+  which Surefire writes for a disabled test; for a test aborted by an
+  assumption -- a conditional probe whose condition is not met -- it writes the
+  reason into the text of the element, and the entry said "skipped without a
+  reason". It now reads that text as well (`BoardReportTest`).
+
+### Conditional probes in the skeleton
+
+`VerbSurfaceConformanceProbe` is the one probe the skeleton does not run: it
+keeps no scope vocabulary and carries no `AdministrationSurface`, so its
+profile sets no switch and the probe is skipped with its reason, and stands
+under `skippedProbes` of the board entry. `PermissionConformanceProbe` runs
+both halves, the profile naming the role source `platform.SystemRoles`;
+`IdempotencyProbe` runs its second test, the fixture naming a removal.
 
 ## Running order in a service
 

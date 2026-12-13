@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.repository;
+
+import @@package@@.domain.PageCursor;
+import @@package@@.domain.PageRequest;
+import jakarta.persistence.TypedQuery;
+
+import java.util.Optional;
+
+/**
+ * The keyset clause of a page, in the one class C9.3 names: after the last
+ * object of the page before by the sort key and the identifier, in the
+ * direction asked for, and one more than the page holds, so that a further
+ * page is known to exist.
+ *
+ * @param after      the cursor of the page before; empty for the first page
+ * @param descending whether the listing runs from the last to the first
+ * @param fetch      how many rows the query fetches: the page size and one more
+ */
+public record KeysetClause(Optional<PageCursor> after, boolean descending, int fetch) {
+
+    /** The clause of {@code request}. */
+    public static KeysetClause of(PageRequest request) {
+        return new KeysetClause(request.after(), request.descending(), request.size() + 1);
+    }
+
+    /** The condition after the cursor, for the entity named {@code alias}; empty for the first page. */
+    public String where(String alias) {
+        if (after.isEmpty()) {
+            return "";
+        }
+        String beyond = descending ? "<" : ">";
+        return " AND (" + alias + ".createdAt " + beyond + " :afterCreated OR (" + alias + ".createdAt = :afterCreated"
+            + " AND " + alias + ".id " + beyond + " :afterId))";
+    }
+
+    /** The order of the page, for the entity named {@code alias}. */
+    public String order(String alias) {
+        String direction = descending ? " DESC" : " ASC";
+        return " ORDER BY " + alias + ".createdAt" + direction + ", " + alias + ".id" + direction;
+    }
+
+    /** Binds the parameters of {@link #where} to {@code query}. */
+    public void bind(TypedQuery<?> query) {
+        after.ifPresent(cursor -> query.setParameter("afterCreated", cursor.lastCreated())
+            .setParameter("afterId", cursor.lastId()));
+    }
+}

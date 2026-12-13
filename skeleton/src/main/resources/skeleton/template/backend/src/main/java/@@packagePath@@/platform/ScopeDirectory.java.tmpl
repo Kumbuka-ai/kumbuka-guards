@@ -1,0 +1,58 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.platform;
+
+import @@package@@.domain.ScopePermission;
+import @@package@@.repository.ScopeAccessRepository;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The platform's answer to two questions about a scope: whether a subject sees
+ * it, and which permissions of this service the subject holds in it.
+ *
+ * <p>A subject sees a scope where it holds a role there that grants a
+ * permission of this service; a subject that holds none sees no scope of it,
+ * and a call that names one answers {@code NOT_FOUND}, never a permission
+ * refusal (REQ-0017, the 403 class of C8.7). The roles come from the scope
+ * directory, their permissions from the role source; nothing is read from the
+ * token (C15.3).
+ */
+@ApplicationScoped
+public class ScopeDirectory {
+
+    private final ScopeAccessRepository scopes;
+
+    public ScopeDirectory(ScopeAccessRepository scopes) {
+        this.scopes = scopes;
+    }
+
+    /** The scope named {@code slug}, where {@code subject} sees it. */
+    public Optional<VisibleScope> visible(String subject, String slug) {
+        if (SystemRoles.permissionsOf(scopes.roles(slug, subject)).isEmpty()) {
+            return Optional.empty();
+        }
+        return scopes.scope(slug).map(scope -> new VisibleScope(scope.id(), scope.slug()));
+    }
+
+    /** Whether {@code subject} holds {@code permission} in the scope it names. */
+    public boolean permits(String subject, ScopePermission permission) {
+        return SystemRoles.permissionsOf(scopes.roles(permission.scope(), subject)).contains(permission.getName());
+    }
+
+    /**
+     * A scope a caller sees.
+     *
+     * @param id   its technical identity, which a log line names (C13.3)
+     * @param slug its name, which a call addresses
+     */
+    public record VisibleScope(UUID id, String slug) {
+    }
+}

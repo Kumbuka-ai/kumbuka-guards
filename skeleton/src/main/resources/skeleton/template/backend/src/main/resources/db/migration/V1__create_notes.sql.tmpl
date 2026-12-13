@@ -1,0 +1,121 @@
+-- Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- This file is part of Kumbuka and is licensed under the GNU Affero
+-- General Public License v3.0 only. See the LICENSE file in the
+-- repository root for the full licence text.
+
+-- The first migration of the @@service@@ service: the notes, the example of a kind
+-- of object a new service replaces by its own; the idempotency ledger (C10.4);
+-- and the two tables of the scope directory, which stand in for the platform's
+-- read contract and which the probe fixture fills (kumbuka-guards-probe.yaml).
+-- Additive as held by its author, as every migration after it is to be (C18.2).
+-- Applied once, it is never edited again; a change is a new migration.
+
+-- Neither the migrator, which owns every relation here, nor the runtime role may
+-- be exempt from row level security: the chain refuses, it does not repair
+-- (ADR-0005, C19.4).
+DO $$
+DECLARE
+    is_super  boolean;
+    is_bypass boolean;
+BEGIN
+    SELECT rolsuper, rolbypassrls INTO is_super, is_bypass FROM pg_catalog.pg_roles WHERE rolname = current_user;
+    IF is_super OR is_bypass THEN
+        RAISE EXCEPTION 'the migrating role % carries superuser=% bypassrls=%; migrate as a role that carries '
+            'neither', current_user, is_super, is_bypass;
+    END IF;
+    SELECT rolsuper, rolbypassrls INTO is_super, is_bypass FROM pg_catalog.pg_roles
+        WHERE rolname = 'kumbuka_@@service@@';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'the runtime role kumbuka_@@service@@ does not exist; the platform creates it before the '
+            'first start';
+    END IF;
+    IF is_super OR is_bypass THEN
+        RAISE EXCEPTION 'the runtime role kumbuka_@@service@@ carries superuser=% bypassrls=%; either makes every '
+            'policy of this schema inert, so recreate the role without them', is_super, is_bypass;
+    END IF;
+END
+$$;
+
+-- EXAMPLE: the notes. A new service replaces this table, its grants and its
+-- policy by the tables of its own kind of object, before its first release.
+CREATE TABLE note (
+    id         bigserial PRIMARY KEY,
+    tenant_id  uuid        NOT NULL,
+    scope      text        NOT NULL,
+    title      text        NOT NULL,
+    body       text,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL
+);
+
+CREATE INDEX idx_note_scope ON note (tenant_id, scope, id);
+
+-- The idempotency ledger: a key per caller, held 24 hours (C10.4).
+CREATE TABLE idempotency_key (
+    id            bigserial PRIMARY KEY,
+    tenant_id     uuid        NOT NULL,
+    caller        text        NOT NULL,
+    key           text        NOT NULL,
+    fingerprint   text        NOT NULL,
+    scope         text        NOT NULL,
+    object_id     bigint      NOT NULL,
+    first_seen_at timestamptz NOT NULL,
+    CONSTRAINT uq_idempotency_key_caller UNIQUE (tenant_id, caller, key)
+);
+
+-- The scope directory: the scopes of the tenant, and the roles a subject holds
+-- in each. The platform keeps them; the service reads them and writes nothing.
+CREATE TABLE scope_directory (
+    id        uuid    PRIMARY KEY,
+    tenant_id uuid    NOT NULL,
+    slug      text    NOT NULL,
+    locked    boolean NOT NULL DEFAULT false,
+    CONSTRAINT uq_scope_directory_slug UNIQUE (tenant_id, slug)
+);
+
+CREATE TABLE scope_access (
+    id        bigserial PRIMARY KEY,
+    tenant_id uuid NOT NULL,
+    slug      text NOT NULL,
+    subject   text NOT NULL,
+    role      text NOT NULL,
+    CONSTRAINT uq_scope_access_role UNIQUE (tenant_id, slug, subject, role)
+);
+
+-- Every table is bound to its tenant by a forced policy on the binding the
+-- tenancy template sets per transaction (C19.4).
+ALTER TABLE note ENABLE ROW LEVEL SECURITY;
+ALTER TABLE note FORCE ROW LEVEL SECURITY;
+CREATE POLICY note_tenant_isolation ON note
+    USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+ALTER TABLE idempotency_key ENABLE ROW LEVEL SECURITY;
+ALTER TABLE idempotency_key FORCE ROW LEVEL SECURITY;
+CREATE POLICY idempotency_key_tenant_isolation ON idempotency_key
+    USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+ALTER TABLE scope_directory ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scope_directory FORCE ROW LEVEL SECURITY;
+CREATE POLICY scope_directory_tenant_isolation ON scope_directory
+    USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+ALTER TABLE scope_access ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scope_access FORCE ROW LEVEL SECURITY;
+CREATE POLICY scope_access_tenant_isolation ON scope_access
+    USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+
+-- The runtime role reaches the schema and holds what the service does, table by
+-- table: nothing on the migration history and nothing that lets it create.
+REVOKE ALL ON SCHEMA @@service@@ FROM PUBLIC;
+GRANT USAGE ON SCHEMA @@service@@ TO kumbuka_@@service@@;
+GRANT SELECT, INSERT, UPDATE, DELETE ON note TO kumbuka_@@service@@;
+GRANT USAGE ON SEQUENCE note_id_seq TO kumbuka_@@service@@;
+GRANT SELECT, INSERT, DELETE ON idempotency_key TO kumbuka_@@service@@;
+GRANT USAGE ON SEQUENCE idempotency_key_id_seq TO kumbuka_@@service@@;
+GRANT SELECT ON scope_directory TO kumbuka_@@service@@;
+GRANT SELECT ON scope_access TO kumbuka_@@service@@;
