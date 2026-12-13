@@ -246,7 +246,7 @@ public final class TestScopeProbe {
                 continue;
             }
             String written = text(dependency, "scope");
-            String scope = written == null ? "test" : resolve(written, properties);
+            String scope = written == null ? null : resolve(written, properties);
             if (written == null && managed.contains(dependency)) {
                 continue;
             }
