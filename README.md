@@ -358,7 +358,12 @@ refused rather than repaired, and neither leaves a tenant behind:
   binding, and `current()` answers the configured resolver until something
   binds anew. The stack matches a closing handle by identity, not by tenant,
   so a handle whose binding ended with its request fails loudly when it is
-  closed later and never pops a binding of another request.
+  closed later and never pops a binding of another request. The response
+  filter empties the thread on every path, also where it finds no handle to
+  close because the request's code removed the property that held it. And
+  the request filter does not leave a binding whose handle it could not
+  store: where storing the property fails after the bind, it empties the
+  thread and the failure stays the request's.
 - *A second tenant in one transaction.* `TenantDatabaseBinding` sets
   `app.tenant_id` once per transaction. A second call with the same tenant is
   a no-op; a second call with a different tenant is logged
