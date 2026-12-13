@@ -81,7 +81,7 @@ public final class CopiedProbeProbe {
     public static final int MINIMUM_SHARED = 40;
 
     /** The least share of the class's runs, or of the probe's, that the shared runs make up. */
-    public static final double OVERLAP = 0.95;
+    public static final double OVERLAP = 0.2;
 
     @Test
     void the_test_tree_carries_no_copy_of_a_probe_of_the_kit(GuardProfile profile) {
