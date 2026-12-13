@@ -9,12 +9,10 @@ package ai.kumbuka.guards.statics.edition;
 
 import ai.kumbuka.guards.core.GuardProfile;
 import ai.kumbuka.guards.core.GuardProfileExtension;
-import ai.kumbuka.guards.core.ProfileKind;
 import ai.kumbuka.guards.statics.Findings;
 import ai.kumbuka.guards.statics.ProbeSettings;
 import ai.kumbuka.guards.statics.SourceTree;
 import ai.kumbuka.guards.statics.texts.MessageBundleProbe;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -42,9 +40,9 @@ import java.util.stream.Stream;
  * {@code versioned_ref} in its enterprise part; an enterprise build carries
  * them by replacing the type check (C11), and the community code must not
  * name them. An enterprise edition repository, profile {@code edition},
- * carries that part by design, and the router no catalogue: against either the
- * probe does not run and the report says so, aborted with the reason and
- * reported as skipped, never as passed.
+ * carries that part by design, and the router no catalogue: neither profile
+ * binds the probe (the manifests of the profiles), so against either it is
+ * skipped with that reason, never reported as passed.
  *
  * <p>Three places are searched, each where a type would have to be named to
  * be carried: the main sources, comments removed -- no string literal names
@@ -79,9 +77,6 @@ public final class EnterpriseCatalogueAbsenceProbe {
 
     @Test
     void the_community_code_names_no_enterprise_type_of_the_catalogue(GuardProfile profile) {
-        Assumptions.assumeTrue(profile.profile() == ProfileKind.SERVICE, () -> "not run against "
-            + profile.service() + ": the profile is " + profile.profile().yamlName() + ", and DEC-0060/C11 binds the "
-            + "community repository of a service, profile service");
         SourceTree tree = SourceTree.of(profile);
         String directory = ProbeSettings.of(profile, MessageBundleProbe.class.getSimpleName(), "messages")
             .string("messages", "messages");

@@ -56,8 +56,9 @@ class EnterpriseCatalogueAbsenceRedProofTest {
         assertThat(outcome.verdict()).as("a probe that does not run is never reported as passed")
             .isEqualTo(ProbeOutcome.Verdict.FAILED);
         assertThat(outcome.messages()).singleElement().asString()
-            .startsWith("aborted: ")
-            .contains("not run against fixture: the profile is edition, and DEC-0060/C11 binds the community repository of a service, profile service");
+            .startsWith("skipped: ")
+            .contains("EnterpriseCatalogueAbsenceProbe is not bound by the profile edition")
+            .contains("ai/kumbuka/guards/core/profiles/edition.tsv does not list it");
     }
 
     @Test

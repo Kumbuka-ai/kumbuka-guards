@@ -7,12 +7,58 @@ repository root for the full licence text.
 -->
 # Catalogue of the probes
 
-Every probe of the kit, the rule of the service contract
-(`code-conventions/service-contract.md` in platform-specs) it checks, what it
-reads, and the fixture that shows it red. A probe is observed red against its
-planted fixture in `fixtures` on every build of the kit (ADR-0027 C10).
+The catalogue of the kit by the rules of the service contract
+(`code-conventions/service-contract.md` in platform-specs): for every rule,
+where the kit stands -- probed, partly probed, to be built, kept by the
+service, a start check, or not buildable by the contract's own word --, the
+probes that check it, the probes planned where the kit lacks one, and the
+profiles the rule binds; then the probes without a rule of the contract, the
+planned probes, and the manifest of each profile. The appendix keeps the
+catalogue as it grew, by build order: per probe what it reads, its settings,
+its departures, the fixture that shows it red and the guards of the services
+it merges. A probe is observed red against its planted fixture in `fixtures`
+or `fixture-service` on every build of the kit (ADR-0027 C10).
 
 ## How to read this catalogue
+
+**The main part is generated.** Its data is
+`core/src/main/resources/ai/kumbuka/guards/core/catalogue/rules.tsv` (one row
+per rule), `kit-probes.tsv` beside it, and the manifests of the profiles
+(`core/src/main/resources/ai/kumbuka/guards/core/profiles/`). `RuleCatalogueTest`
+holds the data against the probes the kit builds and against the manifests,
+`ProfileManifestTest` holds the manifests closed against the built probes, and
+`CatalogueDocumentTest` renders the part between the two markers below and
+fails where the document differs from the data. Generated rather than kept by
+hand beside a test of agreement, because the data has a second reader -- the
+manifests bind the probes in every consuming build -- and two hand-kept copies
+of 125 rows would differ in the first change nobody rendered. After a change
+of the data:
+
+```
+mvn -pl core test -Dtest=CatalogueDocumentTest -Dkumbuka.guards.catalogue.write=true
+```
+
+**The rows.** One per rule `C<section>.<n>` of the contract's tables; one per
+rule below a table that names a guard, written `C8.7/<case>` (the order of
+permission and object rules, the order of permission and process rule, the
+members of `data`); and, in the last section, one per rule of another node
+the profile `edition` is derived from. The column Guard in the contract is the
+guard column at the commit named in the summary, shortened where it is long.
+
+**The status.** A rule is `probed` where the probes named check what the rule
+asks; `partial` where a part the rule asks is decidable and no probe checks it,
+or where a profile the rule binds binds none of its probes -- the remark names
+the part. A probe that checks a neighbouring rule does not make a rule
+`probed`. `to-build` names under Planned the probe the kit lacks; `start-check`
+is a check the service runs at its start, observed by the named probe;
+`service`, `review` and `none-buildable` give their reason in the remark.
+
+**The profiles.** The profiles the rule binds. A probe named in a row is bound
+by at least one of them, and a `probed` rule has a bound probe in every one of
+them. Which probe runs against which kind of repository stands in the
+manifests alone; the column follows them.
+
+**The appendix** keeps the tables of the build orders:
 
 - **Module**: the artefact the probe ships in. The probes of step K2 are in
   `kumbuka-guards-static`, package `ai.kumbuka.guards.statics` and the
@@ -58,6 +104,539 @@ merged nor split. The helper
 `SourceTree` that all three services carried is the kit helper
 `ai.kumbuka.guards.statics.SourceTree`, and no probe.
 
+<!-- generated:catalogue -- rendered by CatalogueDocumentTest from rules.tsv, kit-probes.tsv and the manifests of the profiles; edit those, not this part -->
+
+## Summary
+
+Written against `code-conventions/service-contract.md` at platform-specs `fed916d1df9ddbb2afaa3b3ae9920a5de273a4a9`.
+
+| Status | Rules of the contract | Rules of other nodes | What it means |
+|---|---|---|---|
+| `probed` | 48 | 0 | One or more probes of the kit check the rule. |
+| `partial` | 31 | 1 | The kit checks a part of the rule; the remark names the part it lacks. |
+| `to-build` | 32 | 2 | A probe could check the rule and the kit has none; Planned names it. |
+| `service` | 1 | 0 | The rule stays with the service; the remark says why. |
+| `start-check` | 4 | 0 | A start-up check of the service holds the rule, observed by a probe of the kit where one is named. |
+| `none-buildable` | 1 | 0 | The contract itself says no guard is buildable. |
+| `review` | 5 | 0 | The contract names a review criterion and no probe is planned: deciding it means reading prose or judging a design. |
+| total | 122 | 3 | |
+
+## The rules, by section of the contract
+
+### 1. Layer model and request path
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C1.1 | `probed` | `PackageDirectionProbe`, `EntryPathProbe` |  | service, edition | PackageDirectionTest (direction); EntryPathTest (worklist; to build elsewhere) | Edition: PackageDirectionProbe over the closed module's own classes; the path through VerbSurface is the core's. |
+| C1.2 | `probed` | `ValidationPlacementProbe` |  | service, edition | ValidationPlacementTest | Bean Validation constraints as written in the main sources, only in adapter.payload and adapter.mcp. |
+| C1.3 | `partial` | `CheckOrderConformanceProbe`, `ScopeIsolationProbe` |  | service, edition | to build: CheckOrderConformanceIT | Probed against an invisible scope: create, change without and with a stale token, stale removal, an undeclared argument, a page size that is no number, an unreadable cursor; a member without a grant. Missing: the vocabulary codes (VALUE_UNDECLARED, PREDICATE_UNKNOWN, SELECTOR_UNDECLARED, SELECTOR_WITHDRAWN) combined with an invisible scope; they need a scope vocabulary in the probe fixture, a further case of CheckOrderConformanceProbe. |
+| C1.4 | `to-build` |  | `TransactionBoundaryProbe` | service, edition | TransactionalReadArchitectureTest; to build: clause refusing @Transactional in adapter | TransactionalReadArchitectureProbe, the kit form of the guard the contract names, holds C19.3 and not this rule. To build: no @Transactional on a class or method of adapter, and the public methods of VerbSurface and AdministrationSurface open the transaction. |
+| C1.5 | `none-buildable` |  |  | service | none buildable (Open point 1) | Open point 1: an entity does not cross the transaction boundary; no guard proposed. |
+| C1.6 | `partial` | `EntryPathProbe`, `VerbSurfaceConformanceProbe`, `SharedClassNamesProbe` | `VerbVocabularyGuardProbe` | service | EntryPathTest; VerbVocabularyGuardTest; VerbSurfaceConformanceTest (worklist, to build elsewhere) | Probed: no class of adapter.mcp reaches AdministrationSurface, the closure of the built routes against both declaration files, AdministrationSurface present where the switch is set (VerbSurfaceConformanceProbe conditional). Missing: VerbVocabularyGuardTest, built in no service (the public methods of VerbSurface are the carried verbs, unchanged). That AdministrationSurface adds no second write logic is no probe. |
+
+### 2. Packages and class names
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C2.1 | `probed` | `PackageStructureProbe` |  | service, edition | PackageStructureTest |  |
+| C2.2 | `probed` | `PackageDirectionProbe` |  | service, edition | PackageDirectionTest |  |
+| C2.3 | `probed` | `NamingConventionProbe` |  | service, edition | NamingConventionTest |  |
+| C2.4 | `partial` | `SharedClassNamesProbe` | `EditionLayerProbe` | service, edition | to build: SharedClassNamesTest | Service: every name of the list present by its simple name (SharedClassNamesProbe). Edition: the names come with the core on the class path and the closed module declares none of them (ee-dispatch SharedClassNamesTest); SharedClassNamesProbe asks for them in the module's own tree and is not bound; to build as EditionLayerProbe. |
+
+### 3. REST surface
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C3.1 | `to-build` |  | `RestRouteFormProbe` | service | to build: RestRouteFormTest (exists in dispatch, generalised) | Base path /api, the three object paths, a colon verb split at the last colon from one enum CustomMethod in adapter.rest; read from the compiled JAX-RS routes. |
+| C3.2 | `partial` | `DeclarationAccessProbe`, `HealthAndWhoamiProbe` | `RestRouteFormProbe` | service, edition | RestRouteFormTest (to extend: a scope named declaration or whoami refused before routing) | Probed: the declaration at its one path and at no other, a path below it ADDRESS_MALFORMED, GET /api/whoami answering. Missing: a scope named declaration or whoami refused before routing, and no further literal path. |
+| C3.3 | `partial` | `CheckOrderConformanceProbe` | `RestRouteFormProbe` | service, edition | to build: clause in RestRouteFormTest; CheckOrderConformanceIT for the bare method | Probed on the wire: PUT and an undeclared colon verb answer VERB_NOT_CARRIED 405 with Allow and data.accepts. Missing: a colon verb the service declares and does not carry at this address, and the static clause of RestRouteFormTest. |
+| C3.4 | `partial` | `ToolNameProbe` |  | service, edition | DeclarationConformanceIT (every service) | Probed in the declaration: every REST name a verb, every identity &lt;service&gt;_&lt;rest name&gt;. That the built routes carry exactly these names is the service's DeclarationConformanceIT (classified b in K3: it holds the service's own surface). |
+| C3.5 | `partial` | `VerbSurfaceConformanceProbe` | `RestRouteFormProbe` | service | VerbSurfaceConformanceTest (closure); RestRouteFormTest (admin path form; admin refused as a selector) | Probed: every route in one of the two files, administration routes under /api/{scope}/admin/, verb routes not (conditional on the switch). Missing: admin refused as the name of a selector. |
+
+### 4. MCP adapter
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C4.1 | `partial` | `McpProtocolProbe` | `McpLibraryAbsenceProbe` | service, edition | McpProtocolIT (to build where absent) | Probed: POST /mcp, JSON-RPC 2.0, 2025-06-18, the four methods, a notification answered 202. Missing: hand-written in adapter.mcp.McpAdapter, no MCP library (a static reading of the classes and the dependencies). |
+| C4.2 | `probed` | `ToolNameProbe`, `McpProtocolProbe` |  | service, edition | to build: ToolNameTest | ToolNameProbe in the declaration; tools/list the identities of the served declaration in its order (McpProtocolProbe). |
+| C4.3 | `partial` | `McpProtocolProbe` | `RouterMcpProtocolProbe` | service, router, edition | to build: McpProtocolIT | Service, edition: an unknown tool and an unknown method answered -32602 with accepts and -32601 (McpProtocolProbe). Router, bound by C4.3 through C26: McpProtocolProbe holds the services' protocol version and declaration and is not bound for the router; its form for the router is to be built. |
+| C4.4 | `probed` | `McpProtocolProbe` |  | service, edition | McpProtocolIT |  |
+| C4.5 | `probed` | `McpProtocolProbe` |  | service, edition | to build: clause in McpProtocolIT (equals the POM version) | serverInfo.version equal to settings.McpProtocolProbe.version, which the profile takes from the POM. A literal equal to the version passes until the version moves. |
+| C4.6 | `to-build` |  | `LocalMcpSwitchProbe` | service | LocalMcpOnIT, LocalMcpOffIT (dispatch) | The MCP adapter switched by @IfBuildProperty kumbuka.local-mcp.enabled, on by default; a static reading of the adapter and the configuration. |
+| C4.7 | `probed` | `ToolSchemaProjectionProbe`, `McpProtocolProbe` |  | service, edition | to build: ToolSchemaProjectionTest | ToolSchemaProjectionProbe against the files the build writes; McpProtocolProbe against tools/list of the image. |
+| C4.8 | `probed` | `EntryPathProbe` |  | service | EntryPathTest (no class in adapter.mcp calls AdministrationSurface) |  |
+
+### 5. Declaration
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C5.1 | `probed` | `DeclarationAccessProbe` |  | service, edition | to build: DeclarationAccessIT | The transitional paths of memory are declared departures (target GET &lt;path&gt;). |
+| C5.2 | `probed` | `DeclarationAccessProbe` |  | service, edition | to build: DeclarationAccessIT |  |
+| C5.3 | `partial` | `DeclarationShapeProbe`, `DeclarationAccessProbe`, `TemplateDriftProbe` | `DeclarationVersionProbe` | service, edition | to build: DeclarationShapeTest against a schema held in the test tree | Probed: the members and the entries of reasons against the kit's schema, the version as sha256: and 64 hex digits and stable, the canonical source of RFC 8785 (CanonicalJson) carried unchanged. Missing: the version recomputed from the served document over its canonical form. |
+| C5.4 | `probed` | `DeclarationShapeProbe`, `DeclarationAccessProbe` |  | service, edition | DeclarationShapeTest | DeclarationShapeProbe on the file the build writes; DeclarationAccessProbe applies the same check to the served document. |
+| C5.5 | `probed` | `DeclarationShapeProbe`, `DeclarationAccessProbe` |  | service, edition | DeclarationShapeTest |  |
+| C5.6 | `start-check` | `SurfaceDeclarationGuardProbe` |  | service | DeclarationGuard start-up check, observed by SurfaceDeclarationGuardTest | The start check is the service's surface.DeclarationGuard. SurfaceDeclarationGuardProbe holds the rule over the document the build writes and that the check exists and runs at the start; that it refuses a start is the service's unit test (classified b in K2). |
+| C5.7 | `to-build` |  | `AdministrationUndeclaredProbe` | service | review criterion | Decidable from files the kit reads already: no call of administration-surface.tsv is a call of the declaration or of tools/list. |
+| C5.8 | `partial` | `DeclarationShapeProbe`, `DeclarationAccessProbe` | `DeliveryRecordProbe` | service, edition | to build: DeclarationShapeTest (member present) | Probed: rule_carrying present at the top level. The delivery record a read of such an object writes is C28.2, to be built. |
+
+### 6. Answers
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C6.1 | `probed` | `AnswerShapeConformanceProbe` |  | service, edition | to build: AnswerShapeConformanceIT |  |
+| C6.2 | `probed` | `AnswerShapeConformanceProbe`, `SurfaceHeaderProbe`, `ReadOnlySurfaceHeaderProbe` |  | service, edition | AnswerShapeConformanceIT; to build: SurfaceHeaderIT |  |
+| C6.3 | `to-build` |  | `ReceiptProbe` | service | AnswerShapeConformanceIT | Conditional: only where a call holds an object. AnswerShapeConformanceProbe leaves dispatch's receipt out; the probe fixture names no claim yet. |
+| C6.4 | `probed` | `AnswerShapeConformanceProbe` |  | service, edition | AnswerShapeConformanceIT |  |
+| C6.5 | `to-build` |  | `ProjectionProbe` | service, edition | to build: ProjectionIT | Needs a field the probe fixture hides from one caller and shows another. |
+
+### 7. Serialisation
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C7.1 | `partial` | `PayloadShapeProbe` | `PayloadRecordProbe` | service, edition | to build: PayloadShapeTest (no method in adapter returns Map as an entity) | Probed: no method of an adapter that hands something out returns a Map or a List of maps. Missing: every answer and refusal body a record in adapter.payload with explicit snake_case @JsonProperty names, the protocol's members excepted. |
+| C7.2 | `partial` | `SerialisationProbe` | `SerialisationConfigurationProbe` | service, edition | to build: SerialisationIT | Probed on the wire: no member null over both surfaces. Missing: one ObjectMapperCustomizer per service in adapter.payload setting NON_NULL. |
+| C7.3 | `partial` | `SerialisationProbe` | `SerialisationConfigurationProbe` | service, edition | SerialisationIT | Probed on the wire: ISO-8601 UTC to the microsecond. Missing: written by the customizer and nowhere else; an instant finer than a microsecond is no observable of the wire (classified d in K3). |
+| C7.4 | `partial` | `NullIsAbsentProbe` |  | service, edition | NullIsAbsentIT (today NullArgumentIT, NullArgumentProbeIT, NullIsAbsentIT) | Probed: null against left out at the top level and under fields, on create and change, both surfaces. Missing: inside the maps fields holds (attributes and the like) at every depth, a further case of NullIsAbsentProbe. NullArgumentIT and NullArgumentProbeIT, which the guard column names, are built in no service. |
+| C7.5 | `to-build` |  | `BuildShapeProbe` | service, edition | to build: NullAway in the compiler, on every main source set | NullAway runs in the service's compiler, which no probe of the kit can be; the kit can read that the compiler is configured with it on every main source set. |
+| C7.6 | `probed` | `VocabularyFormProbe` |  | service | to build: VocabularyFormTest | Every declared fixed value. Values a scope declares through its administration surface are the scope's data and not read. |
+| C7.7 | `to-build` |  | `ClearArgumentProbe` | service, edition | to build: ClearArgumentIT |  |
+| C7.8 | `partial` | `UnknownArgumentProbe` |  | service, edition | to build: UnknownArgumentIT | Probed: every call, both surfaces, top level and inside fields, REST query and body. Missing: the members of list arguments (at every depth), which K3 left out as particular to dispatch. |
+
+### 8. Refusals and exceptions
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C8.1 | `partial` | `RefusalTypeProbe` | `EditionLayerProbe` | service, edition | to build: RefusalTypeTest | Service: RefusalTypeProbe. Edition: an exception type of the closed module is a third type of the composed service; RefusalTypeProbe asks for the core's domain exception in the module's own tree and is not bound; to build as EditionLayerProbe. See Contract gaps (C8.1 for shared code). |
+| C8.2 | `probed` | `RefusalCatchProbe` |  | service, edition | to build: RefusalCatchTest |  |
+| C8.3 | `partial` | `UnexpectedFailureProbe`, `UnmintedReferenceProbe`, `CheckOrderConformanceProbe`, `MissingGrantProbe`, `LogFacadeAccessProbe` |  | service, edition | to build: UnexpectedFailureIT; LogContentGuardTest; CheckOrderConformanceIT for 404 and 405 | Probed: UNEXPECTED_FAILURE 500 with a fresh data.reference on both surfaces, one ERROR line per reference without stack trace and message, the mint in UnexpectedFailures, a framework 404 and 405 as envelopes, a refused grant never answered as nothing there, no log call taking a Throwable (LogFacadeAccessProbe, with LogFacadeTypeProbe the replacement of LogContentGuardTest under C13.2). Missing: the line naming the exception's class names; a 401, 403 or other framework status handed back unchanged beyond the call without a token. |
+| C8.4 | `partial` | `NotFoundIdentityProbe`, `ScopeIsolationProbe` | `PayloadRecordProbe` | service, edition | to build: NotFoundIdentityIT | Probed: NOT_FOUND without data, byte-identical for absent, invisible and unroutable, on both surfaces. Missing: the envelope a record RefusalPayload. |
+| C8.5 | `start-check` | `RefusalCatalogueGuardProbe`, `SharedCodeTableProbe` |  | service | RefusalCatalogueGuardTest (to align) | The start check is the service's RefusalCatalogueGuard. RefusalCatalogueGuardProbe holds every constant against the declaration and the check present at the start; SharedCodeTableProbe reads the status of each constant. Not probed: the one exhaustive switch from Reason to RefusalCode. |
+| C8.6 | `partial` | `RefusalReasonFormProbe` |  | service, router | RefusalReasonFormTest; subject before state a review criterion | Probed: two segments, no negation first, the closed list of exceptions. Subject before state is a review criterion by the contract's own guard column. |
+| C8.7 | `probed` | `SharedCodeTableProbe` |  | service | to build: SharedCodeTableTest against a copy of the table in the test tree | Against the canonical table shared-codes.tsv; the binding every or conditional per row is the kit's choice (Contract gaps: C8.7 against C8.8). The router is left out as K4 decided (Contract gaps: router and C8.7). |
+| C8.7/permission-before-object-rules | `probed` | `PermissionBeforeLockProbe`, `PermissionRefusalProbe` |  | service, edition | a case in CheckOrderConformanceIT (locked scope: read permissions only, the permission refusal; write permission, SCOPE_LOCKED) | The rule below the table of C8.7. |
+| C8.7/permission-before-process-rule | `to-build` |  | `PermissionBeforeProcessRuleProbe` | service | a case in CheckOrderConformanceIT (to build) | Conditional: only where a service carries process rules (DEC-0054). The rule below the table of C8.7. |
+| C8.7/data-members | `probed` | `SharedCodeTableProbe` |  | service | SharedCodeTableTest (to build, against a copy of both tables) | Every member of the service's payload of data on the list data-members.tsv. The guard below the members of data. |
+| C8.8 | `probed` | `RefusalCoverageProbe` |  | service | to build: RefusalCoverageTest |  |
+
+### 9. Pages
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C9.1 | `partial` | `ForeignTenantCursorProbe` | `PagingProbe` | service, edition | each service's conformance probe (ADR-0049) | Probed: a cursor of another tenant's scope refused with CURSOR_FOREIGN on both surfaces. Missing: the default 50 and the maximum 200, PAGE_SIZE_REJECTED, sort and direction, and the cursor bound to selector, filter fingerprint, sort and direction. |
+| C9.2 | `probed` | `AnswerShapeConformanceProbe` |  | service, edition | to build: clause in AnswerShapeConformanceIT |  |
+| C9.3 | `partial` | `SharedClassNamesProbe` |  | service | to build: SharedClassNamesTest | Probed: KeysetClause in repository. The fetch of page_size + 1 is no observable of the wire and no form the static probes read; it stays with review. |
+
+### 10. Transport artefacts
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C10.1 | `partial` | `ConflictTokenProbe`, `ClockUsageProbe` |  | service, edition | to build: ConflictTokenIT (two writes in the same microsecond yield two tokens; a no-op write keeps it) | Probed: the token at microsecond precision, rising over two changes, kept by a change that changes nothing; no column default and no trigger of the database on a token column (ClockUsageProbe). Missing: two writes in one microsecond and a clock set back (classified d in K3: needs a declared test clock). |
+| C10.2 | `to-build` |  | `ConcurrentWriteProbe` | service, edition | to build: ConcurrentWriteIT (two writers, one token: exactly one succeeds) | Black-box with two callers in parallel. LockedReadRefreshProbe holds C11.1, not the atomic comparison. |
+| C10.3 | `probed` | `ConflictTokenProbe` |  | service, edition | ConflictTokenIT |  |
+| C10.4 | `partial` | `IdempotencyProbe` |  | service, edition | to build: IdempotencyIT (including: the object is removed, then the repeat is refused) | Probed: same key and arguments, one key on both surfaces, a spent key with other arguments, another caller's key, a key of 256 characters, a repeat after removal (conditional on a remove in the fixture). Missing: the expiry after 24 hours and the removal of expired keys (classified d in K3: needs a declared test clock); a key on claim. |
+| C10.5 | `to-build` |  | `ReceiptProbe` | service | to build: ReceiptIT | Conditional: only where a hold issues a receipt. |
+| C10.6 | `to-build` |  | `LeaseProbe` | service | DeclarationConformanceIT | Conditional: only where a call takes a lease; duration ISO-8601 with the default PT30M, read from the declaration. |
+
+### 11. Concurrency
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C11.1 | `probed` | `LockedReadRefreshProbe` |  | service, edition | LockedReadRefreshTest (to spread) |  |
+| C11.2 | `to-build` |  | `LeaseProbe` | service | to build: LeaseExpiryIT | Conditional: only where a call takes a lease; a short lease read after its end, nothing written back. |
+
+### 12. Texts
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C12.1 | `probed` | `MessageBundleProbe` |  | service, router, edition | MessageBundleTest |  |
+| C12.2 | `probed` | `MessageBundleProbe` |  | service, router, edition | to build: clause in MessageBundleTest |  |
+| C12.3 | `probed` | `MessagePlaceholderTypeProbe` |  | service, router, edition | MessagePlaceholderTypeTest | The router carries a placeholder type of its own (ProtocolMethod), which C12.3 does not name: red for the router, material for step R. |
+| C12.4 | `probed` | `MessageBundleProbe` |  | service, router, edition | MessageBundleTest |  |
+| C12.5 | `probed` | `PositivePhrasingLintProbe` |  | service, router, edition | PositivePhrasingLintTest |  |
+
+### 13. Logging
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C13.1 | `partial` | `LogConfigProbe`, `LogFacadeAccessProbe` | `EditionLayerProbe` | service, router, edition | to build: LogConfigTest; to build: LogFacadeAccessTest | Service, router: the format and the two facades. Edition: the format (LogConfigProbe); the facades are the core's and LogFacadeAccessProbe asks for them in the module's own tree, so it is not bound; that the closed module holds no logger is to be built as EditionLayerProbe. See Contract gaps (C13.1 and the router). |
+| C13.2 | `probed` | `LogFacadeTypeProbe`, `LogFacadeAccessProbe` |  | service, router | to build: LogFacadeTypeTest; LogContentGuardTest stays until the log calls are behind the facade | LogContentGuardTest is replaced by LogFacadeTypeProbe and LogFacadeAccessProbe as C13.2 says; it is built in the kit under no name of its own. |
+| C13.3 | `partial` | `UnexpectedFailureProbe`, `RequestIdProbe` | `LogLevelProbe` | service, router, edition | review criterion | Probed: the ERROR line of UNEXPECTED_FAILURE, the line a completed write logs. Missing: DEBUG for every refusal, the INFO line naming the verb, the technical address and the scope's id and never the canonical address or the scope's name, WARN, nothing else at ERROR; read from the container's output. |
+
+### 14. Request id
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C14.1 | `to-build` |  | `RouterRequestIdProbe` | router | to build: router RequestIdIT | The router's RequestIdHandlerTest is its present form. |
+| C14.2 | `probed` | `RequestIdProbe` |  | service, edition | to build: RequestIdIT |  |
+| C14.3 | `to-build` |  | `RouterSurfaceHeaderProbe` | router | to build: router SurfaceHeaderIT | The router's TransportHeaderWireTest is its present form. |
+| C14.4 | `probed` | `SurfaceHeaderProbe`, `ReadOnlySurfaceHeaderProbe` |  | service, edition | to build: SurfaceHeaderIT |  |
+| C14.5 | `probed` | `SurfaceHeaderProbe` |  | service, edition | to build: SurfaceHeaderIT |  |
+
+### 15. Authentication
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C15.1 | `partial` | `IdentityConfigurationGuardProbe`, `HealthAndWhoamiProbe` | `AuthenticatedResourceProbe` | service, edition | HealthEndpointIT (only /q/health without token) | Probed: principal-claim sub and the audience from &lt;SERVICE&gt;_OIDC_AUDIENCE in the shipped file, health without a token, whoami refused without one. Missing: @Authenticated on every resource, read from the compiled classes. |
+| C15.2 | `start-check` | `IdentityConfigurationGuardProbe` |  | service | IdentityConfigurationGuardTest (dispatch, memory, worklist) | The start check is the service's IdentityConfigurationGuard. IdentityConfigurationGuardProbe holds the shipped file and the check present at the start; its refusal cases are the service's unit tests (classified b in K2). |
+| C15.3 | `to-build` |  | `TokenRoleReadProbe` | service, edition | review criterion | Static: no read of a roles or groups claim, no configured roles claim, no @RolesAllowed. The kit realm still hands out roles for services that read them today (README, The identities). |
+| C15.4 | `partial` | `CheckOrderConformanceProbe`, `DeclarationAccessProbe`, `HealthAndWhoamiProbe` |  | service, edition | review criterion | Probed: a REST call without a token answers 401 with WWW-Authenticate: Bearer and no envelope. Missing: a token the service refuses (expired, another audience) and MCP without a token; ActorClaimProbe, to be built, adds the refused actor tokens. |
+| C15.5 | `to-build` |  | `ActorClaimProbe` | service, edition | to build: ActorClaimIT |  |
+| C15.6 | `to-build` |  | `ReservedActProbe` | service, edition | to build: ReservedActIT | Conditional: only where a call is reserved for a person acting directly. |
+
+### 16. Health and whoami
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C16.1 | `probed` | `HealthAndWhoamiProbe` |  | service, edition | HealthEndpointIT |  |
+| C16.2 | `probed` | `HealthAndWhoamiProbe` |  | service, edition | HealthAndWhoamiIT |  |
+
+### 17. Persistence and native SQL
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C17.1 | `probed` | `PersistenceBoundaryProbe` |  | service, edition | PersistenceBoundaryTest | The tenant converter of the tenancy template is a declared departure (Contract gaps: StringUuidConverter, K4). |
+| C17.2 | `probed` | `RawSqlArchitectureProbe` |  | service, edition | RawSqlArchitectureTest (memory form) |  |
+| C17.3 | `to-build` |  | `JsonbMappingProbe` | service, edition | review criterion | Static: every JSONB column mapped with @JdbcTypeCode(SqlTypes.JSON), and quarkus.hibernate-orm.mapping.format.global=ignore. |
+
+### 18. Migrations
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C18.1 | `probed` | `MigrationNamingProbe`, `MigrationCallbackWitnessProbe`, `ColdStartProbe` |  | service, edition | MigrationNamingTest (to build, C18.3) | Edition: the migrations of the composed image, black-box. |
+| C18.2 | `to-build` |  | `MigrationCompatibilityProbe` | service, edition | review criterion 9; to build: the migration hygiene workflow of platform in each service; the excluded-range test in infra | The previous image started against the schema the new image migrated, and the migration line read for DROP and RENAME. ColdStartProbe, whose row in the appendix cites C18.2, starts one image twice and does not hold this rule. The excluded-range test stays in infra. |
+| C18.3 | `probed` | `MigrationNamingProbe` |  | service | to build: MigrationNamingTest |  |
+
+### 19. Tenancy and transactions
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C19.1 | `probed` | `TemplateDriftProbe` |  | service | to build: TenancyTemplateDriftTest against a checksum list in the test tree |  |
+| C19.2 | `start-check` | `TenancyConfigurationGuardProbe` |  | service | TenancyConfigurationGuard | The start check is the service's TenancyConfigurationGuard, a class of the tenancy template, whose refusal cases run once in template-copies. TenancyConfigurationGuardProbe holds the shipped file and the check present at the start. |
+| C19.3 | `partial` | `TransactionalReadArchitectureProbe` | `TransactionBoundaryProbe` | service, edition | TransactionalReadArchitectureTest | Probed: the first sentence. Missing: a @TenantBound resource in adapter carries no @Transactional (C1.4). |
+| C19.4 | `probed` | `RowLevelSecurityProbe`, `FailClosedProbe`, `TenancyCompletenessProbe`, `ServiceRoleConformanceProbe`, `ServiceRolePrivilegeProbe`, `ServiceRoleAttributeGuardProbe`, `MigratorAttributeProbe`, `MissingGrantProbe`, `MigrationCallbackWitnessProbe`, `ForeignTenantCursorProbe` |  | service, edition | ServiceRoleConformanceIT |  |
+
+### 20. Time
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C20.1 | `probed` | `ClockUsageProbe` |  | service, edition | to build: ClockUsageTest |  |
+
+### 21. Configuration
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C21.1 | `partial` | `TenancyConfigurationGuardProbe`, `IdentityConfigurationGuardProbe` | `ConfigurationFormProbe` | service | review criterion; to build: the deploy gate in infra | Probed: &lt;SERVICE&gt;_TENANT_ID and &lt;SERVICE&gt;_OIDC_AUDIENCE. Missing: &lt;SERVICE&gt;_DB_\* and &lt;SERVICE&gt;_MIGRATOR_\*, the keys &lt;service&gt;.\*, no %dev or %prod profile in the main configuration, secrets from the environment alone. The deploy gate belongs to the deploy path in infra, not to the kit. |
+| C21.2 | `review` |  |  | service | review criterion 6 | Reads prose against code; Open point 5: no guard reads prose reliably. |
+
+### 22. Tests
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C22.1 | `probed` | `TestTaxonomyProbe` |  | service, edition | to build: TestTaxonomyTest |  |
+| C22.2 | `probed` | `TestTaxonomyProbe` |  | service, edition | TestTaxonomyTest |  |
+| C22.3 | `partial` | `TestTaxonomyProbe` | `BuildShapeProbe` | service, edition | TestTaxonomyTest (admits both annotations and a container of the test's own) | Probed: an \*IT is a @QuarkusTest or @QuarkusMainTest with a resource that starts the database, or starts it itself. Missing: postgres:16, the real roles and grants (review criterion 7), Failsafe running every \*IT on verify. |
+| C22.4 | `probed` | `RedStateAnnotationProbe` |  | service, edition | RedStateAnnotationTest |  |
+| C22.5 | `probed` | `CounterProbeIndependenceProbe` |  | service | to build: CounterProbeIndependenceTest |  |
+
+### 23. Build
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C23.1 | `to-build` |  | `BuildShapeProbe` | service, edition | to build: cross-repo check in the release chain | Per repository: one module backend/, release 21, the Quarkus BOM of the kit's version. The comparison across repositories reads the board (README, The conformance board). |
+| C23.2 | `to-build` |  | `BuildShapeProbe` | service, edition | review criterion | Surefire and Failsafe 3.5.0, JaCoCo with prepare-agent, merge and report, read from the POM. |
+| C23.3 | `to-build` |  | `SonarExclusionProbe` | service, edition | review criterion | sonar.exclusions holds \*\*/db/migration/\*\* and every further entry carries its reason as a comment on its line. |
+
+### 24. Container
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C24.1 | `to-build` |  | `ContainerImageProbe` | service, edition | review criterion | Read from the Dockerfile. ColdStartProbe, whose row in the appendix cites C24.1, starts the image and does not read its build. |
+
+### 25. Documentation in code
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C25.1 | `to-build` |  | `CopyrightBlockProbe` | service, router, edition | to build: CI grep over every main file and every migration above the repository's baseline | The block of the repository's licence on every file, the migrations up to .github/copyright-baseline exempt. |
+| C25.2 | `review` |  |  | service, router, edition | review criterion | A comment that contradicts the code is decided by reading. |
+
+### 26. The router
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C26.1 | `to-build` |  | `BoundDeclarationProbe` | router | to build: router BoundDeclarationTest (every routed scheme bound, none transcribed) | The router's BoundDeclarationTest is its present form. |
+| C26.2 | `to-build` |  | `DeclarationRouteProbe` | router | to build: router DeclarationRouteIT |  |
+| C26.3 | `to-build` |  | `BoundVersionRecordProbe` | router | to build: router BoundVersionRecordTest with a planted deviation | The router's BoundVersionRecordTest is its present form; the functional smoke stays in the deployment. |
+
+### 27. Complexity
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C27.1 | `review` |  |  | service, router, edition | review criterion | A judgement between two forms. |
+| C27.2 | `service` |  |  | service | baseline run (to schedule) | A recorded measurement of each service's Sonar run, with no verdict until thresholds are set from the baseline; it stays with the services' analysis. |
+
+### 28. Audit
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C28.1 | `to-build` |  | `AuditIdentityConformanceProbe` | service, edition | to build: AuditIdentityConformanceTest |  |
+| C28.2 | `to-build` |  | `DeliveryRecordProbe` | service, edition | to build: DeliveryRecordIT |  |
+
+### 29. Telemetry
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| C29.1 | `review` |  |  | service | review criterion | No service is required to emit telemetry yet. |
+| C29.2 | `to-build` |  | `TelemetryContentGuardProbe` | service, edition | to build: TelemetryContentGuardTest |  |
+| C29.3 | `to-build` |  | `TelemetryContentGuardProbe` | service, edition | to build: in TelemetryContentGuardTest |  |
+| C29.4 | `review` |  |  | service | review criterion | Holds only where telemetry is switched on. |
+
+### Beyond the contract: what an edition carries
+
+| Rule | Status | Probes of the kit | Planned | Profiles | Guard in the contract | Remark |
+|---|---|---|---|---|---|---|
+| DEC-0060/C11 | `partial` | `EnterpriseCatalogueAbsenceProbe` | `EnterpriseCataloguePresenceProbe` | service, edition | no contract rule; derived for the profiles service and edition | Service: the community code names neither enterprise type. Edition, the opposite direction: the enterprise build replaces the type check, the read filter and the additional store with the enterprise parts of the catalogue. |
+| DEC-0038/C3 | `to-build` |  | `EditionCompositionProbe` | edition | no contract rule; derived for the profile edition | The closed module consumes exactly one community core at a pinned version and composes no second (C4), without runtime discovery (ADR-0018/C5). ee-dispatch's CompositionIT is its present form. |
+| ADR-0018/C6 | `to-build` |  | `LicenceGateProbe` | edition | no contract rule; derived for the profile edition | The dependency licence gate of DEC-0024/C5: no GPL, AGPL or LGPL dependency in the production tree of the closed module. |
+
+## Planned probes
+
+The probes the kit lacks, each with the rules it is planned for. None of them is built yet.
+
+| Planned probe | For the rules |
+|---|---|
+| `TransactionBoundaryProbe` | C1.4, C19.3 |
+| `VerbVocabularyGuardProbe` | C1.6 |
+| `EditionLayerProbe` | C2.4, C8.1, C13.1 |
+| `RestRouteFormProbe` | C3.1, C3.2, C3.3, C3.5 |
+| `McpLibraryAbsenceProbe` | C4.1 |
+| `RouterMcpProtocolProbe` | C4.3 |
+| `LocalMcpSwitchProbe` | C4.6 |
+| `DeclarationVersionProbe` | C5.3 |
+| `AdministrationUndeclaredProbe` | C5.7 |
+| `DeliveryRecordProbe` | C5.8, C28.2 |
+| `ReceiptProbe` | C6.3, C10.5 |
+| `ProjectionProbe` | C6.5 |
+| `PayloadRecordProbe` | C7.1, C8.4 |
+| `SerialisationConfigurationProbe` | C7.2, C7.3 |
+| `BuildShapeProbe` | C7.5, C22.3, C23.1, C23.2 |
+| `ClearArgumentProbe` | C7.7 |
+| `PermissionBeforeProcessRuleProbe` | C8.7/permission-before-process-rule |
+| `PagingProbe` | C9.1 |
+| `ConcurrentWriteProbe` | C10.2 |
+| `LeaseProbe` | C10.6, C11.2 |
+| `LogLevelProbe` | C13.3 |
+| `RouterRequestIdProbe` | C14.1 |
+| `RouterSurfaceHeaderProbe` | C14.3 |
+| `AuthenticatedResourceProbe` | C15.1 |
+| `TokenRoleReadProbe` | C15.3 |
+| `ActorClaimProbe` | C15.5 |
+| `ReservedActProbe` | C15.6 |
+| `JsonbMappingProbe` | C17.3 |
+| `MigrationCompatibilityProbe` | C18.2 |
+| `ConfigurationFormProbe` | C21.1 |
+| `SonarExclusionProbe` | C23.3 |
+| `ContainerImageProbe` | C24.1 |
+| `CopyrightBlockProbe` | C25.1 |
+| `BoundDeclarationProbe` | C26.1 |
+| `DeclarationRouteProbe` | C26.2 |
+| `BoundVersionRecordProbe` | C26.3 |
+| `AuditIdentityConformanceProbe` | C28.1 |
+| `TelemetryContentGuardProbe` | C29.2, C29.3 |
+| `EnterpriseCataloguePresenceProbe` | DEC-0060/C11 |
+| `EditionCompositionProbe` | DEC-0038/C3 |
+| `LicenceGateProbe` | ADR-0018/C6 |
+
+## Probes without a rule of the contract
+
+| Probe of the kit | Node | Why it is no row above |
+|---|---|---|
+| `CopiedProbeProbe` | ADR-0027/C11 | A guard of the kit itself: no service copies a probe of the kit or changes it. It binds every consumer of the kit, not the shape of a service, so the contract carries no rule for it. |
+| `TestScopeProbe` | ADR-0027/C9 | A guard of the kit itself: the kit reaches a repository in test scope alone and stays out of its packaged program. It binds every consumer of the kit, not the shape of a service. |
+| `PermissionConformanceProbe` | ADR-0053, DEC-0052 | Every declared method names its one permission, checked over the scope, and the role source of the community edition maps each role to its row: the confirmation ADR-0027 names for the security resolver. The contract cites the check under C8.7 and gives it no rule of its own. |
+
+## The profiles
+
+Each profile binds the probes of its manifest, `core/src/main/resources/ai/kumbuka/guards/core/profiles/<profile>.tsv`, and no other. A probe the profile does not bind is skipped with its reason; a conditional probe runs where its condition holds and is skipped with its reason otherwise. Neither is ever reported as passed.
+
+### `service`: 71 probes
+
+| Probe of the profile | Binding | Condition |
+|---|---|---|
+| `time.ClockUsageProbe` | every |  |
+| `tests.CounterProbeIndependenceProbe` | every |  |
+| `declaration.DeclarationShapeProbe` | every |  |
+| `layers.LockedReadRefreshProbe` | every |  |
+| `logging.LogConfigProbe` | every |  |
+| `logging.LogFacadeAccessProbe` | every |  |
+| `logging.LogFacadeTypeProbe` | every |  |
+| `texts.MessageBundleProbe` | every |  |
+| `texts.MessagePlaceholderTypeProbe` | every |  |
+| `migrations.MigrationNamingProbe` | every |  |
+| `layers.NamingConventionProbe` | every |  |
+| `layers.PackageDirectionProbe` | every |  |
+| `layers.PackageStructureProbe` | every |  |
+| `layers.PayloadShapeProbe` | every |  |
+| `layers.PersistenceBoundaryProbe` | every |  |
+| `texts.PositivePhrasingLintProbe` | every |  |
+| `tests.RedStateAnnotationProbe` | every |  |
+| `refusals.RefusalReasonFormProbe` | every |  |
+| `tests.TestTaxonomyProbe` | every |  |
+| `declaration.ToolNameProbe` | every |  |
+| `layers.ValidationPlacementProbe` | every |  |
+| `layers.EntryPathProbe` | every |  |
+| `layers.SharedClassNamesProbe` | every |  |
+| `refusals.RefusalTypeProbe` | every |  |
+| `refusals.RefusalCatchProbe` | every |  |
+| `refusals.UnmintedReferenceProbe` | every |  |
+| `refusals.RefusalCoverageProbe` | every |  |
+| `permissions.PermissionConformanceProbe` | every | the role half where settings.PermissionConformanceProbe.roleSource names a role source |
+| `tenancy.RawSqlArchitectureProbe` | every |  |
+| `tenancy.TransactionalReadArchitectureProbe` | every |  |
+| `configuration.TenancyConfigurationGuardProbe` | every |  |
+| `configuration.IdentityConfigurationGuardProbe` | every |  |
+| `surface.VerbSurfaceConformanceProbe` | conditional | settings.VerbSurfaceConformanceProbe.administrationSurface is true: the service keeps scope vocabulary through an administration surface (C1.6); red, not skipped, where it carries AdministrationSurface without the switch |
+| `edition.EnterpriseCatalogueAbsenceProbe` | every |  |
+| `declaration.VocabularyFormProbe` | every |  |
+| `declaration.ToolSchemaProjectionProbe` | every |  |
+| `declaration.SurfaceDeclarationGuardProbe` | every |  |
+| `declaration.RefusalCatalogueGuardProbe` | every |  |
+| `templates.TemplateDriftProbe` | every |  |
+| `refusals.SharedCodeTableProbe` | every |  |
+| `kit.CopiedProbeProbe` | every |  |
+| `packaged.TestScopeProbe` | every |  |
+| `wire.CheckOrderConformanceProbe` | every |  |
+| `wire.IdempotencyProbe` | every | the second test, a repeat after the object is gone, where the probe fixture names a remove |
+| `wire.NotFoundIdentityProbe` | every |  |
+| `wire.NullIsAbsentProbe` | every |  |
+| `wire.RequestIdProbe` | every |  |
+| `wire.SerialisationProbe` | every |  |
+| `wire.McpProtocolProbe` | every |  |
+| `wire.ConflictTokenProbe` | every |  |
+| `wire.SurfaceHeaderProbe` | every |  |
+| `wire.DeclarationAccessProbe` | every |  |
+| `wire.HealthAndWhoamiProbe` | every |  |
+| `wire.AnswerShapeConformanceProbe` | every |  |
+| `wire.UnexpectedFailureProbe` | every |  |
+| `wire.UnknownArgumentProbe` | every |  |
+| `isolation.ScopeIsolationProbe` | every |  |
+| `isolation.ForeignTenantCursorProbe` | every |  |
+| `isolation.RowLevelSecurityProbe` | every |  |
+| `isolation.FailClosedProbe` | every |  |
+| `isolation.TenancyCompletenessProbe` | every |  |
+| `isolation.ServiceRoleConformanceProbe` | every |  |
+| `isolation.ServiceRolePrivilegeProbe` | every |  |
+| `isolation.MissingGrantProbe` | every |  |
+| `isolation.ServiceRoleAttributeGuardProbe` | every |  |
+| `isolation.MigratorAttributeProbe` | every |  |
+| `isolation.ColdStartProbe` | every |  |
+| `isolation.MigrationCallbackWitnessProbe` | every |  |
+| `isolation.PermissionBeforeLockProbe` | every |  |
+| `isolation.ReadOnlySurfaceHeaderProbe` | every |  |
+| `isolation.PermissionRefusalProbe` | every |  |
+
+### `router`: 9 probes
+
+| Probe of the profile | Binding | Condition |
+|---|---|---|
+| `refusals.RefusalReasonFormProbe` | every |  |
+| `texts.MessageBundleProbe` | every |  |
+| `texts.MessagePlaceholderTypeProbe` | every |  |
+| `texts.PositivePhrasingLintProbe` | every |  |
+| `logging.LogConfigProbe` | every |  |
+| `logging.LogFacadeAccessProbe` | every |  |
+| `logging.LogFacadeTypeProbe` | every |  |
+| `kit.CopiedProbeProbe` | every |  |
+| `packaged.TestScopeProbe` | every |  |
+
+### `edition`: 48 probes
+
+| Probe of the profile | Binding | Condition |
+|---|---|---|
+| `time.ClockUsageProbe` | every |  |
+| `logging.LogConfigProbe` | every |  |
+| `layers.NamingConventionProbe` | every |  |
+| `layers.PackageStructureProbe` | every |  |
+| `tests.RedStateAnnotationProbe` | every |  |
+| `tests.TestTaxonomyProbe` | every |  |
+| `layers.PackageDirectionProbe` | every |  |
+| `layers.PersistenceBoundaryProbe` | every |  |
+| `layers.ValidationPlacementProbe` | every |  |
+| `layers.PayloadShapeProbe` | every |  |
+| `layers.LockedReadRefreshProbe` | every |  |
+| `refusals.RefusalCatchProbe` | every |  |
+| `tenancy.RawSqlArchitectureProbe` | every |  |
+| `tenancy.TransactionalReadArchitectureProbe` | every |  |
+| `texts.MessageBundleProbe` | every |  |
+| `texts.MessagePlaceholderTypeProbe` | every |  |
+| `texts.PositivePhrasingLintProbe` | every |  |
+| `kit.CopiedProbeProbe` | every |  |
+| `packaged.TestScopeProbe` | every |  |
+| `wire.CheckOrderConformanceProbe` | every |  |
+| `wire.IdempotencyProbe` | every | the second test, a repeat after the object is gone, where the probe fixture names a remove |
+| `wire.NotFoundIdentityProbe` | every |  |
+| `wire.NullIsAbsentProbe` | every |  |
+| `wire.RequestIdProbe` | every |  |
+| `wire.SerialisationProbe` | every |  |
+| `wire.McpProtocolProbe` | every |  |
+| `wire.ConflictTokenProbe` | every |  |
+| `wire.SurfaceHeaderProbe` | every |  |
+| `wire.DeclarationAccessProbe` | every |  |
+| `wire.HealthAndWhoamiProbe` | every |  |
+| `wire.AnswerShapeConformanceProbe` | every |  |
+| `wire.UnexpectedFailureProbe` | every |  |
+| `wire.UnknownArgumentProbe` | every |  |
+| `isolation.ScopeIsolationProbe` | every |  |
+| `isolation.ForeignTenantCursorProbe` | every |  |
+| `isolation.RowLevelSecurityProbe` | every |  |
+| `isolation.FailClosedProbe` | every |  |
+| `isolation.TenancyCompletenessProbe` | every |  |
+| `isolation.ServiceRoleConformanceProbe` | every |  |
+| `isolation.ServiceRolePrivilegeProbe` | every |  |
+| `isolation.MissingGrantProbe` | every |  |
+| `isolation.ServiceRoleAttributeGuardProbe` | every |  |
+| `isolation.MigratorAttributeProbe` | every |  |
+| `isolation.ColdStartProbe` | every |  |
+| `isolation.MigrationCallbackWitnessProbe` | every |  |
+| `isolation.PermissionBeforeLockProbe` | every |  |
+| `isolation.ReadOnlySurfaceHeaderProbe` | every |  |
+| `isolation.PermissionRefusalProbe` | every |  |
+
+<!-- /generated:catalogue -->
+
+## Contract gaps
+
+Where the catalogue meets a place the contract leaves open or contradicts
+itself, the kit chooses and says so here. The choice is not a decision of the
+contract; each is reported for the contract to settle.
+
+| Rule | What departs | The kit's choice | Why |
+|---|---|---|---|
+| C8.7 against C8.8 | C8.7 gives every service every code of the table; C8.8 makes a declared code that no path raises a defect. | Every row of the shared code table carries a binding, `every` or `conditional` (step K4). | A service cannot carry a code whose condition it does not have without breaking C8.8. |
+| C8.7, `ADDRESS_TRUNCATED` against `VERB_NOT_CARRIED` | A write to a collection address: worklist answers `WRITE_ON_TRUNCATED_ADDRESS`, dispatch `VERB_NOT_CARRIED`. | `ADDRESS_TRUNCATED` is `every` (step K4). | The table names the condition and its code. |
+| C26 and C8.7 | C26 binds the router by C8.6 in its list and names "the table of C8.7" for its own codes in its preamble. | The router is not bound by `SharedCodeTableProbe`; C8.7 binds `service` alone (step K4; manifest `router`). | Kept from step K4; the contract has to say which of the two it means. |
+| C8.1 for shared code | The canonical sources cannot refuse with `<Service>Exception`; a closed module that adds an exception type adds a third refusal type to the composed service. | `PageRequest`, `SortKey`, `PageCursor` stay the service's (step K4); C8.1 is `partial` for `edition`, planned `EditionLayerProbe`. | C8.1 names two types per service and says nothing of shared or composed code. |
+| C13.2 against C2.4 | C13.2 builds `TechnicalAddress`, `ScopeId`, `Status` from the service's types; a canonical type would take a caller's value. | Not canonical (step K4). | The typed factory is the hardness C13.2 asks. |
+| C17.1 against C19.1 | C17.1 does not name the tenant converter `StringUuidConverter`, a class of the tenancy template outside `domain`. | A declared departure from `PersistenceBoundaryProbe` in every service that carries the copies (step K4). | C19.1 makes the class part of the template. |
+| C13.1 and the router (new) | C26 binds the router by C13 as a component; C13.1 names two facades, one of them `tenancy.TenancyLog`, and the router has no tenancy. | `LogFacadeAccessProbe` is bound for the router as the rule stands; it is red there until the contract or the router moves. | The contract is the yardstick; the red is material for step R. |
+| C4.3 and the router (new) | C26 binds the router by C4.3 alone of section 4; the router speaks another MCP revision than C4.1 fixes for a service. | `McpProtocolProbe` is not bound for the router; C4.3 is `partial`, planned `RouterMcpProtocolProbe`. | The service probe holds C4.1 to C4.5 together and cannot be narrowed to C4.3 without a probe of its own. |
+| C2 and C22 for the router (new) | C26 does not name sections 2, 20 and 22 for the router, which carries its own package, naming and test guards. | Not bound for the router; the router's `PackageStructureTest` and `NamingConventionTest` stay the router's. | The contract binds the router by the sections C26 lists. |
+| Edition and the contract (new) | The contract binds "every platform service" and says nothing of an enterprise edition repository. | The profile `edition` binds the static probes whose rule holds for the code the closed module carries, and every black-box probe against the composed image (ADR-0018/C9); rules of DEC-0038, ADR-0018 and DEC-0060 stand in the last section. | ADR-0018/C9 asks that the open code embedded in the composed product be verified. |
+| C18.2 and C24.1 (catalogue correction) | The appendix row of `isolation.ColdStartProbe` (step K3) cites C18.2 and C24.1. | Neither rule counts `ColdStartProbe` among its probes; both are `to-build`. | Starting one image twice holds neither N-1 compatibility nor the shape of the container build. |
+
+## Still to come
+
+Step K5 is built in two orders. The first, this one, gives the catalogue by
+the rules of the contract with its data and its test, the profiles as
+manifests that bind each probe for each kind of repository, and the
+conformance board: the entry a consuming build writes about itself and the
+tool that gathers the entries into an overview. The second build order of
+step K5 adds the service skeleton in the module `skeleton`, and completes the
+step. The release 0.1.0 follows. The planned probes above are built in later
+orders; the guard column of the contract is switched to the classes of this
+catalogue by the concept side.
+
+# Appendix: the probes by build order
+
 ## Probes of the first build order of step K2
 
 | Probe | Contract rule | What it checks | Settings | Departures | Fixture | Origin |
@@ -100,7 +679,7 @@ merged nor split. The helper
 | `configuration.TenancyConfigurationGuardProbe` | C19.2 (with C19.1) | Every key of `keys` is set in the main configuration, in any profile, to nothing but `${<VARIABLE>}` (no value, no default, no sentinel); the file names the variable; `tenancy.TenancyConfigurationGuard` exists and runs at the start (`@Observes StartupEvent` or `@Startup`). | `keys` (default `<service>.tenant-id`) | no: C19.2 holds for every service | none | `tenancyconfig` | `TenancyConfigurationGuardTest` m, `TenantConfigurationGuardTest` w, `TenancyConfigurationRefusalTest` d (`tenancy/`; the shipped-file half) |
 | `configuration.IdentityConfigurationGuardProbe` | C15.1, C15.2 | `quarkus.oidc.token.principal-claim` is `sub` in every profile; `quarkus.oidc.token.audience` is set from `<SERVICE>_OIDC_AUDIENCE`; `surface.IdentityConfigurationGuard` exists and runs at the start. | none | no: C15.2 holds for every service | none | `identityconfig` | `IdentityConfigurationGuardTest` m, w, d (`surface/`; the shipped-file half) |
 | `surface.VerbSurfaceConformanceProbe` | C1.6, C3.5 | Closure and coverage: every JAX-RS route of the compiled classes is a route of `verb-surface.tsv` (rows of `routeClasses`) or `administration-surface.tsv`, and every declared route is built; administration routes under `/api/{scope}/admin/`, verb routes not; `AdministrationSurface` present. | `administrationSurface` (the switch), `verbSurface`, `administrationDeclaration` (defaults `src/test/resources/…`), `routeClasses` (default `binding, extension`), `minimumRoutes` (default 1) | no: the contract closes the routes against both files | only with `administrationSurface: true`; red, not skipped, where the service carries `AdministrationSurface` without the switch | `verbsurface` | `VerbSurfaceConformanceTest` w (`surface/`; the static closure of both files) |
-| `edition.EnterpriseCatalogueAbsenceProbe` | DEC-0060/C11 (with C1; ADR-0018/C12) | The community code names neither enterprise type of the control field catalogue: no Java literal `"record"`/`"versioned_ref"` and no `versioned_ref` at all, no SQL literal in the migration lines, no type named in a bundle text (`argument`/`value` texts, and entries that list the types by naming `secret_ref`; "on record" is prose). | `MessageBundleProbe.messages` | no: C11 holds for every community build | only for profile `service`; skipped for `edition` and `router` | `edition` | `EnterpriseCatalogueAbsenceTest` d |
+| `edition.EnterpriseCatalogueAbsenceProbe` | DEC-0060/C11 (with C1; ADR-0018/C12) | The community code names neither enterprise type of the control field catalogue: no Java literal `"record"`/`"versioned_ref"` and no `versioned_ref` at all, no SQL literal in the migration lines, no type named in a bundle text (`argument`/`value` texts, and entries that list the types by naming `secret_ref`; "on record" is prose). | `MessageBundleProbe.messages` | no: C11 holds for every community build | bound by the profile `service` alone (manifests); not bound for `edition` and `router` | `edition` | `EnterpriseCatalogueAbsenceTest` d |
 | `declaration.VocabularyFormProbe` | C7.6 | Every `values` entry of every argument of the declaration the build writes, the members of `items` at every depth and a textual `default` of such an argument, is `[a-z0-9]+(-[a-z0-9]+)*`; for the arguments of `namingMembers` the member form or a member path (`fields.<name>`). | `namingMembers` (default `sort`), `minimumValues` (default 1); `SourceTree.declaration` | yes: `<call> <argument>: '<value>'` | none | `vocabulary` | `VocabularyFormTest` m, d |
 | `declaration.ToolSchemaProjectionProbe` | C4.7 | For every argument with `values`, the tool named by the call's identity carries the property (top level, or under `fields` by `placement`); where it enumerates (`enum`, or `items.enum`), it enumerates exactly the declared values; a call without a tool is reported. Public as `omissions` for a black-box probe. | `SourceTree.declaration`, `SourceTree.tools` (default `target/tools.json`) | no: C4.7 holds for every service | none | `toolschema` | `ToolSchemaProjectionTest` w, d |
 | `declaration.SurfaceDeclarationGuardProbe` | C5.6 | The declaration the build writes has distinct call names, a description for every call and argument, no call description over the budget, every refusal declared under `reasons`; `surface.DeclarationGuard` exists and runs at the start. | `descriptionBudget` (default 500); `SourceTree.declaration` | no: C5.6 holds for every service | none | `surfacedecl` | `SurfaceDeclarationGuardTest` m, w, d (`surface/`; the rule over the served document) |
@@ -351,7 +930,7 @@ in test scope alone and stays out of its packaged program (ADR-0027 C9).
 
 | Probe | Contract rule | What it checks | Settings | Departures | Condition | Fixture | Origin |
 |---|---|---|---|---|---|---|---|
-| `refusals.SharedCodeTableProbe` | C8.7 (with C8.5) | Code table: every code of the canonical table `canonical/refusal/shared-codes.tsv` (read through `SHA256SUMS`, which must vouch for it) is a constant of the service's code table with the table's status, read from its status method; a code of the service's own beside the table is no finding, a code bearing a row's name is held to the row's status. Members: every member of the service's payload of `data` (its instance fields, under the name `@JsonProperty` gives them) is in `canonical/refusal/data-members.tsv`. | `codeTable` (default `surface.RefusalCode`), `status` (default `status`), `dataPayload` (default `adapter.payload.RefusalDataPayload`) | code table: yes, only `<CODE> not carried` for a row of binding `conditional`, with the reason the service has no occasion for its condition; no for a row of binding `every`, for a status and for a member | only for profile `service`; skipped for `router` (C26 binds the router by C8.6, not C8.7) and `edition` (it builds on the catalogue of its community service) | `codetable` (a shared code missing, a status other than the table's, a member outside the list, a declared departure for a row of binding `every`, the canonical table changed against its checksum, the condition not set; green with a conditional row declared and a code of the service's own) | `SharedCodeTableTest` m, d (`architecture/`, against a copy of C8.7 in the test tree) |
+| `refusals.SharedCodeTableProbe` | C8.7 (with C8.5) | Code table: every code of the canonical table `canonical/refusal/shared-codes.tsv` (read through `SHA256SUMS`, which must vouch for it) is a constant of the service's code table with the table's status, read from its status method; a code of the service's own beside the table is no finding, a code bearing a row's name is held to the row's status. Members: every member of the service's payload of `data` (its instance fields, under the name `@JsonProperty` gives them) is in `canonical/refusal/data-members.tsv`. | `codeTable` (default `surface.RefusalCode`), `status` (default `status`), `dataPayload` (default `adapter.payload.RefusalDataPayload`) | code table: yes, only `<CODE> not carried` for a row of binding `conditional`, with the reason the service has no occasion for its condition; no for a row of binding `every`, for a status and for a member | bound by the profile `service` alone (manifests): not for `router` (C26 binds the router by C8.6, not C8.7) and `edition` (it builds on the catalogue of its community service) | `codetable` (a shared code missing, a status other than the table's, a member outside the list, a declared departure for a row of binding `every`, the canonical table changed against its checksum, the condition not set; green with a conditional row declared and a code of the service's own) | `SharedCodeTableTest` m, d (`architecture/`, against a copy of C8.7 in the test tree) |
 | `kit.CopiedProbeProbe` | ADR-0027 C11 | Every Java source of the test tree (`settings.SourceTree.testJava`, the whole tree): no type, top level or nested, under the simple name of a probe of the kit or of a guard a probe replaces (the list `ai/kumbuka/guards/statics/kit/probe-names.tsv`, derived from the column Origin of this catalogue and held against it by `ProbeNamesTest`); no body that is a copy of a probe of the kit under another name (below). The sources of the probes travel in the artefacts `static` and `probes` under `META-INF/kumbuka-guards/probe-sources/`; a probe whose class is on the class path and whose source is not fails the probe loud. | none | yes: the class (fully qualified), with the reason C11 asks | none | `copiedprobe` (a copy under a predecessor's name, a nested class under a probe's name, a copy under a foreign name with the probe's body, cut and with its messages rewritten, a declared departure without its reason, refused by the profile; green beside a test of the service's own in the same package and with the copy declared) | none: new (ADR-0027 C11) |
 | `packaged.TestScopeProbe` | ADR-0027 C9 | POM: every dependency `ai.kumbuka:kumbuka-guards*` under `dependencies`, of the project or a profile, of the module's POM and of the parent POM where it stands on disk (`relativePath`, default `../pom.xml`, with the parent's coordinates), carries `<scope>test</scope>`, written out; a management entry may leave the scope out, and one that names a scope names `test`; a property is resolved from the POM, an unresolved one is reported; dependencies of plugins are not read. Program: the packaged program (`packaged`) holds no archive named as an artefact of the kit (`kumbuka-guards-<artefact>-<version>.jar`, with or without Quarkus's prefix `ai.kumbuka.`) and no class of the package `ai.kumbuka.guards` in a package the module's main sources do not declare (a class compiled or generated in a package of the module's own is the module's), archives inside archives read too; a missing or empty program is reported. | `packaged` (default `target/quarkus-app`; paths relative to the module, separated by commas) | no: C9 holds for every repository | none; runs after `package`, in an execution of its own (README.md) | `testscope` (the kit in scope `compile`, without a scope, in scope `compile` in the parent's management, a class of the kit in a library of the program and in an archive inside a JAR, a missing program; green with the kit in test scope, a management entry without a scope and the module's own classes in the package `ai.kumbuka.guards`) | none: new (ADR-0027 C9) |
 
@@ -431,9 +1010,9 @@ All three ship in `kumbuka-guards-static`, which every profile artefact
 brings, so every repository that pins the kit gets them. `CopiedProbeProbe`
 and `TestScopeProbe` hold for every repository, because C9 and C11 bind every
 consumer of the kit: they run for `service`, `router` and `edition` alike.
-`SharedCodeTableProbe` runs for `service` alone: the router is bound by C8.6
-and not by C8.7 (C26), and an edition repository builds on the catalogue of
-its community service. In this repository, `adoption` runs all three against
+`SharedCodeTableProbe` is bound by `service` alone: the router is bound by
+C8.6 and not by C8.7 (C26), and an edition repository builds on the catalogue
+of its community service. In this repository, `adoption` runs all three against
 itself (the first two in the execution `kumbuka-guards`, proven by
 `SurefireRanTheProbesTest`; `TestScopeProbe` after `package` against its JAR
 in `kumbuka-guards-packaged`, proven by `SurefireRanThePackagedProbeTest`),
@@ -476,7 +1055,17 @@ the bound is renamed and rewritten, or declared with its reason.
 
 ## Conditional probes
 
-Three probes, one half of a fourth and one test of a fifth run only where a condition holds:
+Which probes a profile binds stands in its manifest (the profiles above,
+`core/src/main/resources/ai/kumbuka/guards/core/profiles/`). A probe the
+profile of a repository does not bind is skipped before any of its tests runs,
+with the reason that the manifest does not list it: Surefire and Failsafe
+report it as skipped, the kit's harness as failed. That is how
+`edition.EnterpriseCatalogueAbsenceProbe` and `refusals.SharedCodeTableProbe`
+run for `service` alone; until step K5 each of them aborted itself against
+another profile, and the manifests replaced that check.
+
+Within a profile, two probes, one half of a third and one test of a fourth
+run only where a condition holds, as their binding in the manifest says:
 
 - `surface.VerbSurfaceConformanceProbe` runs where the profile sets
   `settings.VerbSurfaceConformanceProbe.administrationSurface: true`, which a
@@ -484,13 +1073,6 @@ Three probes, one half of a fourth and one test of a fifth run only where a cond
   (C1.6). The same switch adds `AdministrationSurface` to the names of
   `SharedClassNamesProbe`. A service that carries `surface.AdministrationSurface`
   and does not set the switch is red, not skipped.
-- `edition.EnterpriseCatalogueAbsenceProbe` runs where the profile is
-  `service`, the community repository of a service. Against `edition`, an
-  enterprise edition repository that carries the enterprise part by design,
-  and `router`, which keeps no catalogue, it does not run.
-- `refusals.SharedCodeTableProbe` runs where the profile is `service`. The
-  router is bound by C8.6 and not by C8.7 (C26), and an edition repository
-  carries the catalogue of the community service it builds on.
 - The role half of `permissions.PermissionConformanceProbe` runs where the
   profile names a role source under `roleSource`.
 - The second test of `wire.IdempotencyProbe`, a repeat after the object is
@@ -500,7 +1082,8 @@ Where the condition does not hold, the test is aborted with the reason
 (`Assumptions`), which Surefire reports as skipped with that reason and the
 kit's harness as failed: a probe that does not run is never reported as
 passed. The red proof of each conditional probe has a case with the
-condition not set.
+condition not set, and the red proofs of the two probes bound by `service`
+alone have a case against another profile.
 
 ## Classified, not probed here
 
@@ -548,17 +1131,3 @@ declaration (and the tool list) the build writes and run in
 of the packages `wire` and `isolation` run in the Failsafe execution
 `kumbuka-guards-probes` in the `integration-test` phase, against the image and
 the database it migrated (README.md, "How a service uses it").
-
-## Still to come
-
-Step K3 is complete: its two build orders carry the black-box probes of the
-wire and of isolation, row level security, the database roles and the
-migrations. Step K4 is complete with its second build order: the first added
-the canonical sources, their sync tool, the drift probe and the unit tests of
-the template classes; the second adds the shared code table of C8.7 as a
-canonical table with `refusals.SharedCodeTableProbe`, the probe that no
-service carries a copy of a probe (`kit.CopiedProbeProbe`, ADR-0027 C11) and
-the probe of the kit's test scope (`packaged.TestScopeProbe`, ADR-0027 C9).
-Step K5 follows: the conformance board, the profiles as a whole, the service
-skeleton, this catalogue as a document of its own, and the guard column of
-the contract switched to the classes of this catalogue.

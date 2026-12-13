@@ -9,7 +9,6 @@ package ai.kumbuka.guards.statics.refusals;
 
 import ai.kumbuka.guards.core.GuardProfile;
 import ai.kumbuka.guards.core.GuardProfileExtension;
-import ai.kumbuka.guards.core.ProfileKind;
 import ai.kumbuka.guards.statics.Findings;
 import ai.kumbuka.guards.statics.GuardedClasses;
 import ai.kumbuka.guards.statics.ProbeSettings;
@@ -18,7 +17,6 @@ import ai.kumbuka.guards.templates.CanonicalCodeTable;
 import ai.kumbuka.guards.templates.CanonicalCodeTable.Binding;
 import ai.kumbuka.guards.templates.CanonicalCodeTable.Row;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -75,10 +73,10 @@ import java.util.stream.Collectors;
  * <p>Reported, the members: every member of the payload that the list lacks
  * ({@code data.<member>}). The list grows only through C8.7, so no departure.
  *
- * <p>Runs where the profile is {@code service}. The router is bound by C8.6 and
- * not by C8.7 (C26), and an edition repository carries the catalogue of the
- * community service it builds on, not one of its own: against both the probe
- * is aborted with its reason.
+ * <p>Bound by the profile {@code service} alone (its manifest). The router is
+ * bound by C8.6 and not by C8.7 (C26), and an edition repository carries the
+ * catalogue of the community service it builds on, not one of its own: against
+ * both the probe is skipped with the reason of the manifests.
  */
 @ExtendWith(GuardProfileExtension.class)
 public final class SharedCodeTableProbe {
@@ -143,10 +141,6 @@ public final class SharedCodeTableProbe {
     }
 
     private static ProbeSettings settings(GuardProfile profile) {
-        Assumptions.assumeTrue(profile.profile() == ProfileKind.SERVICE, () -> "not run against "
-            + profile.service() + ": the profile is " + profile.profile().yamlName() + ", and C8.7 binds the "
-            + "catalogue of a domain service (the router is bound by C8.6 alone, C26; an edition repository builds "
-            + "on the catalogue of its community service)");
         return ProbeSettings.of(profile, SECTION, "codeTable", "status", "dataPayload");
     }
 
