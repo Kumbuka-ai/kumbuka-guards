@@ -1,0 +1,141 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package @@package@@.domain;
+
+import @@package@@.repository.IdempotencyRepository;
+import @@package@@.repository.NoteRepository;
+import @@package@@.repository.ScopeAccessRepository;
+import @@package@@.tenancy.TenantContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * EXAMPLE: the rules of the domain service of the notes against mocked
+ * repositories, with the clock standing still: the conflict token (C10.1), the
+ * lock of a scope and the idempotency key (C10.4). The paths through the store
+ * are the integration tests' and the black-box probes'.
+ */
+class NoteServiceModuleTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-13T06:00:00.123456Z");
+
+    private final NoteRepository notes = mock(NoteRepository.class);
+    private final IdempotencyRepository keys = mock(IdempotencyRepository.class);
+    private final ScopeAccessRepository scopes = mock(ScopeAccessRepository.class);
+    private final TenantContext tenants = mock(TenantContext.class);
+    private final NoteService service = new NoteService(notes, keys, scopes, tenants,
+        Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @BeforeEach
+    void anOpenScope() {
+        when(scopes.scope(anyString())).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void a_change_in_the_microsecond_of_the_last_moves_the_token_on_by_one_microsecond() {
+        Note note = stored(new Note("probe-notes", "first", null, NOW), 7);
+        when(notes.lock("probe-notes", 7)).thenReturn(Optional.of(note));
+        String token = NoteView.of(note).conflictToken();
+
+        NoteView changed = service.update("probe-notes", 7, Optional.of(token), Optional.of("second"), Optional.empty());
+
+        assertThat(changed.updatedAt()).isEqualTo(NOW.plus(1, ChronoUnit.MICROS));
+        assertThat(changed.conflictToken()).isNotEqualTo(token);
+        verify(notes).save(note);
+    }
+
+    @Test
+    void a_change_that_changes_nothing_keeps_the_token() {
+        Note note = stored(new Note("probe-notes", "first", null, NOW), 7);
+        when(notes.lock("probe-notes", 7)).thenReturn(Optional.of(note));
+        String token = NoteView.of(note).conflictToken();
+
+        NoteView unchanged = service.update("probe-notes", 7, Optional.of(token), Optional.of("first"), Optional.empty());
+
+        assertThat(unchanged.conflictToken()).isEqualTo(token);
+        verify(notes, never()).save(any());
+    }
+
+    @Test
+    void a_change_without_a_token_or_with_a_stale_one_is_refused_after_the_lock() {
+        Note note = stored(new Note("probe-notes", "first", null, NOW), 7);
+        when(notes.lock("probe-notes", 7)).thenReturn(Optional.of(note));
+
+        assertThatThrownBy(() -> service.update("probe-notes", 7, Optional.empty(), Optional.of("x"), Optional.empty()))
+            .isInstanceOfSatisfying(@@Service@@Exception.class, refused ->
+                assertThat(refused.reason()).isEqualTo(@@Service@@Exception.Reason.CONFLICT_TOKEN_MISSING));
+        assertThatThrownBy(() -> service.update("probe-notes", 7, Optional.of("2001-01-01T00:00:00Z"), Optional.of("x"),
+                Optional.empty()))
+            .isInstanceOfSatisfying(@@Service@@Exception.class, refused -> {
+                assertThat(refused.reason()).isEqualTo(@@Service@@Exception.Reason.CONFLICT_TOKEN_STALE);
+                assertThat(refused.current()).contains(NoteView.of(note));
+            });
+    }
+
+    @Test
+    void a_write_to_a_locked_scope_is_refused() {
+        Scope locked = mock(Scope.class);
+        when(locked.locked()).thenReturn(true);
+        when(scopes.scope("locked-notes")).thenReturn(Optional.of(locked));
+
+        assertThatThrownBy(() -> service.create("locked-notes", "writer", "title", Optional.empty(), Optional.empty()))
+            .isInstanceOfSatisfying(@@Service@@Exception.class, refused ->
+                assertThat(refused.reason()).isEqualTo(@@Service@@Exception.Reason.SCOPE_LOCKED));
+        verify(notes, never()).insert(any());
+    }
+
+    @Test
+    void a_spent_key_answers_its_first_note_and_is_refused_for_another_call_or_a_note_gone() {
+        IdempotencyKey spent = new IdempotencyKey("writer", "key-1", "probe-notes\ntitle\n", "probe-notes", 7, NOW);
+        when(keys.spent("writer", "key-1")).thenReturn(Optional.of(spent));
+        Note first = stored(new Note("probe-notes", "title", null, NOW), 7);
+        when(notes.find("probe-notes", 7)).thenReturn(Optional.of(first));
+
+        assertThat(service.create("probe-notes", "writer", "title", Optional.empty(), Optional.of("key-1")))
+            .isEqualTo(NoteView.of(first));
+        assertThatThrownBy(() -> service.create("probe-notes", "writer", "other", Optional.empty(),
+                Optional.of("key-1")))
+            .isInstanceOfSatisfying(@@Service@@Exception.class, refused ->
+                assertThat(refused.reason()).isEqualTo(@@Service@@Exception.Reason.IDEMPOTENCY_KEY_REUSED));
+        when(notes.find(anyString(), anyLong())).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.create("probe-notes", "writer", "title", Optional.empty(),
+                Optional.of("key-1")))
+            .isInstanceOfSatisfying(@@Service@@Exception.class, refused ->
+                assertThat(refused.reason()).isEqualTo(@@Service@@Exception.Reason.IDEMPOTENCY_KEY_REUSED));
+        verify(notes, never()).insert(any());
+    }
+
+    /** The note as the store hands it back, with the identifier the store assigned. */
+    private static Note stored(Note note, long id) {
+        try {
+            Field field = Note.class.getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(note, id);
+            return note;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

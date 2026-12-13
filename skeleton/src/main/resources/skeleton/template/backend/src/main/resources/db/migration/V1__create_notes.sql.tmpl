@@ -8,8 +8,8 @@
 -- of object a new service replaces by its own; the idempotency ledger (C10.4);
 -- and the two tables of the scope directory, which stand in for the platform's
 -- read contract and which the probe fixture fills (kumbuka-guards-probe.yaml).
--- Additive, as every migration after it (C18.2). Applied once, it is never
--- edited again; a change is a new migration.
+-- Additive as held by its author, as every migration after it is to be (C18.2).
+-- Applied once, it is never edited again; a change is a new migration.
 
 -- Neither the migrator, which owns every relation here, nor the runtime role may
 -- be exempt from row level security: the chain refuses, it does not repair

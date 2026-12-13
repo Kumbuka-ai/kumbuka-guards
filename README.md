@@ -661,8 +661,9 @@ default. The tool writes:
   service of this form declares, each with its reason;
 - the packages of C2.1 with the classes C2.4 asks of every service, the log
   facade, the message bundles, a first additive migration, and the service's
-  own tests (the counter-probe of its catalogue, the marked test of C8.8 and
-  the test that writes the declaration the declaration probes read);
+  own tests (the counter-probe of its catalogue, a module test of its domain
+  service, the marked test of C8.8 and the test that writes the declaration
+  the declaration probes read);
 - the copies of the canonical sources, written by `TemplateSync`, never by
   hand.
 

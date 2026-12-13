@@ -59,9 +59,10 @@ What the tree holds:
 - The note, an example of a kind of object, marked `EXAMPLE` wherever it
   stands, which a new service replaces by its own.
 - The service's own tests: a counter-probe of the catalogue, a unit test of
-  the address grammar, `DeclarationFileIT`, which writes the declaration and
-  the tool list the declaration probes read, and `RefusalMarkIT`, the marked
-  test of C8.8.
+  the address grammar, a module test of the domain service against mocked
+  repositories (the conflict token, the lock, the idempotency key),
+  `DeclarationFileIT`, which writes the declaration and the tool list the
+  declaration probes read, and `RefusalMarkIT`, the marked test of C8.8.
 
 ## The tool
 
