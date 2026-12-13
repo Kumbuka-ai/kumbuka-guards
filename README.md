@@ -314,7 +314,10 @@ differs, leaves one that is already right as it stands (`unchanged <path>`),
 writes nothing else and deletes nothing. `--profile <file>` and
 `--source-root <dir>` change the defaults `src/test/resources/kumbuka-guards.yaml`
 and `src/main/java`. It refuses a base package that is empty or not under
-`ai.kumbuka.`. The copies are committed with the service; they need what the
+`ai.kumbuka.`, and it refuses, before it writes any copy, a copy path below
+the source root that runs through a symbolic link or whose nearest existing
+element resolves outside the real path of the source root: no link in the
+service's tree can turn a write outwards. The copies are committed with the service; they need what the
 service already builds against (Quarkus ArC, Hibernate ORM, Flyway, JAX-RS,
 JBoss Logging, Jackson, JSpecify) and the implementation of RFC 8785:
 
@@ -342,6 +345,28 @@ rewriting and compares it with the canonical source byte for byte; a missing
 copy and a differing one are red, with the path and the first line that
 differs. It admits no declared departure. A change a copy needs is a change of
 the canonical source in the kit, released with a version of the kit.
+
+**What the tenancy template does when a binding goes wrong.** Two cases are
+refused rather than repaired, and neither leaves a tenant behind:
+
+- *An unbind out of order at the end of a request.* The request filter binds
+  the request's tenant; where the request's code binds another tenant over it
+  and leaves that binding open, the unbind in the response filter fails, out
+  of order, and the request still ends in a 500, as before. Whatever the
+  outcome of that unbind, the response filter then empties the thread
+  (`TenantContext.clearThread()`): after the response the thread carries no
+  binding, and `current()` answers the configured resolver until something
+  binds anew. The stack matches a closing handle by identity, not by tenant,
+  so a handle whose binding ended with its request fails loudly when it is
+  closed later and never pops a binding of another request.
+- *A second tenant in one transaction.* `TenantDatabaseBinding` sets
+  `app.tenant_id` once per transaction. A second call with the same tenant is
+  a no-op; a second call with a different tenant is logged
+  (`tenant rebinding inside one transaction: <first> -> <second>`) and refused
+  with an `IllegalStateException`, without a second `set_config`: the
+  transaction keeps its first tenant, and where the exception leaves the
+  transactional method, as it does from `TenantBindingInterceptor`, the
+  transaction is rolled back.
 
 ### The shared code table
 
@@ -781,8 +806,22 @@ the build pins, and writes `target/kumbuka-guards/board-entry.json`:
 }
 ```
 
+**Only the reports of this build count.** A report counts where its file was
+written at or after the start of the build; one written before was left by
+an earlier build -- a `target` that was not cleaned -- and is no evidence that
+the probe ran now. The start of the build is, by default, the start of the
+Java process the tool runs in: run through `exec:java` as above, that is the
+Maven process of the build, which starts before any test, so the execution
+needs no setting and no step of its own, in a service as in `adoption` and
+in the skeleton. A tool started apart from the build, or a build in a process
+that outlives it (a Maven daemon), names the moment with `--since
+<ISO-8601 instant>`. Where reports of one probe of this build stand in more
+than one of the report directories, every one is read: the probe passes only
+where each of them passes, fails where one fails, and is skipped where none
+fails and one is skipped.
+
 Of the probes the profile binds, one that failed and one that left no report
--- it did not run -- are failing; one that was skipped (its condition, or no
+of this build -- it did not run -- are failing; one that was skipped (its condition, or no
 Docker) stands under `skippedProbes` with the reason its report gives; a
 probe the profile does not bind is in neither list. With `--check` the tool
 fails the build after writing the entry where a bound probe is failing. A

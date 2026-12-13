@@ -1175,6 +1175,55 @@ order, neither weakening what is checked:
   reason into the text of the element, and the entry said "skipped without a
   reason". It now reads that text as well (`BoardReportTest`).
 
+### What the review of the release showed
+
+The review of the release state 0.1.0 found seven defects, each mended with a
+test that was red before the mending and is green after it:
+
+- **An unbind out of order left the request's bindings on the thread.** Where
+  the code of a request bound a second tenant over the request's and left it
+  open, the unbind in `TenantRequestFilter` failed out of order and left both
+  entries on the pooled thread, so `current()` answered the second tenant for
+  the next request. The response filter now empties the thread after the
+  unbind whatever its outcome (`TenantContext.clearThread()`, canonical); the
+  failure stays a 500. `ThreadLocalTenantContext` matches a closing handle by
+  identity rather than by tenant, so a handle whose binding ended with its
+  request does not pop a binding of the same tenant that a later request made
+  (`TenantRequestFilterTest`, `TenantBindingEdgeCaseTest`).
+- **A second tenant in one transaction switched the transaction.**
+  `TenantDatabaseBinding` logged a second, different tenant and ran
+  `set_config` again. It now logs it and refuses it with an
+  `IllegalStateException`, without a second `set_config`; the same tenant
+  again is still a no-op (`TenantBindingEdgeCaseTest`, and
+  `TenantBindingEdgeCaseIT` against PostgreSQL 16 under the roles of a
+  deployment: after the refused attempt `current_setting('app.tenant_id')`
+  is still the first tenant).
+- **A symbolic link led the sync tool's writes out of the source root.**
+  `TemplateSync` now confines every copy path to the source root before it
+  writes anything, and refuses, writing nothing, a path through a link or one
+  that resolves outside the root (`TemplateSyncTest`).
+- **`VerbName` promised more than anything holds.** Its comment said a name
+  is built from the declaration alone, never from a request; no probe holds
+  the callers of the factory. The comment now names what the compiler and
+  `MessagePlaceholderTypeProbe` hold -- a private constructor and a factory
+  reachable from `surface` alone -- and leaves which code of `surface` calls
+  the factory with what to review.
+- **The conditions of the code table were shortened.** Seven rows of
+  `refusal/shared-codes.tsv` carried a shortened condition; every row now
+  carries the wording of C8.7 (`CanonicalCodeTableTest` holds all 32 against a
+  list written out apart from the table). The rows of C8.7 are the same at
+  `963f688`, which the table names, and at `0334b81`.
+- **A later failed report of a probe was hidden behind an earlier passed
+  one.** `BoardReport` read the first `TEST-<class>.xml` of a probe among the
+  report directories. It now reads every report of the probe: the probe passes
+  only where each passes (`BoardReportTest`).
+- **A passed report of an earlier build counted.** A probe that did not run in
+  this build passed on a report left in an uncleaned `target`. A report now
+  counts only where it was written at or after the start of the build, by
+  default the start of the process `BoardReport` runs in, which through
+  `exec:java` is the Maven process of the build; `--since` names another
+  moment (README.md, "The board entry"; `BoardReportTest`).
+
 ### Conditional probes in the skeleton
 
 `VerbSurfaceConformanceProbe` is the one probe the skeleton does not run: it

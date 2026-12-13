@@ -20,7 +20,9 @@ import java.util.UUID;
 
 /**
  * Pins the tenant for the duration of a request and unbinds it after the
- * response, including on the exception path.
+ * response, including on the exception path. After the response the thread
+ * carries no binding at all ({@link TenantContext#clearThread()}), also where
+ * the unbind failed because a binding of the request was left open.
  *
  * <p>Runs after authentication ({@code AUTHENTICATION + 100}) so the security
  * identity is established before the tenant is resolved against it.
@@ -58,10 +60,16 @@ public class TenantRequestFilter implements ContainerRequestFilter, ContainerRes
         try {
             handle.close();
         } catch (Exception e) {
-            // A failed unbind leaves a foreign tenant on a pooled thread.
-            // There is no quiet recovery from that, so it becomes a 500.
+            // A failed unbind means a binding of this request was left open
+            // above the request's own. There is no quiet recovery from that,
+            // so it becomes a 500.
             throw new IllegalStateException("tenant unbind failed", e);
         } finally {
+            // The request owns the thread for its duration, so its end leaves
+            // the thread without any binding, on the failed path too: the
+            // refused unbind left every entry where it was, and a pooled
+            // thread must not carry them into the next request.
+            context.clearThread();
             requestContext.removeProperty(CONTEXT_HANDLE);
         }
     }

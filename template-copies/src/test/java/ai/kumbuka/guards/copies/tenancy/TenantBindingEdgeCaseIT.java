@@ -9,6 +9,7 @@ package ai.kumbuka.guards.copies.tenancy;
 
 import ai.kumbuka.guards.copies.CopiesDatabase;
 import ai.kumbuka.guards.copies.repository.NoteRepository;
+import ai.kumbuka.guards.copies.repository.Rebinding;
 import ai.kumbuka.guards.copies.repository.SessionSetting;
 import io.quarkus.hibernate.orm.PersistenceUnitExtension;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -42,6 +43,7 @@ class TenantBindingEdgeCaseIT {
     @Inject TenantDatabaseBinding binding;
     @Inject NoteRepository notes;
     @Inject SessionSetting setting;
+    @Inject Rebinding rebinding;
     // The qualifier tells this bean apart from the service's own resolver SPI,
     // which shares its simple name.
     @Inject @PersistenceUnitExtension HibernateTenantResolver hibernateResolver;
@@ -89,6 +91,32 @@ class TenantBindingEdgeCaseIT {
         assertThat(setting.unbound())
             .as("the pool has one connection; a binding that outlived its transaction would be read here")
             .isNullOrEmpty();
+    }
+
+    /**
+     * A second, different tenant in a transaction the runtime opened is
+     * refused, and PostgreSQL still holds the first: the setting the policies
+     * read, read in the same transaction after the attempt, is the tenant the
+     * transaction was bound to first. Afterwards the binding ends with the
+     * transaction as always.
+     */
+    @Test
+    void a_second_tenant_in_one_transaction_is_refused_and_the_database_keeps_the_first() throws Exception {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+
+        Rebinding.Attempt attempt;
+        try (AutoCloseable ignored = tenantContext.bind(first)) {
+            attempt = rebinding.bindASecondTenant(second);
+        }
+
+        assertThat(attempt.refusal())
+            .as("RED STATE, observed in the checks before the refusal: the binding took the second tenant without "
+                + "a refusal")
+            .contains("tenant rebinding inside one transaction refused");
+        assertThat(attempt.settingAfterward()).as("PostgreSQL still holds the first tenant")
+            .isEqualTo(first.toString());
+        assertThat(setting.unbound()).as("and the binding still ends with its transaction").isNullOrEmpty();
     }
 
     /** memory, worklist, dispatch: outside a transaction the binding is skipped, under the real registry. */

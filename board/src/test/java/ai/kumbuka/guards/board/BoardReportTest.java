@@ -17,9 +17,13 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +34,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The entry a consuming build writes about itself: of the probes its profile
  * binds, a probe that failed or did not run at all is failing, a probe that
  * was skipped is skipped with its reason, and a probe the profile does not
- * bind is in neither list.
+ * bind is in neither list. Every report of a probe from this build is read,
+ * and a report an earlier build left is not.
  */
 class BoardReportTest {
 
@@ -42,6 +47,9 @@ class BoardReportTest {
         + "\nwire.IdempotencyProbe\tevery\tthe second test where the fixture names a remove"
         + "\nlayers.EntryPathProbe\tevery\t"
         + "\nwire.RequestIdProbe\tevery\t\n");
+
+    /** When the build of these tests began: every report a test writes now is of this build. */
+    private static final Instant BUILD_START = Instant.now().minus(Duration.ofHours(1));
 
     @TempDir
     Path build;
@@ -134,6 +142,113 @@ class BoardReportTest {
             .hasMessageContaining("probe(s) the profile router binds did not pass in this build");
     }
 
+    /**
+     * Two reports of one probe in two report directories, both of this build:
+     * the first passed, the second failed. The probe is failing; the second
+     * report is not hidden behind the first.
+     */
+    @Test
+    void a_probe_with_a_passed_and_a_failed_report_is_failing() throws IOException {
+        Path surefire = Files.createDirectories(build.resolve("target/surefire-reports"));
+        Path packaged = Files.createDirectories(build.resolve("target/surefire-reports-packaged"));
+        Path failsafe = Files.createDirectories(build.resolve("target/failsafe-reports"));
+        report(surefire, "ai.kumbuka.guards.statics.time.ClockUsageProbe", 1, 0, 0, null);
+        report(surefire, "ai.kumbuka.guards.statics.layers.EntryPathProbe", 2, 0, 0, null);
+        report(packaged, "ai.kumbuka.guards.statics.layers.EntryPathProbe", 2, 1, 0, null);
+        report(failsafe, "ai.kumbuka.guards.probes.wire.IdempotencyProbe", 1, 0, 0, null);
+        report(failsafe, "ai.kumbuka.guards.probes.wire.RequestIdProbe", 1, 0, 0, null);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        BoardEntry entry = BoardReport.entry("Kumbuka-ai/kumbuka-notes", "0.1.0", PROFILE, MANIFEST,
+            List.of(surefire, packaged, failsafe), BUILD_START, new PrintStream(out, true, StandardCharsets.UTF_8));
+
+        assertThat(entry.failingProbes())
+            .as("RED STATE, observed: reading the first report alone, the probe passed and the failure was lost")
+            .containsExactly("EntryPathProbe");
+        assertThat(out.toString(StandardCharsets.UTF_8)).contains("failed  EntryPathProbe: 1 of 2 test(s) failed ("
+            + packaged.resolve("TEST-ai.kumbuka.guards.statics.layers.EntryPathProbe.xml") + ", one of 2 reports");
+    }
+
+    /** Of two passed reports of one probe it passes, and a skip in one of them makes it skipped, not passed. */
+    @Test
+    void a_probe_passes_only_where_every_report_of_it_passes() throws IOException {
+        Path surefire = Files.createDirectories(build.resolve("target/surefire-reports"));
+        Path failsafe = Files.createDirectories(build.resolve("target/failsafe-reports"));
+        for (Path directory : List.of(surefire, failsafe)) {
+            report(directory, "ai.kumbuka.guards.statics.time.ClockUsageProbe", 1, 0, 0, null);
+            report(directory, "ai.kumbuka.guards.probes.wire.IdempotencyProbe", 1, 0, 0, null);
+            report(directory, "ai.kumbuka.guards.probes.wire.RequestIdProbe", 1, 0, 0, null);
+        }
+        report(surefire, "ai.kumbuka.guards.statics.layers.EntryPathProbe", 1, 0, 0, null);
+        report(failsafe, "ai.kumbuka.guards.statics.layers.EntryPathProbe", 1, 0, 1, "not here");
+
+        BoardEntry entry = entry(List.of(surefire, failsafe));
+
+        assertThat(entry.failingProbes()).isEmpty();
+        assertThat(entry.skippedProbes()).extracting(BoardEntry.SkippedProbe::probe).containsExactly("EntryPathProbe");
+    }
+
+    /**
+     * A passed report an earlier build left, of a probe that did not run in
+     * this one: it does not count, and the probe did not run.
+     */
+    @Test
+    void a_passed_report_of_an_earlier_build_does_not_count() throws IOException {
+        Path surefire = Files.createDirectories(build.resolve("target/surefire-reports"));
+        report(surefire, "ai.kumbuka.guards.statics.time.ClockUsageProbe", 1, 0, 0, null);
+        report(surefire, "ai.kumbuka.guards.statics.layers.EntryPathProbe", 1, 0, 0, null);
+        report(surefire, "ai.kumbuka.guards.probes.wire.IdempotencyProbe", 1, 0, 0, null);
+        report(surefire, "ai.kumbuka.guards.probes.wire.RequestIdProbe", 1, 0, 0, null);
+        writtenBefore(surefire.resolve("TEST-ai.kumbuka.guards.probes.wire.RequestIdProbe.xml"), BUILD_START);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        BoardEntry entry = BoardReport.entry("Kumbuka-ai/kumbuka-notes", "0.1.0", PROFILE, MANIFEST,
+            List.of(surefire), BUILD_START, new PrintStream(out, true, StandardCharsets.UTF_8));
+
+        assertThat(entry.failingProbes()).containsExactly("RequestIdProbe");
+        assertThat(out.toString(StandardCharsets.UTF_8))
+            .contains("not run RequestIdProbe: no report of this build, only reports written before it began");
+    }
+
+    /**
+     * The same through the tool as a build runs it, with no option beyond
+     * those the README names: the build began when the process started, and a
+     * passed report dated before that is no evidence. Every probe of the
+     * router's manifest left a passed report of this build except one, whose
+     * passed report is an earlier build's.
+     */
+    @Test
+    void the_tool_takes_the_start_of_its_process_for_the_start_of_the_build() throws IOException {
+        Files.createDirectories(build.resolve("src/test/resources"));
+        Files.writeString(build.resolve("src/test/resources/kumbuka-guards.yaml"),
+            "profile: router\nservice: router\nbasePackage: ai.kumbuka.router\n");
+        Path surefire = Files.createDirectories(build.resolve("target/surefire-reports"));
+        List<ProfileManifest.Binding> bindings = ProfileManifest.of(ProfileKind.ROUTER).bindings();
+        for (ProfileManifest.Binding binding : bindings) {
+            report(surefire, binding.className(), 1, 0, 0, null);
+        }
+        ProfileManifest.Binding stale = bindings.get(0);
+        writtenBefore(surefire.resolve("TEST-" + stale.className() + ".xml"),
+            Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()));
+        String[] args = {"--repository", "Kumbuka-ai/platform", "--base", build.toString(), "--kit-version", "0.2.0",
+            "--check"};
+
+        assertThatThrownBy(() -> BoardReport.main(args))
+            .as("RED STATE, observed: the report of an earlier build counted as passed and the build was green")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("1 probe(s) the profile router binds did not pass in this build: ["
+                + stale.simpleName() + "]");
+
+        String[] since = {"--repository", "Kumbuka-ai/platform", "--base", build.toString(), "--kit-version",
+            "0.2.0", "--since", "2000-01-01T00:00:00Z", "--check"};
+        BoardReport.main(since);
+        BoardEntry written = new ObjectMapper().readValue(build.resolve(BoardReport.OUT).toFile(), BoardEntry.class);
+        assertThat(written.failingProbes()).as("with --since before the old report, it counts again").isEmpty();
+        assertThatThrownBy(() -> BoardReport.main(new String[] {"--repository", "Kumbuka-ai/platform", "--base",
+                build.toString(), "--since", "yesterday"}))
+            .hasMessageContaining("--since names the moment the build began as an ISO-8601 instant");
+    }
+
     @Test
     void the_tool_refuses_what_it_cannot_read() {
         assertThatThrownBy(() -> BoardReport.main(new String[] {"--base", build.toString()}))
@@ -149,7 +264,12 @@ class BoardReportTest {
 
     private BoardEntry entry(List<Path> reports) {
         PrintStream log = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
-        return BoardReport.entry("Kumbuka-ai/kumbuka-notes", "0.1.0", PROFILE, MANIFEST, reports, log);
+        return BoardReport.entry("Kumbuka-ai/kumbuka-notes", "0.1.0", PROFILE, MANIFEST, reports, BUILD_START, log);
+    }
+
+    /** Dates {@code report} back to before {@code moment}, as a report an earlier build left. */
+    private static void writtenBefore(Path report, Instant moment) throws IOException {
+        Files.setLastModifiedTime(report, FileTime.from(moment.minus(Duration.ofDays(1))));
     }
 
     /** A report as Surefire writes it: the suite with its counts, and its test cases. */

@@ -12,12 +12,18 @@ package ai.kumbuka.guards.fixtureservice.surface;
  * line may name it (C12.3, C13.2).
  *
  * <p>One of the types a placeholder of a message bundle and a parameter of a
- * log facade may take. It is built only from the declaration, never from a
- * request: the constructor is private, and the one factory is reachable from
- * the package {@code surface} alone, where the declaration of the verbs lives.
- * Which of the service's own types a declared verb comes from, and how it is
- * spelled on each surface, is the service's; that the name of a call a request
- * carried has no way into a message is the rule held here.
+ * log facade may take. What this class holds, and the compiler enforces: the
+ * constructor is private, and the one factory is package-private, so no code
+ * outside the package {@code surface}, where the declaration of the verbs
+ * lives, can make a {@code VerbName} from a text; and the kit's
+ * {@code MessagePlaceholderTypeProbe} turns red where the type grows a public
+ * constructor or a public factory from a text.
+ *
+ * <p>What no probe holds, and stays a matter of review: that the code of
+ * {@code surface} calls {@link #of(String)} with the declared name of a verb
+ * alone, never with the name of a call a request carried. Which of the
+ * service's own types a declared verb comes from, and how it is spelled on
+ * each surface, is the service's.
  */
 public final class VerbName {
 
@@ -27,7 +33,11 @@ public final class VerbName {
         this.name = name;
     }
 
-    /** A declared verb's name, as one surface names it; called by the declaration alone. */
+    /**
+     * A declared verb's name, as one surface names it. Reachable from
+     * {@code surface} alone; that only the declaration calls it is reviewed,
+     * not probed.
+     */
     static VerbName of(String declared) {
         return new VerbName(declared);
     }

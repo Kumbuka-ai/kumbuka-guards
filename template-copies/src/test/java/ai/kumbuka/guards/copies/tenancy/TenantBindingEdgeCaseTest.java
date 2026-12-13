@@ -99,6 +99,21 @@ class TenantBindingEdgeCaseTest {
             .isEqualTo(CONFIGURED);
     }
 
+    /** The owner of a frame empties the thread whatever is left on it and in whatever order. */
+    @Test
+    void clearing_the_thread_drops_every_binding_and_spends_every_open_handle() {
+        AutoCloseable outer = tenantContext.bind(UUID.randomUUID());
+        AutoCloseable inner = tenantContext.bind(UUID.randomUUID());
+
+        tenantContext.clearThread();
+
+        assertThat(tenantContext.current()).as("nothing is bound any more, so the resolver answers")
+            .isEqualTo(CONFIGURED);
+        assertThatThrownBy(inner::close).isInstanceOf(IllegalStateException.class).hasMessageContaining("out of order");
+        assertThatThrownBy(outer::close).isInstanceOf(IllegalStateException.class).hasMessageContaining("out of order");
+        assertThat(tenantContext.current()).isEqualTo(CONFIGURED);
+    }
+
     @Test
     void closing_the_same_handle_twice_is_a_no_op() throws Exception {
         UUID enclosing = UUID.randomUUID();
@@ -172,21 +187,40 @@ class TenantBindingEdgeCaseTest {
         assertThat(binding.isBoundOnCurrentTransaction()).as("the record ends with its transaction").isFalse();
     }
 
-    /** A second tenant in one transaction can only be a programming error, and is logged as one. */
+    /**
+     * A second tenant in one transaction can only be a programming error: it is
+     * logged as one and refused, and the transaction keeps its first tenant, the
+     * setting not run a second time.
+     */
     @Test
-    void a_second_tenant_in_one_transaction_is_logged_as_a_rebinding() throws Exception {
+    void a_second_tenant_in_one_transaction_is_logged_and_refused() throws Exception {
         Registry registry = new Registry(true);
         Statements statements = new Statements();
         TenantDatabaseBinding binding = binding(registry, statements);
         binding.bindCurrentTransaction();
         UUID second = UUID.randomUUID();
 
+        List<RuntimeException> refused = new ArrayList<>();
         try (AutoCloseable ignored = tenantContext.bind(second)) {
-            assertThat(LogLines.of(TenancyLog.class, binding::bindCurrentTransaction))
+            assertThat(LogLines.of(TenancyLog.class, () -> {
+                try {
+                    binding.bindCurrentTransaction();
+                } catch (IllegalStateException e) {
+                    refused.add(e);
+                }
+            }))
                 .extracting(LogLines::text)
                 .containsExactly("tenant rebinding inside one transaction: " + CONFIGURED + " -> " + second);
         }
-        assertThat(statements.executed).hasSize(2);
+        assertThat(statements.executed)
+            .as("RED STATE, observed: before the refusal a second set_config ran and the transaction changed tenant")
+            .containsExactly("SELECT set_config('app.tenant_id', :v, true) [v=" + CONFIGURED + "]");
+        assertThat(refused).as("the second tenant is refused, not taken").singleElement()
+            .extracting(Throwable::getMessage).asString()
+            .contains("tenant rebinding inside one transaction refused");
+
+        binding.bindCurrentTransaction();
+        assertThat(statements.executed).as("the first tenant again is still a no-op").hasSize(1);
     }
 
     /**

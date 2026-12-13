@@ -22,7 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * The request filter pins the resolved tenant for the request and unbinds it
  * after the response, and a failed unbind is a failure rather than a pooled
- * thread left with a foreign tenant; the configured resolver answers the
+ * thread left with a foreign tenant: the failure is loud, and the thread is
+ * left without any binding either way. The configured resolver answers the
  * tenant the start check judged, and only that.
  */
 class TenantRequestFilterTest {
@@ -58,7 +59,7 @@ class TenantRequestFilterTest {
     }
 
     @Test
-    void a_failed_unbind_is_a_failure_and_the_handle_is_dropped() throws Exception {
+    void a_failed_unbind_is_a_failure_and_the_handle_is_dropped() {
         ThreadLocalTenantContext context = new ThreadLocalTenantContext();
         context.resolver = () -> CONFIGURED;
         TenantRequestFilter filter = filter(context, () -> CONFIGURED);
@@ -73,7 +74,67 @@ class TenantRequestFilterTest {
             .hasCauseInstanceOf(IllegalStateException.class)
             .rootCause().hasMessageContaining("out of order");
         assertThat(properties).isEmpty();
-        later.close();
+        assertThatThrownBy(later::close)
+            .as("the binding the request left open ended with the request, so its handle finds nothing to pop")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("out of order");
+    }
+
+    /**
+     * The request binds A, its work binds B over A and leaves B open; the
+     * unbind of A in the response filter fails, out of order. The failure
+     * stays loud, and the thread is still left without any binding: with
+     * nothing bound anew, the configured resolver answers, not B and not A.
+     */
+    @Test
+    void after_a_failed_unbind_the_thread_carries_no_binding_of_the_request() {
+        UUID resolved = UUID.fromString("00000000-0000-0000-0000-0000000000ff");
+        UUID requestTenant = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
+        UUID leftOpen = UUID.fromString("00000000-0000-0000-0000-0000000000bb");
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = () -> resolved;
+        TenantRequestFilter filter = filter(context, () -> requestTenant);
+        ContainerRequestContext request = request(new HashMap<>());
+        filter.filter(request);
+        context.bind(leftOpen);
+        assertThat(context.current()).isEqualTo(leftOpen);
+
+        assertThatThrownBy(() -> filter.filter(request, null))
+            .as("the failure stays loud: a 500, as before")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("tenant unbind failed");
+
+        assertThat(context.current())
+            .as("RED STATE, observed: without clearing the thread, current() answers the binding left open, "
+                + leftOpen + ", for the next request on this pooled thread")
+            .isEqualTo(resolved);
+    }
+
+    /** The same, where both bindings name the same tenant: the stack matches handles, not tenants. */
+    @Test
+    void after_a_failed_unbind_of_the_same_tenant_the_thread_carries_no_binding_either() throws Exception {
+        UUID resolved = UUID.fromString("00000000-0000-0000-0000-0000000000ff");
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = () -> resolved;
+        TenantRequestFilter filter = filter(context, () -> CONFIGURED);
+        ContainerRequestContext request = request(new HashMap<>());
+        filter.filter(request);
+        AutoCloseable leftOpen = context.bind(CONFIGURED);
+
+        assertThatThrownBy(() -> filter.filter(request, null))
+            .as("the request's own handle is not the top of the stack, whatever tenant the top names")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("tenant unbind failed");
+
+        assertThat(context.current()).isEqualTo(resolved);
+        UUID next = UUID.randomUUID();
+        try (AutoCloseable ignored = context.bind(next)) {
+            assertThatThrownBy(leftOpen::close)
+                .as("a handle whose binding ended with the request does not pop the next request's binding")
+                .isInstanceOf(IllegalStateException.class);
+            assertThat(context.current()).isEqualTo(next);
+        }
+        assertThat(context.current()).isEqualTo(resolved);
     }
 
     @Test

@@ -26,7 +26,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The sync tool writes every copy where the drift probe reads it, with the
  * service name in exactly the places the rewriting names, overwrites a copy
  * that drifted, writes nothing on a second run, touches nothing beside the
- * copies, and refuses a base package that no service of the platform has.
+ * copies, refuses a base package that no service of the platform has, and
+ * refuses, writing nothing, a path that a symbolic link would lead out of the
+ * source root.
  */
 class TemplateSyncTest {
 
@@ -173,6 +175,57 @@ class TemplateSyncTest {
         assertThatThrownBy(() -> TemplateSync.sync(MEMORY, file, CanonicalSources.load()))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("is no directory");
+    }
+
+    /**
+     * A package directory of the tree that is a symbolic link to a directory
+     * outside it: a write through it would land outside the source root. The
+     * tool refuses before it writes anything, inside the tree or out.
+     */
+    @Test
+    void refuses_a_package_directory_that_links_outside_the_source_root(@TempDir Path dir) throws IOException {
+        Path root = Files.createDirectories(dir.resolve("src/main/java"));
+        Path outside = Files.createDirectories(dir.resolve("outside"));
+        Files.createDirectories(root.resolve("ai/kumbuka/memory"));
+        Files.createSymbolicLink(root.resolve("ai/kumbuka/memory/tenancy"), outside);
+
+        assertThatThrownBy(() -> TemplateSync.sync(MEMORY, root, CanonicalSources.load()))
+            .as("RED STATE, observed: without the confinement the copies of tenancy are written into " + outside)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("runs through the symbolic link " + root.resolve("ai/kumbuka/memory/tenancy"));
+        try (Stream<Path> files = Files.walk(outside)) {
+            assertThat(files.filter(Files::isRegularFile)).as("nothing was written outside the source root").isEmpty();
+        }
+        try (Stream<Path> files = Files.walk(root)) {
+            assertThat(files.filter(Files::isRegularFile)).as("and no copy inside it either").isEmpty();
+        }
+    }
+
+    /** A copy that is itself a link to a file outside the tree is not written through. */
+    @Test
+    void refuses_a_copy_that_is_a_link_to_a_file_outside_the_source_root(@TempDir Path dir) throws IOException {
+        Path root = Files.createDirectories(dir.resolve("src/main/java"));
+        Path outside = Files.writeString(dir.resolve("outside.java"), "outside\n");
+        Path copy = root.resolve("ai/kumbuka/memory/surface/Count.java");
+        Files.createDirectories(copy.getParent());
+        Files.createSymbolicLink(copy, outside);
+
+        assertThatThrownBy(() -> TemplateSync.sync(MEMORY, root, CanonicalSources.load()))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("runs through the symbolic link " + copy);
+        assertThat(Files.readString(outside)).isEqualTo("outside\n");
+    }
+
+    /** The source root itself may be reached through a link: it is the measure, and the copies land below it. */
+    @Test
+    void a_source_root_reached_through_a_link_is_written_below_its_real_path(@TempDir Path dir) throws IOException {
+        Path real = Files.createDirectories(dir.resolve("real"));
+        Path root = Files.createSymbolicLink(dir.resolve("linked"), real);
+
+        List<TemplateSync.Copy> copies = TemplateSync.sync(MEMORY, root, CanonicalSources.load());
+
+        assertThat(copies).allSatisfy(copy -> assertThat(copy.outcome()).isEqualTo(TemplateSync.Outcome.WRITTEN));
+        assertThat(real.resolve("ai/kumbuka/memory/surface/Count.java")).isRegularFile();
     }
 
     private static List<String> snapshot(Path root) throws IOException {
