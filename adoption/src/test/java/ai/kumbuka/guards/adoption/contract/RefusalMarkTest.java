@@ -21,8 +21,24 @@ class RefusalMarkTest {
 
     @Test
     void no_envelope_gives_the_marked_value_back() {
-        assertThat(raise(RefusalCode.NOT_FOUND, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.PAYLOAD_MALFORMED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.ADDRESS_MALFORMED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.ADDRESS_TRUNCATED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.ARGUMENT_UNKNOWN, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.ARGUMENT_MISSING, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.ARGUMENT_INVALID, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.HEADER_INVALID, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.VERB_NOT_CARRIED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.CONFLICT_TOKEN_MISSING, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.CONFLICT_TOKEN_STALE, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.IDEMPOTENCY_KEY_REUSED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.SCOPE_READ_ONLY, MARK).reason()).doesNotContain(MARK);
         assertThat(raise(RefusalCode.SCOPE_LOCKED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.PAGE_SIZE_REJECTED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.CURSOR_FOREIGN, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.CURSOR_MALFORMED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.SORT_UNDECLARED, MARK).reason()).doesNotContain(MARK);
+        assertThat(raise(RefusalCode.NOT_FOUND, MARK).reason()).doesNotContain(MARK);
         assertThat(raise(RefusalCode.UNEXPECTED_FAILURE, MARK).reason()).doesNotContain(MARK);
     }
 

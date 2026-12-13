@@ -63,4 +63,25 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!--
+                The sources of the probes, for the copy check of the kit
+                (statics.kit.CopiedProbeProbe, ADR-0027 C11): it compares a
+                service's test classes with them, so they travel with the
+                classes they were compiled from.
+            -->
+            <resource>
+                <directory>src/main/java</directory>
+                <targetPath>META-INF/kumbuka-guards/probe-sources</targetPath>
+                <includes>
+                    <include>**/*Probe.java</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
 </project>

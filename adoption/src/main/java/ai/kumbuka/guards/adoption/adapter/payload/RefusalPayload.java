@@ -13,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * The envelope of a refusal.
  *
  * @param reason the code of the refusal
+ * @param data   the members the caller acts on
  */
-public record RefusalPayload(@JsonProperty("reason") String reason) {
+public record RefusalPayload(@JsonProperty("reason") String reason, @JsonProperty("data") RefusalDataPayload data) {
 }

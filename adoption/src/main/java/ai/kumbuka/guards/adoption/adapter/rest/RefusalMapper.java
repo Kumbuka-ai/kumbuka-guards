@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.guards.adoption.adapter.rest;
 
+import ai.kumbuka.guards.adoption.adapter.payload.RefusalDataPayload;
 import ai.kumbuka.guards.adoption.adapter.payload.RefusalPayload;
 import ai.kumbuka.guards.adoption.surface.RefusalCode;
 
@@ -16,6 +17,6 @@ public final class RefusalMapper {
     }
 
     public static RefusalPayload envelope(RefusalCode code) {
-        return new RefusalPayload(code.name());
+        return new RefusalPayload(code.name(), new RefusalDataPayload(null, null, null, null));
     }
 }

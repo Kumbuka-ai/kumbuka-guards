@@ -59,7 +59,8 @@ pins, run green against it.
 |---|---|
 | **Static guards** | Architecture, reflection and source checks (package direction, naming, clock usage, log facades, native SQL, test taxonomy), parameterised per service by a guard profile instead of being copied into it. |
 | **Conformance probes** | Black-box tests that start the service image with Testcontainers (PostgreSQL, Keycloak) and drive it through its own declaration at `GET /api/declaration`: check order, conflict tokens, idempotency, serialisation, MCP protocol, tenant isolation; and that read the database the image migrated: row level security, the database roles and their grants, the migrations. |
-| **Canonical templates** | The code that must be byte-identical in every service after its service name (the tenancy template, the types of the log facades, the page, the canonical JSON form of the declaration's version), with checksums. Services carry copies written by the kit's sync tool; the drift probe compares each copy against the kit. |
+| **Canonical templates** | The code that must be byte-identical in every service after its service name (the tenancy template, the types of the log facades, the page, the canonical JSON form of the declaration's version), with checksums. Services carry copies written by the kit's sync tool; the drift probe compares each copy against the kit. Beside them the shared code table of C8.7, a canonical table under the same checksums, against which each service's own code table is measured. |
+| **Guards of the kit itself** | That a service copies no probe of the kit into its tree (ADR-0027 C11), and that the kit reaches it in test scope alone and stays out of its packaged program (ADR-0027 C9). |
 | **Profiles** | `service` for the domain services, `router` for the platform router, `edition` for the enterprise edition repositories. |
 | **Service skeleton** | The starting point of a new service, with the complete guard set in place. |
 | **Conformance board** | A report, per repository, of the pinned kit version, the profile and the guards that do not yet pass. |
@@ -178,7 +179,7 @@ condition.
 **The service copies no probe, not even as a subclass.** The probes are
 ordinary JUnit 5 classes in `kumbuka-guards-static`, named `*Probe`, which no
 default Surefire pattern matches. A service lets Surefire find them in the
-artefact with `dependenciesToScan`, in two executions of its own beside its
+artefact with `dependenciesToScan`, in three executions of its own beside its
 default test execution:
 
 ```xml
@@ -202,6 +203,7 @@ default test execution:
                 </includes>
                 <excludes>
                     <exclude>ai/kumbuka/guards/statics/declaration/**</exclude>
+                    <exclude>ai/kumbuka/guards/statics/packaged/**</exclude>
                 </excludes>
             </configuration>
         </execution>
@@ -223,6 +225,26 @@ default test execution:
                 <includes>
                     <include>ai/kumbuka/guards/statics/declaration/*Probe.class</include>
                 </includes>
+            </configuration>
+        </execution>
+        <!--
+            The probe of the packaged program reads what the build packed:
+            it runs after package.
+        -->
+        <execution>
+            <id>kumbuka-guards-packaged</id>
+            <phase>pre-integration-test</phase>
+            <goals>
+                <goal>test</goal>
+            </goals>
+            <configuration>
+                <dependenciesToScan>
+                    <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                </dependenciesToScan>
+                <includes>
+                    <include>ai/kumbuka/guards/statics/packaged/*Probe.class</include>
+                </includes>
+                <failIfNoTests>true</failIfNoTests>
             </configuration>
         </execution>
     </executions>
@@ -248,7 +270,9 @@ executions, carries the copies of the canonical sources the sync tool wrote
 for it, and its test `SurefireRanTheProbesTest` reads the reports Surefire
 wrote and finds every probe of the artefact run green against it, the
 conditional ones with their condition set and the drift probe among them, and
-nothing else of the artefact run at all.
+nothing else of the artefact run at all. `SurefireRanThePackagedProbeTest`
+reads the report of the third execution, after `package`, and finds the
+probe of the packaged program run green against the module's JAR.
 
 ### The canonical sources: the sync tool and the drift probe
 
@@ -304,6 +328,79 @@ rewriting and compares it with the canonical source byte for byte; a missing
 copy and a differing one are red, with the path and the first line that
 differs. It admits no declared departure. A change a copy needs is a change of
 the canonical source in the kit, released with a version of the kit.
+
+### The shared code table
+
+The codes and statuses of C8.7 are the same in every service. The kit holds
+the table once, as the canonical table
+`templates/src/main/resources/canonical/refusal/shared-codes.tsv` with the
+list of the members of `data` beside it (`data-members.tsv`), both under the
+checksums of `canonical/SHA256SUMS`, transcribed from the contract and from no
+service. A service carries no copy of it: its code table is its own
+`surface.RefusalCode`, one enum with the shared codes and its own (C8.5), and
+`refusals.SharedCodeTableProbe` measures it against the table: every shared
+code carried under its name with the table's status, and every member of the
+service's payload of `data` (`adapter.payload.RefusalDataPayload`) on the
+list. A code of the service's own beside the table is no finding. Every row
+carries a binding: a row the contract gives every service admits no
+departure; a row whose condition only some services have (a hold, a draw, a
+lifecycle) is declared where the service has no occasion for it:
+
+```yaml
+exceptions:
+  - guard: SharedCodeTableProbe
+    target: CLAIM_HELD not carried
+    reason: No call holds an entry.
+settings:
+  SharedCodeTableProbe:
+    codeTable: surface.RefusalCode                    # the defaults
+    status: status
+    dataPayload: adapter.payload.RefusalDataPayload
+```
+
+The probe runs for the profile `service`. [CATALOGUE.md](CATALOGUE.md) lists
+every row with its binding and why.
+
+### No copy of a probe
+
+A service copies no probe of the kit into its tree, under any name
+(ADR-0027 C11). `kit.CopiedProbeProbe` reads every Java source of the test
+tree (`settings.SourceTree.testJava`) and reports a class that declares a type
+under the name of a probe of the kit or of a service guard a probe replaces
+(the list `ai/kumbuka/guards/statics/kit/probe-names.tsv`, derived from
+[CATALOGUE.md](CATALOGUE.md) and held against it by the kit's build), and a
+class whose body is a copy of a probe under another name: after comments,
+imports, whitespace, literals and its own name are taken out, it shares at
+least 40 runs of ten tokens with one probe, and at least a fifth of its own
+runs or of the probe's. The artefacts `static` and `probes` carry the sources
+of their probes for this under `META-INF/kumbuka-guards/probe-sources/`. A
+class the service keeps on purpose is declared with its fully qualified name
+and its reason.
+
+### The test scope and the packaged program
+
+The kit reaches a service in test scope alone and never its program
+(ADR-0027 C9). `packaged.TestScopeProbe` reads the module's `pom.xml` and,
+where it stands on disk, the parent POM: every dependency
+`ai.kumbuka:kumbuka-guards*` carries `<scope>test</scope>`, written out
+(a management entry may leave the scope out, and one that names a scope
+names `test`). And it reads the packaged program the build wrote, by default
+`target/quarkus-app`, every archive inside it included: no artefact of the
+kit and no class of the package `ai.kumbuka.guards` outside the packages of
+the module's own main sources. A program that is missing is red, never
+green, so the probe runs after `package`, in the execution
+`kumbuka-guards-packaged` above; a build that stops before `package`
+(`mvn test`) does not run it. A module that packs something else names it:
+
+```yaml
+settings:
+  TestScopeProbe:
+    packaged: target/kumbuka-memory-runner.jar   # relative to the module; several separated by commas
+```
+
+C9 holds for every repository, so the probe admits no departure and runs for
+every profile. `adoption` runs it against its JAR and `fixture-service`
+against the program its image is built from.
 
 ### The black-box probes: Failsafe scans the probes artefact
 

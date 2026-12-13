@@ -103,6 +103,42 @@ class CanonicalSourcesTest {
             .hasMessageContaining("is not <family>/<package>/<Class>.java");
     }
 
+    @Test
+    void a_canonical_table_is_verified_and_is_no_source(@TempDir Path dir) throws IOException {
+        write(dir, "tenancy/tenancy/A.java", SITE);
+        write(dir, "refusal/codes.tsv", "code\n");
+        write(dir, ChecksumManifest.MANIFEST, ChecksumManifest.sha256(dir.resolve("refusal/codes.tsv"))
+            + "  refusal/codes.tsv\n" + ChecksumManifest.sha256(dir.resolve("tenancy/tenancy/A.java"))
+            + "  tenancy/tenancy/A.java\n");
+
+        assertThat(CanonicalSources.load(dir).all()).extracting(CanonicalSource::path)
+            .containsExactly("tenancy/tenancy/A.java");
+        assertThat(CanonicalSources.data(dir, "refusal/codes.tsv")).isEqualTo("code\n");
+
+        write(dir, "refusal/codes.tsv", "code, changed\n");
+        assertThatThrownBy(() -> CanonicalSources.load(dir))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("refusal/codes.tsv differs from its checksum");
+        assertThatThrownBy(() -> CanonicalSources.data(dir, "refusal/codes.tsv"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("the canonical table refusal/codes.tsv differs from its checksum");
+    }
+
+    @Test
+    void refuses_a_table_the_list_does_not_name_and_a_data_file_below_a_package(@TempDir Path dir)
+            throws IOException {
+        manifest(dir, "tenancy/tenancy/A.java", SITE);
+        write(dir, "refusal/codes.tsv", "code\n");
+        assertThatThrownBy(() -> CanonicalSources.data(dir, "refusal/codes.tsv"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("refusal/codes.tsv is not listed in SHA256SUMS");
+
+        manifest(dir, "refusal/surface/codes.tsv", "code\n");
+        assertThatThrownBy(() -> CanonicalSources.load(dir))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("is not <family>/<package>/<Class>.java");
+    }
+
     private static void manifest(Path dir, String path, String text) throws IOException {
         write(dir, path, text);
         write(dir, ChecksumManifest.MANIFEST, ChecksumManifest.sha256(dir.resolve(path)) + "  " + path + "\n");

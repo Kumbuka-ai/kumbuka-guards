@@ -23,6 +23,46 @@ exceptions:
   - guard: PersistenceBoundaryProbe
     target: ai.kumbuka.guards.adoption.tenancy.StringUuidConverter
     reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.
+  # The rows of the shared code table whose condition the notes do not have (CATALOGUE.md, "The shared code table").
+  - guard: SharedCodeTableProbe
+    target: VALUE_UNDECLARED not carried
+    reason: No argument of the notes takes a value from a scope's vocabulary.
+  - guard: SharedCodeTableProbe
+    target: PREDICATE_UNKNOWN not carried
+    reason: The listing of the notes takes no filter on declared fields.
+  - guard: SharedCodeTableProbe
+    target: SELECTOR_UNDECLARED not carried
+    reason: The notes carry one selector, note, which no scope declares.
+  - guard: SharedCodeTableProbe
+    target: SELECTOR_WITHDRAWN not carried
+    reason: The notes carry one selector, note, which no scope declares, so none is withdrawn.
+  - guard: SharedCodeTableProbe
+    target: ADDRESS_OCCUPIED not carried
+    reason: The service allocates every address it creates.
+  - guard: SharedCodeTableProbe
+    target: CLAIM_HELD not carried
+    reason: No call holds a note.
+  - guard: SharedCodeTableProbe
+    target: CLAIM_ABSENT not carried
+    reason: No call needs a hold.
+  - guard: SharedCodeTableProbe
+    target: RECEIPT_WRONG not carried
+    reason: No call takes a receipt.
+  - guard: SharedCodeTableProbe
+    target: DRAW_EMPTY not carried
+    reason: No call draws.
+  - guard: SharedCodeTableProbe
+    target: TRANSITION_REFUSED not carried
+    reason: A note has no lifecycle a state refuses a call by.
+  - guard: SharedCodeTableProbe
+    target: ROLE_INSUFFICIENT not carried
+    reason: The notes know a read and a write permission alone, so every refusal of a permission is SCOPE_READ_ONLY.
+  - guard: SharedCodeTableProbe
+    target: PROCESS_RULE_VIOLATED not carried
+    reason: The notes carry no process rule.
+  - guard: SharedCodeTableProbe
+    target: ACTOR_DELEGATED not carried
+    reason: No call of the notes is reserved for a person acting directly.
 settings:
   SourceTree:
     # A service's build writes it from the running application; this module holds one in its test resources.
@@ -72,3 +112,6 @@ settings:
     schemas: fixture
   McpProtocolProbe:
     version: "${project.version}"
+  # The program this module packs: its JAR, which the probe reads after package.
+  TestScopeProbe:
+    packaged: target/${project.build.finalName}.jar

@@ -1,0 +1,33 @@
+code	status	binding	members	condition
+PAYLOAD_MALFORMED	400	every	-	body not parseable or not an object
+ADDRESS_MALFORMED	400	every	offenders	address not in the grammar
+ADDRESS_TRUNCATED	405	every	accepts	write to an address without identifier
+ARGUMENT_UNKNOWN	400	every	accepts	unknown argument, also inside fields
+ARGUMENT_MISSING	400	every	offenders	mandatory argument missing
+ARGUMENT_INVALID	400	every	offenders	value outside its declared form
+HEADER_INVALID	400	every	-	Kumbuka-Surface with another value or more than once (C14.5)
+VALUE_UNDECLARED	422	conditional	offenders	value not in the vocabulary of the scope
+PREDICATE_UNKNOWN	422	conditional	offenders	filter on an undeclared field
+SELECTOR_UNDECLARED	422	conditional	-	selector not declared in the scope
+SELECTOR_WITHDRAWN	422	conditional	-	selector withdrawn
+VERB_NOT_CARRIED	405	every	accepts	verb unknown or not carried at this address
+CONFLICT_TOKEN_MISSING	428	every	-	conflict token missing
+CONFLICT_TOKEN_STALE	412	every	address,conflict_token,fields,service,state,next,waiting_for	conflict token stale
+ADDRESS_OCCUPIED	409	conditional	next	address occupied on create
+IDEMPOTENCY_KEY_REUSED	409	every	-	idempotency key spent within 24 hours, and its first result cannot be answered again (C10.4)
+CLAIM_HELD	409	conditional	state,next	object held by someone else
+CLAIM_ABSENT	409	conditional	state,next	call needs a hold and none stands for the caller
+RECEIPT_WRONG	409	conditional	state,next	a hold stands and the receipt presented is not the holder's
+DRAW_EMPTY	409	conditional	next	nothing to draw
+TRANSITION_REFUSED	409	conditional	state,next,waiting_for	transition refused by state
+ROLE_INSUFFICIENT	403	conditional	next	the caller holds a permission of the service, not the one the call declares, and not read permissions only
+SCOPE_READ_ONLY	403	every	-	the caller's permissions of the service are read permissions only, and the call declares another
+PROCESS_RULE_VIOLATED	403	conditional	next	a process rule of the instance refuses the caller at this step, the permission being held
+ACTOR_DELEGATED	403	conditional	-	the call is reserved for a person acting directly and comes from a delegated identity
+SCOPE_LOCKED	409	every	-	scope locked: it refuses every write the caller's permissions admit
+PAGE_SIZE_REJECTED	400	every	offenders	page size outside 1 to 200
+CURSOR_FOREIGN	400	every	offenders	cursor of another query
+CURSOR_MALFORMED	400	every	offenders	cursor not readable
+SORT_UNDECLARED	400	every	offenders	sort field not declared
+NOT_FOUND	404	every	-	absent, invisible or unroutable
+UNEXPECTED_FAILURE	500	every	reference	unanticipated failure

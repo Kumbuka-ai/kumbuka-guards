@@ -7,7 +7,36 @@
  */
 package ai.kumbuka.guards.adoption.surface;
 
-/** The catalogue of the codes the service answers with (C8.5). */
+/** The catalogue of the codes the service answers with, each with its HTTP status (C8.5, C8.7). */
 public enum RefusalCode {
-    NOT_FOUND, SCOPE_LOCKED, UNEXPECTED_FAILURE
+    PAYLOAD_MALFORMED(400),
+    ADDRESS_MALFORMED(400),
+    ADDRESS_TRUNCATED(405),
+    ARGUMENT_UNKNOWN(400),
+    ARGUMENT_MISSING(400),
+    ARGUMENT_INVALID(400),
+    HEADER_INVALID(400),
+    VERB_NOT_CARRIED(405),
+    CONFLICT_TOKEN_MISSING(428),
+    CONFLICT_TOKEN_STALE(412),
+    IDEMPOTENCY_KEY_REUSED(409),
+    SCOPE_READ_ONLY(403),
+    SCOPE_LOCKED(409),
+    PAGE_SIZE_REJECTED(400),
+    CURSOR_FOREIGN(400),
+    CURSOR_MALFORMED(400),
+    SORT_UNDECLARED(400),
+    NOT_FOUND(404),
+    UNEXPECTED_FAILURE(500);
+
+    private final int status;
+
+    RefusalCode(int status) {
+        this.status = status;
+    }
+
+    /** The HTTP status the code answers with. */
+    public int status() {
+        return status;
+    }
 }
