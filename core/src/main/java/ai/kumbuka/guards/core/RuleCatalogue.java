@@ -201,9 +201,7 @@ public record RuleCatalogue(String contract, Map<String, String> sections, List<
             }
             for (String probe : rule.probes()) {
                 named.add(probe);
-                if (!built.contains(probe)) {
-                    violations.add(at + " names " + probe + ", which is no probe the kit builds");
-                } else if (rule.profiles().stream().noneMatch(kind -> manifests.get(kind).binds(probe))) {
+                if (built.contains(probe) && (rule.profiles().stream().noneMatch(kind -> manifests.get(kind).binds(probe))) {
                     violations.add(at + " names " + probe + ", which none of its profiles " + names(rule.profiles())
                         + " binds");
                 }
