@@ -155,6 +155,10 @@ public record ProfileManifest(ProfileKind profile, List<Binding> bindings) {
         Set<String> bound = new TreeSet<>();
         manifests.forEach((kind, manifest) -> manifest.bindings().forEach(binding -> {
             bound.add(binding.probe());
+            if (!built.contains(binding.probe())) {
+                violations.add(binding.probe() + " stands in the manifest of the profile " + kind.yamlName()
+                    + " and is no probe the kit builds");
+            }
         }));
         for (Unbound entry : unbound) {
             if (!built.contains(entry.probe())) {
