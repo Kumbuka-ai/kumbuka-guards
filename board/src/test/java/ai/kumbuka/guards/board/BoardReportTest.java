@@ -93,6 +93,24 @@ class BoardReportTest {
     }
 
     @Test
+    void the_reason_of_a_probe_aborted_by_an_assumption_is_read_from_the_text_of_its_skip() throws IOException {
+        Path surefire = Files.createDirectories(build.resolve("target/surefire-reports"));
+        String className = "ai.kumbuka.guards.statics.layers.EntryPathProbe";
+        Files.writeString(surefire.resolve("TEST-" + className + ".xml"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<testsuite name=\"" + className + "\" tests=\"1\" errors=\"0\" skipped=\"1\" failures=\"0\">\n"
+            + "  <testcase name=\"case0\" classname=\"" + className + "\">"
+            + "<skipped type=\"org.opentest4j.TestAbortedException\"><![CDATA[org.opentest4j.TestAbortedException: "
+            + "not run against notes: the profile names no condition\n\tat org.junit.jupiter.api.Assumptions.assumeTrue"
+            + "]]></skipped></testcase>\n</testsuite>\n");
+
+        BoardEntry entry = entry(List.of(surefire));
+
+        assertThat(entry.skippedProbes()).singleElement().extracting(BoardEntry.SkippedProbe::reason)
+            .as("the reason as Surefire writes it for an aborted test, in the text of the element")
+            .isEqualTo("not run against notes: the profile names no condition");
+    }
+
+    @Test
     void the_tool_writes_the_entry_and_with_check_fails_on_a_bound_probe_that_did_not_run() throws IOException {
         Files.createDirectories(build.resolve("src/test/resources"));
         Files.writeString(build.resolve("src/test/resources/kumbuka-guards.yaml"),
