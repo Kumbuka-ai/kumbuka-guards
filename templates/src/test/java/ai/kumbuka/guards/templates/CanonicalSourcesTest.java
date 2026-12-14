@@ -63,7 +63,7 @@ class CanonicalSourcesTest {
     }
 
     @Test
-    void an_empty_block_is_found_after_an_arrow_a_statement_and_a_keyword_and_nowhere_else() {
+    void only_statement_blocks_without_content_are_found() {
         String text = String.join("\n",
             "class A {",                                              // 1
             "    private A() {",                                      // 2 a constructor body: no statement block
@@ -82,6 +82,8 @@ class CanonicalSourcesTest {
             "        try { m(v, w); } catch (RuntimeException e) { }", // 16 found
             "        while (w.length > 1) { // waits\n        }",      // 17 a comment is no empty block
             "        String t = \"-> { }\"; // -> { }",               // 19 text and comment are no code
+            "        Runnable r = () -> { };",                        // 20 found: a lambda body is a statement block
+            "        Runnable q = () -> { /* nothing to do */ };",    // 21 a comment explains it like any block
             "    }",
             "    @SuppressWarnings({}) void n() { }",                 // an annotation value, a method body
             "}");
@@ -93,7 +95,8 @@ class CanonicalSourcesTest {
             "x/y/A.java line 13 carries an empty block after 'else'",
             "x/y/A.java line 15 carries an empty block after 'try'",
             "x/y/A.java line 15 carries an empty block after 'finally'",
-            "x/y/A.java line 16 carries an empty block after 'catch (...)'");
+            "x/y/A.java line 16 carries an empty block after 'catch (...)'",
+            "x/y/A.java line 20 carries an empty block after '->'");
     }
 
     @Test
@@ -195,14 +198,17 @@ class CanonicalSourcesTest {
 
     /**
      * The empty statement blocks of a Java text, each as its path, its line and
-     * what it follows: a block that holds nothing but whitespace after a
-     * switch rule's {@code ->}, after {@code else}, {@code try},
+     * what it follows: a block that holds nothing but whitespace after an
+     * arrow, of a switch rule or of a lambda, after {@code else}, {@code try},
      * {@code finally} or {@code do}, or after the parenthesis of an
      * {@code if}, {@code while}, {@code for}, {@code switch},
      * {@code synchronized}, {@code catch} or {@code try}. A block with a
      * comment is not empty; an array initialiser, an annotation value and the
      * body of a method or constructor are no statement blocks. Comments, texts
-     * and characters are read past, so a brace inside them is no brace.
+     * and characters are read past, so a brace inside them is no brace. An
+     * empty lambda body is reported on purpose, like an empty switch arm: a
+     * lambda that has nothing to do says so in a comment, as any other block
+     * does.
      */
     private static List<String> emptyBlocks(String path, String text) {
         boolean[] code = codeMask(text);

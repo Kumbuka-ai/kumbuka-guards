@@ -643,8 +643,8 @@ string claim `organization`, and whose new placeholders `{organization.a}` and
 carries (see "Conditional probes" below); a service and the router see no
 change. The patch release 0.1.3 gives the canonical source `CanonicalJson` a
 member check without empty blocks, with the same output and the same
-refusals, and holds every canonical source free of an empty statement block
-with a new test of the kit (`CanonicalSourcesTest`); a service takes the copy
+refusals, and holds every canonical source free of an empty statement block,
+an empty lambda body included, with a new test of the kit (`CanonicalSourcesTest`); a service takes the copy
 in with `TemplateSync`. The
 planned probes above are built in later orders; the guard column of the
 contract is switched to the classes of this catalogue by the concept side.

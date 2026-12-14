@@ -911,7 +911,7 @@ kinds it writes as they are, which a service's quality gate counts as nine
 major findings in its copy. It now tells those kinds apart before the switch
 and returns early; what it writes and what it refuses, with which message, is
 unchanged. A new test of the kit holds every canonical source free of an empty
-statement block. A service takes the new copy in with `TemplateSync`, since
+statement block, an empty lambda body included. A service takes the new copy in with `TemplateSync`, since
 `TemplateDriftProbe` holds its copy to the source; probes, manifests and realms
 are unchanged.
 
