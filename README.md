@@ -915,6 +915,17 @@ statement block, an empty lambda body included. A service takes the new copy in 
 `TemplateDriftProbe` holds its copy to the source; probes, manifests and realms
 are unchanged.
 
+**0.1.4 against 0.1.3.** Two black-box probes judge a service that carries
+generated columns or whose sign-in needs the database. The helper `write_copy`,
+on which `RowLevelSecurityProbe` and `FailClosedProbe` judge, leaves generated
+columns (`GENERATED ALWAYS AS (...) STORED`) out of the copy it writes, so the
+write is refused by the policy and no longer by PostgreSQL with `428C9` before
+the policy is asked; its answers are the same. `UnexpectedFailureProbe` reads
+what it needs from the declaration before it stops the database, so a
+declaration that answers 401 without the database no longer fails the probe;
+its checks after the stop are unchanged. Canonical sources, copies, manifests
+and realms are unchanged.
+
 ---
 
 ## Part of kumbuka

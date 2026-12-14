@@ -645,7 +645,11 @@ change. The patch release 0.1.3 gives the canonical source `CanonicalJson` a
 member check without empty blocks, with the same output and the same
 refusals, and holds every canonical source free of an empty statement block,
 an empty lambda body included, with a new test of the kit (`CanonicalSourcesTest`); a service takes the copy
-in with `TemplateSync`. The
+in with `TemplateSync`. The patch release 0.1.4 lets the helper `write_copy`
+of `RowLevelSecurityProbe` and `FailClosedProbe` leave generated columns out of
+the copy it writes, so the policy and not PostgreSQL's `428C9` answers it, and
+has `UnexpectedFailureProbe` read the declaration before it stops the
+database; the checks of both are unchanged. The
 planned probes above are built in later orders; the guard column of the
 contract is switched to the classes of this catalogue by the concept side.
 
