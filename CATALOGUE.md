@@ -633,7 +633,8 @@ the contract with its data and its test, the profiles as manifests that bind
 each probe for each kind of repository, and the conformance board; its second
 build order gave the service skeleton in the module `skeleton`, with the
 module `skeleton-proof`, which builds a service written from it in every
-build. Next comes the release 0.1.0, then the services take the kit in. The
+build. The release 0.1.0 is out; the services take the kit in at its patch
+release 0.1.1, whose copies of the canonical sources compile under NullAway. The
 planned probes above are built in later orders; the guard column of the
 contract is switched to the classes of this catalogue by the concept side.
 

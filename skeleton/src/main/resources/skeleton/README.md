@@ -24,11 +24,12 @@ which none stands in a written tree:
 | `@@service@@`, `@@Service@@`, `@@SERVICE@@` | The service name, one word of lower-case letters (`sample`), capitalised (`Sample`), upper case (`SAMPLE`). |
 | `@@package@@`, `@@packagePath@@` | The base package (`ai.kumbuka.sample`), and as a path (`ai/kumbuka/sample`). |
 | `@@artifactId@@` | The artefact and the repository (`kumbuka-sample`). |
-| `@@kitVersion@@`, `@@quarkusVersion@@`, `@@canonicalizationVersion@@`, `@@surefireVersion@@`, `@@failsafeVersion@@`, `@@execVersion@@`, `@@assertjVersion@@` | The versions of the kit that writes the tree (`versions.properties`, filtered by the build): the generated build pins the kit at that version and names the same versions the kit builds with. |
+| `@@kitVersion@@`, `@@quarkusVersion@@`, `@@canonicalizationVersion@@`, `@@surefireVersion@@`, `@@failsafeVersion@@`, `@@execVersion@@`, `@@assertjVersion@@`, `@@compilerPluginVersion@@`, `@@errorproneVersion@@`, `@@nullawayVersion@@` | The versions of the kit that writes the tree (`versions.properties`, filtered by the build): the generated build pins the kit at that version and names the same versions the kit builds with. |
 
 What the tree holds:
 
-- `backend/pom.xml`: Java 21, the Quarkus BOM of the kit, the profile artefact
+- `backend/pom.xml`: Java 21, the Quarkus BOM of the kit, NullAway in the
+  compiler on every main source under the base package (C7.5), the profile artefact
   `kumbuka-guards-service` in test scope at the version of the writing kit,
   the static probes in Surefire (`kumbuka-guards` in `test`,
   `kumbuka-guards-packaged` after `package`, `kumbuka-guards-declaration`

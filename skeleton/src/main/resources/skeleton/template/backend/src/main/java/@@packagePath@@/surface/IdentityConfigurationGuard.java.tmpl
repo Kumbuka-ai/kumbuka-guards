@@ -12,6 +12,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.jspecify.annotations.Nullable;
 
 import java.util.NoSuchElementException;
 
@@ -52,7 +53,7 @@ public class IdentityConfigurationGuard {
         }
     }
 
-    private static String read(Config config, String key) {
+    private static @Nullable String read(Config config, String key) {
         try {
             return config.getConfigValue(key).getValue();
         } catch (NoSuchElementException unresolvable) {

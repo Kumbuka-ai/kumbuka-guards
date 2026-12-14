@@ -10,11 +10,13 @@ package @@package@@.surface;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -54,20 +56,20 @@ public class DeclarationGuard {
     static List<String> gaps(Map<String, Object> document) {
         List<String> gaps = new ArrayList<>();
         Set<String> declared = new HashSet<>();
-        for (Map<String, Object> reason : (List<Map<String, Object>>) document.get("reasons")) {
+        for (Map<String, Object> reason : (List<Map<String, Object>>) Objects.requireNonNull(document.get("reasons"), "reasons")) {
             declared.add((String) reason.get("reason"));
         }
         Set<String> names = new HashSet<>();
-        for (Map<String, Object> call : (List<Map<String, Object>>) document.get("calls")) {
-            String name = (String) call.get("call");
+        for (Map<String, Object> call : (List<Map<String, Object>>) Objects.requireNonNull(document.get("calls"), "calls")) {
+            String name = String.valueOf(call.get("call"));
             if (!names.add(name)) {
                 gaps.add(name + " twice");
             }
             describe(name, call.get("description"), gaps);
-            for (Map<String, Object> argument : (List<Map<String, Object>>) call.get("arguments")) {
+            for (Map<String, Object> argument : (List<Map<String, Object>>) Objects.requireNonNull(call.get("arguments"), "arguments")) {
                 describe(name + "." + argument.get("name"), argument.get("description"), gaps);
             }
-            for (String refusal : (List<String>) call.get("refusals")) {
+            for (String refusal : (List<String>) Objects.requireNonNull(call.get("refusals"), "refusals")) {
                 if (!declared.contains(refusal)) {
                     gaps.add(name + " refuses " + refusal + " undeclared");
                 }
@@ -76,7 +78,7 @@ public class DeclarationGuard {
         return gaps;
     }
 
-    private static void describe(String what, Object description, List<String> gaps) {
+    private static void describe(String what, @Nullable Object description, List<String> gaps) {
         if (!(description instanceof String text) || text.isBlank()) {
             gaps.add(what + " undescribed");
         } else if (text.length() > SurfaceDeclaration.DESCRIPTION_BUDGET) {

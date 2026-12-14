@@ -84,6 +84,14 @@
         <exec-plugin.version>3.5.0</exec-plugin.version>
         <!-- Builds the service the skeleton writes, in the module skeleton-proof. -->
         <invoker-plugin.version>3.9.1</invoker-plugin.version>
+        <!--
+            NullAway in the compiler of the service the skeleton writes (C7.5),
+            at the versions the services build with; the canonical sources are
+            compiled under it as the copies of that service.
+        -->
+        <compiler-plugin.version>3.14.1</compiler-plugin.version>
+        <errorprone.version>2.50.0</errorprone.version>
+        <nullaway.version>0.14.2</nullaway.version>
     </properties>
 
     <!--

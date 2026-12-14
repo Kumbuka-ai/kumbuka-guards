@@ -15,6 +15,7 @@ import jakarta.interceptor.Interceptor;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.ConfigValue;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.NoSuchElementException;
@@ -147,7 +148,7 @@ public class TenancyConfigurationGuard {
      * wording of the expansion machinery; caught here, it arrives at the
      * caller as the absent key it is, named by this service.
      */
-    private static String read(Config config) {
+    private static @Nullable String read(Config config) {
         try {
             ConfigValue raw = config.getConfigValue(TENANT_KEY);
             return raw == null ? null : raw.getValue();
