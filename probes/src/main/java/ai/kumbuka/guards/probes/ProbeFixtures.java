@@ -31,7 +31,8 @@ import java.util.stream.Collectors;
  * the field: a missing resource, a key the format does not know at any level,
  * a missing required field, a role the probes need and the fixture lacks, an
  * HTTP method or a path that cannot be a call, a placeholder the kit does not
- * know, and an SQL file that is not on the class path.
+ * know, an SQL file that is not on the class path, and an assigned member that
+ * is no path of member names.
  *
  * <pre>
  * scopes:
