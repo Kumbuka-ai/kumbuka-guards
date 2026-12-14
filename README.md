@@ -915,7 +915,7 @@ statement block, an empty lambda body included. A service takes the new copy in 
 `TemplateDriftProbe` holds its copy to the source; probes, manifests and realms
 are unchanged.
 
-**0.1.4 against 0.1.3.** Two black-box probes judge a service that carries
+**0.1.4 against 0.1.3.** Three black-box probes judge a service that carries
 generated columns or whose sign-in needs the database. The helper `write_copy`,
 on which `RowLevelSecurityProbe` and `FailClosedProbe` judge, leaves generated
 columns (`GENERATED ALWAYS AS (...) STORED`) out of the copy it writes, so the

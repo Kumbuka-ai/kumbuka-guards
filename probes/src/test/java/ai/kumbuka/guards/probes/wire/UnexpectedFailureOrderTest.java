@@ -38,9 +38,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The order of {@link UnexpectedFailureProbe}: everything it takes from the
  * declaration is read before it stops the database. Measured against a
- * service the test serves itself, sound in every rule of C8.3, whose
- * sign-in needs the database: once the database is stopped, its declaration
- * answers 401, as a service that resolves its caller in the database does.
+ * service the test serves itself, which answers an unexpected failure as
+ * C8.3 requires and whose sign-in needs the database: once the database is
+ * stopped, its declaration answers 401, as a service that resolves its caller
+ * in the database does, and its answer to the unexpected failure is the one
+ * the probe checks after the stop.
  */
 class UnexpectedFailureOrderTest {
 
