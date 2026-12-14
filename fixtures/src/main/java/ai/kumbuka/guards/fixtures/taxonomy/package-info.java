@@ -7,7 +7,9 @@
  */
 /**
  * The fixture of {@code TestTaxonomyProbe}: test classes under {@code bad} and
- * {@code good} in the test tree of this module. The Quarkus test annotations
+ * {@code good} in the test tree of this module, and under {@code chain} and
+ * {@code loose} a database started more than one call away from the test, and
+ * the same chain ending at no database. The Quarkus test annotations
  * and the Testcontainers class are stand-ins in the test tree, recognised by
  * their simple names as the probe recognises the real ones.
  */
