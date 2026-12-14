@@ -540,16 +540,25 @@ public final class ServiceDatabase {
         "CREATE SCHEMA IF NOT EXISTS kumbuka_probe",
         "GRANT USAGE ON SCHEMA kumbuka_probe TO PUBLIC",
         // A copy of one row the current role sees under one binding, written under another binding with
-        // the tenant column set: the write a policy must refuse. Answers what happened, never raises.
+        // the tenant column set: the write a policy must refuse. Answers what happened, never raises. The
+        // copy names every column but the generated ones, which PostgreSQL refuses a value for (428C9)
+        // before it asks the policy; the names are quoted with format('%I') as the list is built.
         "CREATE OR REPLACE FUNCTION kumbuka_probe.write_copy(p_schema text, p_table text, p_column text, "
             + "p_binding text, p_from text, p_under text, p_tenant text) RETURNS text LANGUAGE plpgsql "
-            + "SECURITY INVOKER AS $body$ DECLARE source jsonb; written bigint; BEGIN "
+            + "SECURITY INVOKER AS $body$ DECLARE source jsonb; copied text; written bigint; BEGIN "
             + "PERFORM set_config(p_binding, p_from, true); "
             + "EXECUTE format('SELECT to_jsonb(x) FROM %I.%I x LIMIT 1', p_schema, p_table) INTO source; "
             + "IF source IS NULL THEN RETURN 'no row'; END IF; "
+            + "SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum) INTO copied "
+            + "FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid "
+            + "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            + "WHERE n.nspname = p_schema AND c.relname = p_table AND a.attnum > 0 AND NOT a.attisdropped "
+            + "AND a.attgenerated = ''; "
             + "PERFORM set_config(p_binding, p_under, true); "
-            + "EXECUTE format('INSERT INTO %I.%I OVERRIDING SYSTEM VALUE SELECT (jsonb_populate_record(NULL::%I.%I, "
-            + "$1)).*', p_schema, p_table, p_schema, p_table) USING source || jsonb_build_object(p_column, p_tenant); "
+            + "EXECUTE format('INSERT INTO %I.%I (', p_schema, p_table) || copied "
+            + "|| ') OVERRIDING SYSTEM VALUE SELECT ' || copied "
+            + "|| format(' FROM jsonb_populate_record(NULL::%I.%I, $1)', p_schema, p_table) "
+            + "USING source || jsonb_build_object(p_column, p_tenant); "
             + "GET DIAGNOSTICS written = ROW_COUNT; RETURN 'written ' || written; "
             + "EXCEPTION WHEN OTHERS THEN RETURN SQLSTATE || ' ' || SQLERRM; END $body$",
         "CREATE OR REPLACE FUNCTION kumbuka_probe.revoke_all(p_role text, p_schema text, p_table text) RETURNS void "

@@ -65,4 +65,17 @@ class ServiceDatabaseTest {
         assertThat(ServiceDatabase.helpers()).allSatisfy(helper -> assertThat(helper)
             .doesNotContainIgnoringCase("drop "));
     }
+
+    @Test
+    void the_copy_names_every_column_but_the_generated_ones_each_quoted_in_the_database() {
+        String writeCopy = ServiceDatabase.helpers().stream()
+            .filter(helper -> helper.contains("FUNCTION kumbuka_probe.write_copy(")).findFirst().orElseThrow();
+
+        assertThat(writeCopy).as("the column list, built from the catalogue")
+            .contains("string_agg(format('%I', a.attname)")
+            .contains("a.attnum > 0").contains("NOT a.attisdropped").contains("a.attgenerated = ''");
+        assertThat(writeCopy).as("the insert names its columns and keeps the identity values")
+            .contains("'INSERT INTO %I.%I ('").contains(") OVERRIDING SYSTEM VALUE SELECT ")
+            .doesNotContain(")).*");
+    }
 }
