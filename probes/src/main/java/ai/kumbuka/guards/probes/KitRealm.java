@@ -31,7 +31,10 @@ import java.util.List;
  * ({@code {subject.writer}} and the like, see {@link Placeholders}). The realms
  * carry no role of any service, unless the profile names the roles the writers
  * and the reader hold, for a service that reads permissions from the token;
- * the identity without a role never holds one.
+ * the identity without a role never holds one. Every access token carries
+ * the alias of its realm's tenant as the claim {@code organization}
+ * ({@link #ORGANIZATION_A}, {@link #ORGANIZATION_B}), for an edition that
+ * resolves the tenant from that claim alone.
  *
  * <p>The credentials below are test credentials of the kit's realms and of
  * nothing else; the realms are imported into a container that lives as long as
@@ -59,6 +62,24 @@ public final class KitRealm {
 
     /** The tenant of {@link #OTHER_REALM}. */
     public static final String TENANT_B = "0c2e4a6c-9d8b-4f7a-b6e5-1d3c5b7a9f82";
+
+    /**
+     * The alias of the tenant of {@link #REALM}, which every access token of
+     * that realm carries as the string claim {@code organization}. It is a
+     * routing name of the kit realms, not a tenant: it points to
+     * {@link #TENANT_A} once the probe fixture of an edition, which resolves
+     * the tenant from that claim, lays down the mapping.
+     */
+    public static final String ORGANIZATION_A = "kumbuka-probe-a";
+
+    /**
+     * The alias of the tenant of {@link #OTHER_REALM}, which every access token
+     * of that realm carries as the string claim {@code organization}. It is a
+     * routing name of the kit realms, not a tenant: it points to
+     * {@link #TENANT_B} once the probe fixture of an edition, which resolves
+     * the tenant from that claim, lays down the mapping.
+     */
+    public static final String ORGANIZATION_B = "kumbuka-probe-b";
 
     /** The resources of the two realms, with {@value #AUDIENCE} where the service's audience goes. */
     static final List<String> RESOURCES = List.of("kit-realm.json", "kit-realm-other.json");

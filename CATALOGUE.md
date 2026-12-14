@@ -634,7 +634,11 @@ each probe for each kind of repository, and the conformance board; its second
 build order gave the service skeleton in the module `skeleton`, with the
 module `skeleton-proof`, which builds a service written from it in every
 build. The release 0.1.0 is out; the services take the kit in at its patch
-release 0.1.1, whose copies of the canonical sources compile under NullAway. The
+release 0.1.1, whose copies of the canonical sources compile under NullAway,
+whose kit realms put the alias of their tenant into every access token as the
+string claim `organization`, and whose new placeholders `{organization.a}` and
+`{organization.b}` let an edition's probe fixture map those aliases to
+`{tenant.a}` and `{tenant.b}`; no probe reads the claim. The
 planned probes above are built in later orders; the guard column of the
 contract is switched to the classes of this catalogue by the concept side.
 

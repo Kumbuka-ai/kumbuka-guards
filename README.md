@@ -500,9 +500,24 @@ settings:
 | `{database.username}`, `{database.password}` | The owner of that database. |
 | `{oidc.issuer}`, `{oidc.audience}` | The issuer of the kit realm the service is bound to, and the audience every token carries. |
 | `{tenant.a}`, `{tenant.b}` | The tenant the service is bound to, and another tenant. |
+| `{organization.a}`, `{organization.b}` | The aliases `kumbuka-probe-a` and `kumbuka-probe-b` every access token of the first and of the second kit realm carries as the string claim `organization`; they name `{tenant.a}` and `{tenant.b}` once a fixture maps them. |
 | `{subject.writer}`, `{subject.second}`, `{subject.reader}`, `{subject.roleless}`, `{subject.other}` | The `sub` of the users of the kit realms (see below). |
 
 A placeholder the kit does not know is refused, naming where it stands.
+
+**An edition that resolves the tenant from the token.** Every access token of
+the kit realms carries the claim `organization`, a single string: the alias of
+its realm's tenant. A service bound to one tenant by its environment does not
+read it. An edition that resolves the tenant from this claim alone -- one
+alias, looked up in its own database, with no default -- refuses every token
+until the alias is known to it, so its probe fixture lays down the mapping the
+kit cannot: `{organization.a}` to `{tenant.a}` and `{organization.b}` to
+`{tenant.b}`, in an SQL file under `database.after`, which runs once the
+service has migrated its schema and before the first probe. The kit names no
+table for it; the edition writes its own. No file of the fixture runs after
+the probes, and none is needed to remove the mapping: every start of the
+service gets a database of its own, which the kit creates for that start and
+discards with its containers, and the mapping goes with it.
 
 **The identities.** Keycloak imports two realms of the kit, one per tenant:
 `kumbuka-probe` with `probe-writer`, `probe-second`, `probe-reader` and
@@ -869,6 +884,12 @@ orders.
 NullAway in every service, where 0.1.0's copy of `TenancyConfigurationGuard`
 did not. The service skeleton carries NullAway on every main source of the
 service it writes (C7.5), so every build of the kit compiles the copies under it.
+Every access token of the kit realms carries the alias of its tenant as the
+string claim `organization`, and the placeholders `{organization.a}` and
+`{organization.b}` name the two aliases, so an edition that resolves the tenant
+from that claim can run the black-box probes; both are additive, and a service
+that does not read the claim sees no difference. The Javadoc of the canonical
+`StringUuidConverter` names the foreign interface its nullable returns follow.
 
 ---
 

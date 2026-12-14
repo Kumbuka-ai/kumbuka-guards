@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * {@code WORKLIST_TENANT_ID}), so the probe does not set them; the profile
  * does, under {@code settings.Environment}, with these placeholders for what
  * only the probe knows: where the database and the identity provider are, and
- * which tenant and subjects the kit realm holds. A placeholder the kit does not
+ * which tenants, tenant aliases and subjects the kit realm holds. A placeholder the kit does not
  * know is refused, naming the place it stands in.
  */
 public final class Placeholders {
@@ -36,6 +36,7 @@ public final class Placeholders {
     public static final List<String> ENVIRONMENT = List.of(
         "database.jdbc-url", "database.host", "database.port", "database.name", "database.username",
         "database.password", "oidc.issuer", "oidc.audience", "tenant.a", "tenant.b",
+        "organization.a", "organization.b",
         "subject.writer", "subject.second", "subject.reader", "subject.roleless", "subject.other");
 
     private final Map<String, String> values;
@@ -49,6 +50,8 @@ public final class Placeholders {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("tenant.a", KitRealm.TENANT_A);
         values.put("tenant.b", KitRealm.TENANT_B);
+        values.put("organization.a", KitRealm.ORGANIZATION_A);
+        values.put("organization.b", KitRealm.ORGANIZATION_B);
         values.put("subject.writer", KitRealm.Identity.WRITER.subject());
         values.put("subject.second", KitRealm.Identity.SECOND.subject());
         values.put("subject.reader", KitRealm.Identity.READER.subject());
