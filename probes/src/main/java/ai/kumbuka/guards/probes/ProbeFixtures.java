@@ -55,6 +55,7 @@ import java.util.stream.Collectors;
  *   update: ...
  *   list:   ...
  *   remove: ...                     # optional
+ * assigned: [fields.number]         # optional: members of an answer the service assigns to each object
  * </pre>
  */
 public final class ProbeFixtures {
@@ -65,7 +66,7 @@ public final class ProbeFixtures {
     /** The placeholders of a call's template. */
     public static final List<String> CALL_PLACEHOLDERS = List.of("scope", "address", "path", "unique");
 
-    private static final Set<String> TOP = Set.of("scopes", "addresses", "database", "calls");
+    private static final Set<String> TOP = Set.of("scopes", "addresses", "database", "calls", "assigned");
     private static final Set<String> SCOPES = Set.of("visible", "invisible", "locked");
     private static final Set<String> ADDRESSES = Set.of("absent", "invisible");
     private static final Set<String> DATABASE = Set.of("before", "after", "grants");
@@ -75,6 +76,8 @@ public final class ProbeFixtures {
     private static final Set<String> REST = Set.of("method", "path", "query", "body");
     private static final Set<String> MCP = Set.of("tool", "arguments");
     private static final Set<String> METHODS = Set.of("GET", "POST", "PATCH", "PUT", "DELETE");
+    private static final java.util.regex.Pattern MEMBER_PATH =
+        java.util.regex.Pattern.compile("[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*)*");
 
     private ProbeFixtures() {
     }
@@ -125,7 +128,27 @@ public final class ProbeFixtures {
             new ProbeFixture.Database(sql(resource, "database.before", database.get("before")),
                 sql(resource, "database.after", database.get("after")),
                 grants(resource, database.get("grants"))),
-            byRole);
+            byRole, assigned(resource, root.get("assigned")));
+    }
+
+    /** The members the service assigns to each object: paths of member names from the answer's top level. */
+    private static List<String> assigned(String resource, JsonNode node) {
+        List<String> paths = new ArrayList<>();
+        if (node == null || node.isNull()) {
+            return paths;
+        }
+        if (!node.isArray()) {
+            throw new ProbeFixtureException(resource, "assigned: must be a list of member paths");
+        }
+        for (int i = 0; i < node.size(); i++) {
+            String path = text(resource, "assigned[" + i + "]", node.get(i));
+            if (!MEMBER_PATH.matcher(path).matches()) {
+                throw new ProbeFixtureException(resource, "assigned[" + i + "]: '" + path + "' is no member path; "
+                    + "write the members from the top level of the answer, joined by dots (fields.number)");
+            }
+            paths.add(path);
+        }
+        return paths;
     }
 
     /** The grants of the runtime role, per relation {@code schema.name}: privileges of PostgreSQL, by commas. */

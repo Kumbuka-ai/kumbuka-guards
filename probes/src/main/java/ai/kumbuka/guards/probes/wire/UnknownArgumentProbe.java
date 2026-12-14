@@ -39,6 +39,12 @@ import java.util.Map;
  * {@code ARGUMENT_UNKNOWN} with {@code data.accepts}, and no refusal repeats the
  * undeclared name.
  *
+ * <p>The listing has no case inside {@code fields}: there {@code fields} is a
+ * filter, open by field name, and no record of declared members, and a filter
+ * on a field the service does not know is refused by the service's own refusal
+ * of a filter (C8.7), not by C7.8. The listing's cases at the top level and in
+ * the query run as for every call.
+ *
  * <p>Admits no declared departure: C7.8 holds for every service.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -62,9 +68,12 @@ public final class UnknownArgumentProbe {
             Map<String, Object> top = service.arguments(role, bindings);
             top.put(WireRules.MARK, "x");
             refused(findings, "MCP " + tool + " with an undeclared argument at the top level", writer.tool(tool, top));
-            Map<String, Object> inside = service.arguments(role, bindings);
-            inside.put("fields", with(inside.get("fields")));
-            refused(findings, "MCP " + tool + " with an undeclared member inside fields", writer.tool(tool, inside));
+            if (role != Role.LIST) {
+                Map<String, Object> inside = service.arguments(role, bindings);
+                inside.put("fields", with(inside.get("fields")));
+                refused(findings, "MCP " + tool + " with an undeclared member inside fields",
+                    writer.tool(tool, inside));
+            }
 
             String name = service.restName(role);
             refused(findings, "REST " + name + " with an undeclared query parameter",
@@ -76,7 +85,7 @@ public final class UnknownArgumentProbe {
                 refused(findings, "REST " + name + " with an undeclared member at the top level of the body",
                     service.rest(writer, role, bindings).json(body).send());
                 Map<String, Object> deeper = service.restBody(role, bindings);
-                if (deeper.containsKey("fields")) {
+                if (role != Role.LIST && deeper.containsKey("fields")) {
                     deeper.put("fields", with(deeper.get("fields")));
                     refused(findings, "REST " + name + " with an undeclared member inside the body's fields",
                         service.rest(writer, role, bindings).json(deeper).send());

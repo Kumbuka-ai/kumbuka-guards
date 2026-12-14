@@ -14,6 +14,7 @@ import ai.kumbuka.guards.probes.Bindings;
 import ai.kumbuka.guards.probes.Caller;
 import ai.kumbuka.guards.probes.Json;
 import ai.kumbuka.guards.probes.McpResult;
+import ai.kumbuka.guards.probes.ProbeFixtureException;
 import ai.kumbuka.guards.probes.ProbeFixture.Role;
 import ai.kumbuka.guards.probes.ServiceExtension;
 import ai.kumbuka.guards.probes.ServiceUnderTest;
@@ -24,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,7 +43,11 @@ import java.util.Set;
  * {@code fields} or, where the body is flat, at its top level, and
  * {@code fields} itself as {@code null} against an empty body. What a write changes between two
  * otherwise equal calls -- the address, the conflict token, the instants and
- * the unique value of the fixture -- is taken out before the comparison. A
+ * the unique value of the fixture -- is taken out before the comparison, and
+ * so is every member the fixture names under {@code assigned}: what the service
+ * assigns to each object it lays down, such as a number it hands out
+ * ({@code fields.number}). A path there that names an argument of the create or
+ * the update is refused, since leaving it out could hide a finding. A
  * required argument sent as {@code null} is {@code ARGUMENT_MISSING}.
  *
  * <p>Admits no declared departure: C7.4 holds for every service.
@@ -57,6 +63,7 @@ public final class NullIsAbsentProbe {
         Findings findings = Findings.of(profile, NullIsAbsentProbe.class, "C7.4");
         Caller writer = service.writer();
         String scope = service.fixture().scopes().visible();
+        Set<String> assigned = assigned(service, scope);
 
         Bindings left = Bindings.in(scope);
         Bindings nulled = Bindings.in(scope);
@@ -80,17 +87,17 @@ public final class NullIsAbsentProbe {
         }
         McpResult created = writer.tool(service.tool(Role.CREATE), service.arguments(Role.CREATE, left));
         McpResult createdWithNulls = writer.tool(service.tool(Role.CREATE), asNull);
-        compare(findings, "MCP create with " + sentAsNull + " sent as null", left.unique(), created.structured(),
-            nulled.unique(), createdWithNulls.structured());
+        compare(findings, assigned, "MCP create with " + sentAsNull + " sent as null", left.unique(),
+            created.structured(), nulled.unique(), createdWithNulls.structured());
 
         Map<String, Object> update = service.arguments(Role.UPDATE, Bindings.in(scope).at("unused"));
         for (String name : fields(update).keySet()) {
-            mcpChange(findings, service, writer, scope, name);
+            mcpChange(findings, assigned, service, writer, scope, name);
         }
         for (String name : members(service.restBody(Role.UPDATE, Bindings.in(scope).at("unused"))).keySet()) {
-            restChange(findings, service, writer, scope, name);
+            restChange(findings, assigned, service, writer, scope, name);
         }
-        restFieldsNull(findings, service, writer, scope);
+        restFieldsNull(findings, assigned, service, writer, scope);
 
         Map<String, Object> read = service.arguments(Role.READ, Bindings.in(scope).at(service.fixture().addresses().absent()));
         String required = read.keySet().stream().findFirst().orElse(null);
@@ -110,9 +117,54 @@ public final class NullIsAbsentProbe {
                 + "is the argument clear, never null (C7.7).");
     }
 
+    /**
+     * The members the fixture names as assigned by the service; refuses a path
+     * that names an argument of the create or the update, or a member that
+     * holds one, since leaving such a member out could hide a finding.
+     */
+    private static Set<String> assigned(ServiceUnderTest service, String scope) {
+        Set<String> assigned = new LinkedHashSet<>(service.fixture().assigned());
+        for (Role role : List.of(Role.CREATE, Role.UPDATE)) {
+            Bindings bindings = Bindings.in(scope).at("unused");
+            Set<String> arguments = new LinkedHashSet<>();
+            leaves(service.arguments(role, bindings), "", arguments);
+            leaves(service.restBody(role, bindings), "", arguments);
+            for (Map<String, Object> argument : declared(service, service.tool(role))) {
+                String name = String.valueOf(argument.get("name"));
+                if ("FIELDS".equals(argument.get("placement"))) {
+                    arguments.add("fields." + name);
+                } else if (!name.equals("fields")) {
+                    arguments.add(name);
+                }
+            }
+            for (String path : assigned) {
+                for (String argument : arguments) {
+                    if (path.equals(argument) || argument.startsWith(path + ".") || path.startsWith(argument + ".")) {
+                        throw new ProbeFixtureException(service.fixture().resource(), "assigned: " + path
+                            + " names an argument of " + service.tool(role) + " (" + argument + "); name only "
+                            + "members the service assigns, never one the call sends");
+                    }
+                }
+            }
+        }
+        return assigned;
+    }
+
+    /** The paths of the values of {@code arguments}, a member under a map written as its dotted path. */
+    @SuppressWarnings("unchecked")
+    private static void leaves(Map<String, Object> arguments, String prefix, Set<String> paths) {
+        arguments.forEach((name, value) -> {
+            if (value instanceof Map<?, ?> map) {
+                leaves((Map<String, Object>) map, prefix + name + ".", paths);
+            } else {
+                paths.add(prefix + name);
+            }
+        });
+    }
+
     /** One member of the fixture's change, left out against a fresh object and sent as null against another. */
-    private static void mcpChange(Findings findings, ServiceUnderTest service, Caller writer, String scope,
-                                  String name) {
+    private static void mcpChange(Findings findings, Set<String> assigned, ServiceUnderTest service, Caller writer,
+                                  String scope, String name) {
         Bindings first = Bindings.in(scope);
         Bindings second = Bindings.in(scope);
         Map<String, Object> one = service.create(writer, first);
@@ -123,13 +175,13 @@ public final class NullIsAbsentProbe {
         Map<String, Object> asNull = service.arguments(Role.UPDATE, second.at(String.valueOf(two.get("address"))));
         fields(asNull).put(name, null);
         asNull.put("conflict_token", two.get("conflict_token"));
-        compare(findings, "MCP update with fields." + name + " sent as null", first.unique(),
+        compare(findings, assigned, "MCP update with fields." + name + " sent as null", first.unique(),
             writer.tool(service.tool(Role.UPDATE), leftOut).structured(), second.unique(),
             writer.tool(service.tool(Role.UPDATE), asNull).structured());
     }
 
-    private static void restChange(Findings findings, ServiceUnderTest service, Caller writer, String scope,
-                                   String name) {
+    private static void restChange(Findings findings, Set<String> assigned, ServiceUnderTest service,
+                                   Caller writer, String scope, String name) {
         Bindings first = Bindings.in(scope);
         Bindings second = Bindings.in(scope);
         Map<String, Object> one = service.create(writer, first);
@@ -145,11 +197,12 @@ public final class NullIsAbsentProbe {
         Answer nulled = service.rest(writer, Role.UPDATE, atTwo).json(asNull)
             .header("If-Match", "\"" + two.get("conflict_token") + "\"").send();
         String path = service.restBody(Role.UPDATE, atOne).get("fields") instanceof Map<?, ?> ? "fields." + name : name;
-        compareRest(findings, "REST update with " + path + " sent as null", first.unique(), absent,
+        compareRest(findings, assigned, "REST update with " + path + " sent as null", first.unique(), absent,
             second.unique(), nulled);
     }
 
-    private static void restFieldsNull(Findings findings, ServiceUnderTest service, Caller writer, String scope) {
+    private static void restFieldsNull(Findings findings, Set<String> assigned, ServiceUnderTest service,
+                                       Caller writer, String scope) {
         if (!service.restBody(Role.UPDATE, Bindings.in(scope).at("unused")).containsKey("fields")) {
             return;
         }
@@ -167,41 +220,48 @@ public final class NullIsAbsentProbe {
             .header("If-Match", "\"" + one.get("conflict_token") + "\"").send();
         Answer nulled = service.rest(writer, Role.UPDATE, atTwo).json(asNull)
             .header("If-Match", "\"" + two.get("conflict_token") + "\"").send();
-        compareRest(findings, "REST update with fields sent as null", first.unique(), absent, second.unique(), nulled);
+        compareRest(findings, assigned, "REST update with fields sent as null", first.unique(), absent,
+            second.unique(), nulled);
     }
 
-    private static void compareRest(Findings findings, String what, String uniqueLeft, Answer left,
-                                    String uniqueNulled, Answer nulled) {
+    private static void compareRest(Findings findings, Set<String> assigned, String what, String uniqueLeft,
+                                    Answer left, String uniqueNulled, Answer nulled) {
         if (left.status() != nulled.status()) {
             findings.add(what, "answered " + nulled + " where the call that leaves it out answered " + left);
             return;
         }
-        compare(findings, what, uniqueLeft, left.map(), uniqueNulled, nulled.map());
+        compare(findings, assigned, what, uniqueLeft, left.map(), uniqueNulled, nulled.map());
     }
 
-    private static void compare(Findings findings, String what, String uniqueLeft, Map<String, Object> left,
-                                String uniqueNulled, Map<String, Object> nulled) {
-        Object a = normalised(left, uniqueLeft);
-        Object b = normalised(nulled, uniqueNulled);
+    private static void compare(Findings findings, Set<String> assigned, String what, String uniqueLeft,
+                                Map<String, Object> left, String uniqueNulled, Map<String, Object> nulled) {
+        Object a = normalised(left, uniqueLeft, assigned, "");
+        Object b = normalised(nulled, uniqueNulled, assigned, "");
         if (!a.equals(b)) {
             findings.add(what, "answered " + b + " where the call that leaves it out answered " + a);
         }
     }
 
-    /** The answer without what a write changes between two calls, the unique value written as {@code <unique>}. */
+    /**
+     * The answer without what a write changes between two calls: the volatile
+     * members at every depth, and the assigned members at their paths from the
+     * top level, {@code path} being the path of {@code value}; the unique value
+     * written as {@code <unique>}.
+     */
     @SuppressWarnings("unchecked")
-    private static Object normalised(Object value, String unique) {
+    private static Object normalised(Object value, String unique, Set<String> assigned, String path) {
         if (value instanceof Map<?, ?> map) {
             Map<String, Object> copy = new LinkedHashMap<>();
             ((Map<String, Object>) map).forEach((key, member) -> {
-                if (!VOLATILE.contains(key)) {
-                    copy.put(key, normalised(member, unique));
+                String at = path.isEmpty() ? key : path + "." + key;
+                if (!VOLATILE.contains(key) && !assigned.contains(at)) {
+                    copy.put(key, normalised(member, unique, assigned, at));
                 }
             });
             return copy;
         }
         if (value instanceof List<?> list) {
-            return list.stream().map(element -> normalised(element, unique)).toList();
+            return list.stream().map(element -> normalised(element, unique, assigned, path + "[]")).toList();
         }
         if (value instanceof String text) {
             return text.replace(unique, "<unique>");

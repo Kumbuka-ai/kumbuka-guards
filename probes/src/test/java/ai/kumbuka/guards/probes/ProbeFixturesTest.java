@@ -47,7 +47,7 @@ class ProbeFixturesTest {
     @Test
     void refuses_an_unknown_key_at_any_level() {
         refused("fixtures/unknown-key.yaml", "probe fixture 'fixtures/unknown-key.yaml': scope: unknown key, expected one "
-            + "of addresses, calls, database, scopes");
+            + "of addresses, assigned, calls, database, scopes");
         refused("fixtures/unknown-rest-key.yaml", "calls.read.rest.header: unknown key, expected one of body, method, "
             + "path, query");
     }
