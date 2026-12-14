@@ -641,7 +641,11 @@ string claim `organization`, and whose new placeholders `{organization.a}` and
 `{tenant.a}` and `{tenant.b}`; no probe reads the claim. The patch release
 0.1.2 binds four probes of the profile `edition` to what the closed module
 carries (see "Conditional probes" below); a service and the router see no
-change. The
+change. The patch release 0.1.3 gives the canonical source `CanonicalJson` a
+member check without empty blocks, with the same output and the same
+refusals, and holds every canonical source free of an empty statement block
+with a new test of the kit (`CanonicalSourcesTest`); a service takes the copy
+in with `TemplateSync`. The
 planned probes above are built in later orders; the guard column of the
 contract is switched to the classes of this catalogue by the concept side.
 

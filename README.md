@@ -905,6 +905,16 @@ and still refuses a time read past the injected clock; with a line, it requires
 nothing: every probe behaves there as in 0.1.1. A service may pin 0.1.2 and
 need not.
 
+**0.1.3 against 0.1.2.** The canonical source `CanonicalJson` carries no empty
+block: its member check returned through nine empty arms of a switch for the
+kinds it writes as they are, which a service's quality gate counts as nine
+major findings in its copy. It now tells those kinds apart before the switch
+and returns early; what it writes and what it refuses, with which message, is
+unchanged. A new test of the kit holds every canonical source free of an empty
+statement block. A service takes the new copy in with `TemplateSync`, since
+`TemplateDriftProbe` holds its copy to the source; probes, manifests and realms
+are unchanged.
+
 ---
 
 ## Part of kumbuka
