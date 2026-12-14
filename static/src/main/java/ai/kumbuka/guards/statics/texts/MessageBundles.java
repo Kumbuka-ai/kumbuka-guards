@@ -8,8 +8,10 @@
 package ai.kumbuka.guards.statics.texts;
 
 import ai.kumbuka.guards.core.GuardProfile;
+import ai.kumbuka.guards.core.ProfileKind;
 import ai.kumbuka.guards.statics.GuardedClasses;
 import ai.kumbuka.guards.statics.ServiceClasses;
+import org.junit.jupiter.api.Assumptions;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
@@ -42,6 +44,23 @@ public final class MessageBundles {
             .map(ServiceClasses::load)
             .sorted((a, b) -> a.getName().compareTo(b.getName()))
             .toList();
+    }
+
+    /**
+     * Aborts {@code probe} against the closed module of an edition that carries
+     * no message bundle under its base package. Such a module addresses no text
+     * of its own to a caller, so a rule over the texts of the bundles has no
+     * subject there. The condition is read off the code, not off a setting: a
+     * closed module that carries a bundle is held to the rule in full, and
+     * against a service or the router nothing is aborted.
+     */
+    public static void assumeBundlesUnderEdition(GuardProfile profile, Class<?> probe, String rule) {
+        if (profile.profile() == ProfileKind.EDITION && of(profile).isEmpty()) {
+            Assumptions.abort(probe.getSimpleName() + " not run against " + profile.service() + ": the closed module "
+                + "carries no @MessageBundle under " + profile.basePackage() + ", so it addresses no text of its own "
+                + "to a caller and " + rule + " has no subject there; a closed module that carries a bundle is held "
+                + "to it in full");
+        }
     }
 
     /** The methods of a bundle that render a text: declared, neither synthetic nor default. */

@@ -156,6 +156,25 @@ public final class SourceTree {
         return directories;
     }
 
+    /**
+     * Whether the module carries a migration line: one set under
+     * {@code migrationLines}, a location {@code quarkus.flyway.locations}
+     * names, or the default {@code db/migration} under the main resources. A
+     * line that is named counts whether or not its directory exists, so
+     * {@link #migrationLines()} refuses a missing one; only the default line,
+     * named nowhere and absent, is no line.
+     */
+    public boolean carriesMigrationLines() {
+        if (!settings.list("migrationLines", List.of()).isEmpty()) {
+            return true;
+        }
+        Path file = configurationFile();
+        if (Files.isRegularFile(file) && properties(file).containsKey("quarkus.flyway.locations")) {
+            return true;
+        }
+        return Files.isDirectory(mainResources().resolve("db/migration"));
+    }
+
     /** Every Java source under the base package of the main sources, in a stable order. */
     public List<Path> mainSources() {
         return sourcesUnderBase(mainJava());

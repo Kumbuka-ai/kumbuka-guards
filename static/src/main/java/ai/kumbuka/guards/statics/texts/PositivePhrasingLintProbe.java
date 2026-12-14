@@ -54,6 +54,16 @@ import java.util.regex.Pattern;
  * passing as one with nothing to refuse. The directory of the bundle files is
  * {@code settings.MessageBundleProbe.messages}, as {@link MessageBundleProbe}
  * reads it.
+ *
+ * <h2>The closed module of an edition</h2>
+ *
+ * <strong>Conditional</strong> for the profile {@code edition}: the probe runs
+ * where the closed module carries a {@code @MessageBundle} under its base
+ * package, and then in full, the floor required as for a service. Where it
+ * carries none, it addresses no text of its own to a caller, and the probe is
+ * aborted with the reason before it reads a setting, so no floor is asked for
+ * that would describe nothing. The condition is read off the code; no setting
+ * turns it. Against a service and the router it always runs.
  */
 @ExtendWith(GuardProfileExtension.class)
 public final class PositivePhrasingLintProbe {
@@ -67,6 +77,7 @@ public final class PositivePhrasingLintProbe {
 
     @Test
     void every_instructing_text_states_the_act_to_perform(GuardProfile profile) {
+        MessageBundles.assumeBundlesUnderEdition(profile, PositivePhrasingLintProbe.class, "C12.5");
         ProbeSettings settings = ProbeSettings.of(profile, PositivePhrasingLintProbe.class.getSimpleName(), "floor");
         int floor = Integer.parseInt(settings.required("floor", "C12.5 has each service set the floor of texts the "
             + "lint reads just below its own count"));

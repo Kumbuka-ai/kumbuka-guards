@@ -891,6 +891,20 @@ from that claim can run the black-box probes; both are additive, and a service
 that does not read the claim sees no difference. The Javadoc of the canonical
 `StringUuidConverter` names the foreign interface its nullable returns follow.
 
+**0.1.2 against 0.1.1.** Four probes of the profile `edition` bind the closed
+module only where it carries what their rule is about, read off its code and
+its tree and never off a setting. For an edition repository: without a
+`@MessageBundle` under its base package, `MessageBundleProbe` no longer asks for
+one, and still refuses a sentence in Java outside the admitted places;
+`MessagePlaceholderTypeProbe` and `PositivePhrasingLintProbe` are aborted with
+their reason, and the lint asks for no `floor`, so `floor: -1` is no longer
+needed; with a bundle, all three hold in full as before. Without a migration
+line, `ClockUsageProbe` asks for no `tokenColumns` and judges no token column,
+and still refuses a time read past the injected clock; with a line, it requires
+`tokenColumns` as before. A service (profile `service`) and the router notice
+nothing: every probe behaves there as in 0.1.1. A service may pin 0.1.2 and
+need not.
+
 ---
 
 ## Part of kumbuka
