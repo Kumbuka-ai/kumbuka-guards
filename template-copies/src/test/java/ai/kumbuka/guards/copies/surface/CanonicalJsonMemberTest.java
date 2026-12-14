@@ -47,7 +47,7 @@ class CanonicalJsonMemberTest {
     }
 
     @Test
-    void a_map_and_a_list_of_every_kind_are_written_with_their_members() {
+    void nested_members_of_every_kind_are_written() {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("text", "t");
         value.put("list", Arrays.asList(null, true, 1, 2L, (short) 3, (byte) 4,
