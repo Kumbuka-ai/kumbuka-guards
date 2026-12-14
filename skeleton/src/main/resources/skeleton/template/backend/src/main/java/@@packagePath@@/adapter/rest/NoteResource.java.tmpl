@@ -124,14 +124,14 @@ public class NoteResource {
         }
         Route route = route(method, segments)
             .orElseThrow(() -> new @@Service@@Exception(@@Service@@Exception.Reason.NOT_FOUND));
-        if (route.verb() == null) {
+        Verb verb = route.verb();
+        if (verb == null) {
             call.allow(allow(route.carried()));
             throw SurfaceException.accepts(RefusalCode.VERB_NOT_CARRIED, caller.names(route.carried()))
                 .beforeTheRoute();
         }
-        Verb verb = route.verb();
         call.attempted(caller.name(verb));
-        Arguments arguments = ArgumentForm.close(verb, arguments(route, headers, uri, body), caller);
+        Arguments arguments = ArgumentForm.close(verb, arguments(verb, route, headers, uri, body), caller);
         return switch (verb) {
             case CREATE -> object(201, surface.create(arguments, caller));
             case READ -> object(200, surface.read(arguments, caller));
@@ -224,8 +224,8 @@ public class NoteResource {
 
     /** The arguments of the call: the address from the path, the query, the body and the two headers. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> arguments(Route route, HttpHeaders headers, UriInfo uri, @Nullable String body) {
-        Verb verb = route.verb();
+    private static Map<String, Object> arguments(Verb verb, Route route, HttpHeaders headers, UriInfo uri,
+                                                 @Nullable String body) {
         List<String> queryNames = verb == Verb.QUERY ? List.of("page_size", "after", "sort", "direction") : List.of();
         Map<String, Object> arguments = new LinkedHashMap<>();
         for (Map.Entry<String, List<String>> parameter : uri.getQueryParameters().entrySet()) {

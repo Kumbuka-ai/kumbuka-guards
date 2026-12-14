@@ -96,7 +96,7 @@ of the kit:
 <dependency>
     <groupId>ai.kumbuka</groupId>
     <artifactId>kumbuka-guards-service</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -804,7 +804,7 @@ the build pins, and writes `target/kumbuka-guards/board-entry.json`:
 ```json
 {
   "repository" : "Kumbuka-ai/kumbuka-memory",
-  "kitVersion" : "0.1.0",
+  "kitVersion" : "0.1.1",
   "profile" : "service",
   "failingProbes" : [ "SharedCodeTableProbe" ],
   "skippedProbes" : [ { "probe" : "IdempotencyProbe", "reason" : "..." } ]
@@ -861,8 +861,14 @@ without an entry is listed as missing. No workflow of this kind exists yet.
 
 Step K5 is complete: the catalogue by the rules of the contract, the profiles
 as manifests, the conformance board, and the service skeleton with its proof.
-Next comes the release 0.1.0 of the kit, then the services take it in, one
-service at a time. The probes the catalogue plans are built in later orders.
+The release 0.1.0 of the kit is out; the services take in its patch release
+0.1.1, one service at a time. The probes the catalogue plans are built in later
+orders.
+
+**0.1.1 against 0.1.0.** The copies of the canonical sources compile under
+NullAway in every service, where 0.1.0's copy of `TenancyConfigurationGuard`
+did not. The service skeleton carries NullAway on every main source of the
+service it writes (C7.5), so every build of the kit compiles the copies under it.
 
 ---
 

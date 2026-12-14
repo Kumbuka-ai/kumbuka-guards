@@ -16,11 +16,13 @@ import @@package@@.surface.Caller;
 import @@package@@.surface.RefusalCode;
 import @@package@@.surface.SurfaceException;
 import @@package@@.surface.Verb;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -61,7 +63,7 @@ public final class ArgumentForm {
             throw SurfaceException.offenders(RefusalCode.ARGUMENT_MISSING, List.of("fields.title"));
         }
         fieldTexts(fields);
-        String scope = AddressParser.scope((String) arguments.get("scope"));
+        String scope = AddressParser.scope(given(arguments, "scope"));
         selector(arguments.get("selector"));
         Optional<String> key = Optional.ofNullable((String) arguments.get("idempotency_key"));
         if (key.isPresent() && !KEY.matcher(key.get()).matches()) {
@@ -76,7 +78,7 @@ public final class ArgumentForm {
         required(arguments, "address");
         text(arguments, "address", "conflict_token");
         fieldTexts(fields);
-        String text = (String) arguments.get("address");
+        String text = given(arguments, "address");
         if (verb != Verb.READ && AddressParser.truncated(text)) {
             throw SurfaceException.accepts(RefusalCode.ADDRESS_TRUNCATED, caller.names(List.of(Verb.CREATE,
                 Verb.QUERY)));
@@ -90,7 +92,7 @@ public final class ArgumentForm {
     private static Arguments query(Map<String, Object> arguments) {
         required(arguments, "scope");
         text(arguments, "scope", "selector", "after", "sort", "direction");
-        String scope = AddressParser.scope((String) arguments.get("scope"));
+        String scope = AddressParser.scope(given(arguments, "scope"));
         if (arguments.containsKey("selector")) {
             selector(arguments.get("selector"));
         }
@@ -179,7 +181,12 @@ public final class ArgumentForm {
         }
     }
 
-    private static void selector(Object selector) {
+    /** A text argument {@link #required} has found present and {@link #text} a text. */
+    private static String given(Map<String, Object> arguments, String name) {
+        return (String) Objects.requireNonNull(arguments.get(name), name);
+    }
+
+    private static void selector(@Nullable Object selector) {
         if (!AddressParser.SELECTOR.equals(selector)) {
             throw SurfaceException.offenders(RefusalCode.ARGUMENT_INVALID, List.of("selector"));
         }

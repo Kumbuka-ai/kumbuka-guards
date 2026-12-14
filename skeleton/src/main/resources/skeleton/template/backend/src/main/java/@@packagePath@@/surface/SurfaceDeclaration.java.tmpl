@@ -12,11 +12,13 @@ import @@package@@.domain.SortKey;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * The declaration of the service (C5.3, C5.4, C5.5, C5.8): the document
@@ -38,7 +40,7 @@ public class SurfaceDeclaration {
     private final ArgumentDescriptions arguments;
     private final ValueDescriptions values;
     private final RefusalTexts refusals;
-    private volatile Map<String, Object> document;
+    private volatile @Nullable Map<String, Object> document;
 
     public SurfaceDeclaration(ToolDescriptions tools, ArgumentDescriptions arguments, ValueDescriptions values,
                               RefusalTexts refusals) {
@@ -60,7 +62,7 @@ public class SurfaceDeclaration {
 
     /** The version of the declaration, {@code sha256:} and the hex digest of its canonical form. */
     public String version() {
-        return (String) document().get("version");
+        return (String) Objects.requireNonNull(document().get("version"), "version");
     }
 
     /** The declaration as JSON text, as the route serves it. */
@@ -194,7 +196,7 @@ public class SurfaceDeclaration {
             List.of(values.selectorNote()));
     }
 
-    private static Map<String, Object> fixed(Map<String, Object> argument, String fallback, List<String> values,
+    private static Map<String, Object> fixed(Map<String, Object> argument, @Nullable String fallback, List<String> values,
                                              List<String> descriptions) {
         if (fallback != null) {
             argument.put("default", fallback);

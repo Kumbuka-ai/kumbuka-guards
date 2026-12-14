@@ -18,6 +18,7 @@ import org.eclipse.microprofile.config.ConfigValue;
 
 import java.util.Locale;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -107,13 +108,13 @@ public class TenancyConfigurationGuard {
      *                               not a uuid
      */
     public static UUID requireConfigured(Config config) {
-        String value = read(config);
+        Optional<String> value = read(config);
 
-        if (value == null || value.isBlank()) {
-            throw refused(value == null
+        if (value.isEmpty() || value.get().isBlank()) {
+            throw refused(value.isEmpty()
                 ? TenancyLog.StartProblem.TENANT_NOT_SET
                 : TenancyLog.StartProblem.TENANT_EMPTY, new IllegalStateException(
-                "'" + TENANT_KEY + "' is " + (value == null ? "not set" : "empty")
+                "'" + TENANT_KEY + "' is " + (value.isEmpty() ? "not set" : "empty")
                     + ", and this service will not start without it. It names the estate "
                     + "this installation serves; one installation serves one tenant, and "
                     + "the value is never guessed, defaulted or inferred — a wrongly "
@@ -124,7 +125,7 @@ public class TenancyConfigurationGuard {
         }
 
         try {
-            return UUID.fromString(value.strip());
+            return UUID.fromString(value.get().strip());
         } catch (IllegalArgumentException notAUuid) {
             throw refused(TenancyLog.StartProblem.TENANT_NOT_A_UUID, new IllegalStateException(
                 "'" + TENANT_KEY + "' is set to something that is not a uuid. A tenant id "
@@ -137,7 +138,8 @@ public class TenancyConfigurationGuard {
 
     /**
      * The raw value, an empty text for a key present with a blank value, or
-     * null for an absent key and for a value that cannot be resolved at all.
+     * an empty Optional for an absent key and for a value that cannot be
+     * resolved at all.
      *
      * <p>{@code getConfigValue} and not {@code getOptionalValue}: the optional
      * form converts an empty string to an absent value, so a guard reading it
@@ -147,12 +149,12 @@ public class TenancyConfigurationGuard {
      * wording of the expansion machinery; caught here, it arrives at the
      * caller as the absent key it is, named by this service.
      */
-    private static String read(Config config) {
+    private static Optional<String> read(Config config) {
         try {
             ConfigValue raw = config.getConfigValue(TENANT_KEY);
-            return raw == null ? null : raw.getValue();
+            return raw == null ? Optional.empty() : Optional.ofNullable(raw.getValue());
         } catch (NoSuchElementException unresolvable) {
-            return null;
+            return Optional.empty();
         }
     }
 
