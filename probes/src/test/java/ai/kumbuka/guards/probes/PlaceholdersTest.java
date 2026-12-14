@@ -26,6 +26,8 @@ class PlaceholdersTest {
             .isEqualTo("jdbc:postgresql://database:5432/probe_1?user=test");
         assertThat(placeholders.resolve("x", "'{tenant.a}', '{subject.writer}'"))
             .isEqualTo("'" + KitRealm.TENANT_A + "', '" + KitRealm.Identity.WRITER.subject() + "'");
+        assertThat(placeholders.resolve("x", "('{organization.a}', '{tenant.a}')"))
+            .isEqualTo("('kumbuka-probe-a', '" + KitRealm.TENANT_A + "')");
         assertThat(placeholders.resolve("x", "no placeholder, {not one}")).isEqualTo("no placeholder, {not one}");
     }
 
@@ -43,11 +45,24 @@ class PlaceholdersTest {
     }
 
     @Test
-    void names_the_two_tenants_and_the_five_subjects_of_the_kit_realm() {
-        assertThat(Placeholders.realm()).containsOnlyKeys("tenant.a", "tenant.b", "subject.writer", "subject.second",
-            "subject.reader", "subject.roleless", "subject.other");
+    void needs_a_value_for_each_organization_alias() {
+        Map<String, String> partial = values();
+        partial.remove("organization.a");
+        partial.remove("organization.b");
+        assertThatThrownBy(() -> Placeholders.of(partial))
+            .hasMessage("no value for the placeholders [organization.a, organization.b]");
+    }
+
+    @Test
+    void names_the_two_tenants_their_aliases_and_the_five_subjects_of_the_kit_realm() {
+        assertThat(Placeholders.ENVIRONMENT).contains("organization.a", "organization.b");
+        assertThat(Placeholders.realm()).containsOnlyKeys("tenant.a", "tenant.b", "organization.a", "organization.b",
+            "subject.writer", "subject.second", "subject.reader", "subject.roleless", "subject.other");
         assertThat(Placeholders.realm().get("subject.reader")).isEqualTo(KitRealm.Identity.READER.subject());
         assertThat(Placeholders.realm().get("tenant.a")).isNotEqualTo(Placeholders.realm().get("tenant.b"));
+        assertThat(Placeholders.realm()).containsEntry("organization.a", "kumbuka-probe-a")
+            .containsEntry("organization.b", "kumbuka-probe-b");
+        assertThat(Placeholders.realm().get("organization.a")).isNotEqualTo(Placeholders.realm().get("organization.b"));
     }
 
     private static Map<String, String> values() {
