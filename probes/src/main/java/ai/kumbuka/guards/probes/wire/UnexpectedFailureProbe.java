@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
  * {@code data.reference}, a fresh UUID that stands in the log once (C8.3).
  *
  * <p>The failure is forced from outside, with no hook in the service: the
- * probe takes a service of its own, lays down an object, and stops the
- * service's database. A read of the object then fails below the surface. On
+ * probe takes a service of its own, lays down an object, reads from the
+ * declaration what it calls the read by, and stops the service's database. A read of the object then fails below the surface. On
  * REST it answers 500 in the envelope, naming the call under
  * {@code data.attempted} and the reference under {@code data.reference}; on MCP
  * a tool error of the same form. Each reference stands in one line of the
@@ -58,6 +58,10 @@ public final class UnexpectedFailureProbe {
         Caller writer = service.writer();
         Bindings bindings = Bindings.in(service.fixture().scopes().visible());
         Bindings object = bindings.at(String.valueOf(service.create(writer, bindings).get("address")));
+        // Read before the stop: where the sign-in needs the database, the declaration is refused after it.
+        String restName = service.restName(Role.READ);
+        String tool = service.tool(Role.READ);
+        Map<String, Object> arguments = service.arguments(Role.READ, object);
 
         service.stopDatabase();
 
@@ -68,11 +72,11 @@ public final class UnexpectedFailureProbe {
             findings.add("REST read with the database gone", "answered " + overRest + " where UNEXPECTED_FAILURE 500 "
                 + "with a fresh UUID under data.reference is due");
         }
-        if (!service.restName(Role.READ).equals(overRest.at("data.attempted"))) {
+        if (!restName.equals(overRest.at("data.attempted"))) {
             findings.add("REST read with the database gone", "names the call " + overRest.at("data.attempted")
-                + " where " + service.restName(Role.READ) + " is due under data.attempted");
+                + " where " + restName + " is due under data.attempted");
         }
-        McpResult overMcp = writer.tool(service.tool(Role.READ), service.arguments(Role.READ, object));
+        McpResult overMcp = writer.tool(tool, arguments);
         Object mcpReference = overMcp.at("data.reference");
         if (!"UNEXPECTED_FAILURE".equals(overMcp.reason()) || !(mcpReference instanceof String reference)
                 || !WireRules.UUID_FORM.matcher(reference).matches() || reference.equals(restReference)) {
