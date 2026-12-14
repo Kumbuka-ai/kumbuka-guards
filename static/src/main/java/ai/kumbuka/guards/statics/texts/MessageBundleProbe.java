@@ -9,6 +9,7 @@ package ai.kumbuka.guards.statics.texts;
 
 import ai.kumbuka.guards.core.GuardProfile;
 import ai.kumbuka.guards.core.GuardProfileExtension;
+import ai.kumbuka.guards.core.ProfileKind;
 import ai.kumbuka.guards.statics.Findings;
 import ai.kumbuka.guards.statics.GuardedClasses;
 import ai.kumbuka.guards.statics.JavaText;
@@ -71,6 +72,17 @@ import java.util.stream.Stream;
  *       package or a bundle.</li>
  * </ul>
  *
+ * <h2>The closed module of an edition</h2>
+ *
+ * A service and the router address texts to callers, so each of them carries
+ * at least one bundle, and a missing one is red. The closed module of an
+ * edition (the profile {@code edition}) composes one community service and may
+ * formulate no text of its own: its mappers answer with a bare status. There,
+ * no bundle under the base package is no finding. Everything else holds there
+ * as it holds for a service: no prose literal outside the admitted places, the
+ * SQL packages reach no caller, no {@code @Localized} bundle and no locale
+ * file, and a bundle the module does carry is held to every rule above.
+ *
  * <p>Settings: {@code messages}, the directory of the bundle files under the
  * main resources; default {@code messages}. Departures are declared per class,
  * by its fully qualified name, or per bundle file name.
@@ -103,7 +115,7 @@ public final class MessageBundleProbe {
         Findings findings = Findings.of(profile, MessageBundleProbe.class, "C12.1, C12.2, C12.4");
 
         List<Class<?>> bundles = MessageBundles.of(profile);
-        if (bundles.isEmpty()) {
+        if (bundles.isEmpty() && profile.profile() != ProfileKind.EDITION) {
             throw new AssertionError(MessageBundleProbe.class.getSimpleName() + " against " + profile.service()
                 + ": no @MessageBundle under " + profile.basePackage() + "; every service addresses texts to "
                 + "callers and keeps them in bundles (C12.1)");

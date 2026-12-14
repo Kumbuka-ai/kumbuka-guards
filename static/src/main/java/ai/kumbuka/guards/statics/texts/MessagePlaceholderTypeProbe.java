@@ -42,6 +42,13 @@ import java.util.Set;
  * the bundles. The bundles must have at least one placeholder between them, or
  * there is nothing to judge.
  *
+ * <p><strong>Conditional</strong> for the closed module of an edition (the
+ * profile {@code edition}): it runs where the module carries a
+ * {@code @MessageBundle} under its base package, and is aborted with the reason
+ * where it carries none, since such a module addresses no text of its own to a
+ * caller. The condition is read off the code; no setting turns it. Against a
+ * service and the router it always runs.
+ *
  * <p>Departures are declared per method ({@code Bundle.method}) or per type
  * (its simple name).
  */
@@ -54,6 +61,7 @@ public final class MessagePlaceholderTypeProbe {
 
     @Test
     void every_placeholder_takes_the_platform_s_vocabulary(GuardProfile profile) {
+        MessageBundles.assumeBundlesUnderEdition(profile, MessagePlaceholderTypeProbe.class, "C12.3");
         Set<String> admitted = new LinkedHashSet<>();
         PLACEHOLDERS.forEach(type -> admitted.add(profile.basePackage() + ".surface." + type));
         Findings findings = Findings.of(profile, MessagePlaceholderTypeProbe.class, "C12.3");

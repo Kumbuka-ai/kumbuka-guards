@@ -567,8 +567,8 @@ Each profile binds the probes of its manifest, `core/src/main/resources/ai/kumbu
 | `tenancy.RawSqlArchitectureProbe` | every |  |
 | `tenancy.TransactionalReadArchitectureProbe` | every |  |
 | `texts.MessageBundleProbe` | every |  |
-| `texts.MessagePlaceholderTypeProbe` | every |  |
-| `texts.PositivePhrasingLintProbe` | every |  |
+| `texts.MessagePlaceholderTypeProbe` | conditional | the module carries a @MessageBundle under its base package: the closed module addresses a text of its own to a caller |
+| `texts.PositivePhrasingLintProbe` | conditional | the module carries a @MessageBundle under its base package: the closed module addresses a text of its own to a caller |
 | `kit.CopiedProbeProbe` | every |  |
 | `packaged.TestScopeProbe` | every |  |
 | `wire.CheckOrderConformanceProbe` | every |  |
@@ -638,7 +638,10 @@ release 0.1.1, whose copies of the canonical sources compile under NullAway,
 whose kit realms put the alias of their tenant into every access token as the
 string claim `organization`, and whose new placeholders `{organization.a}` and
 `{organization.b}` let an edition's probe fixture map those aliases to
-`{tenant.a}` and `{tenant.b}`; no probe reads the claim. The
+`{tenant.a}` and `{tenant.b}`; no probe reads the claim. The patch release
+0.1.2 binds four probes of the profile `edition` to what the closed module
+carries (see "Conditional probes" below); a service and the router see no
+change. The
 planned probes above are built in later orders; the guard column of the
 contract is switched to the classes of this catalogue by the concept side.
 
@@ -648,7 +651,7 @@ contract is switched to the classes of this catalogue by the concept side.
 
 | Probe | Contract rule | What it checks | Settings | Departures | Fixture | Origin |
 |---|---|---|---|---|---|---|
-| `time.ClockUsageProbe` | C20.1 (with C10.1) | In the compiled production classes, no `now()` of a `java.time` type without a `Clock`, no `System.currentTimeMillis()`, `new Date()` or `Calendar.getInstance`, no system clock outside the producer; calls and method references alike. In the migrations, replayed per line in Flyway's order, no column default and no trigger that sets a token column to a time of the database. | `tokenColumns` (required, `table.column`, …), `producer` (default `domain.ServiceClock`), `schema` (default `quarkus.flyway.default-schema`, else the service name) | yes: a class (fully qualified), or `table.column default`, `table.column trigger <name>` | `clock` | `ClockUsageTest` m, w, d |
+| `time.ClockUsageProbe` | C20.1 (with C10.1) | In the compiled production classes, no `now()` of a `java.time` type without a `Clock`, no `System.currentTimeMillis()`, `new Date()` or `Calendar.getInstance`, no system clock outside the producer; calls and method references alike. In the migrations, replayed per line in Flyway's order, no column default and no trigger that sets a token column to a time of the database. | `tokenColumns` (required, `table.column`, …; for `edition` only where the module carries a migration line), `producer` (default `domain.ServiceClock`), `schema` (default `quarkus.flyway.default-schema`, else the service name) | yes: a class (fully qualified), or `table.column default`, `table.column trigger <name>` | `clock` | `ClockUsageTest` m, w, d |
 | `tests.CounterProbeIndependenceProbe` | C22.5 | A class of the test tree marked as a counter-probe imports no type the main tree declares, names none by its qualified name and uses none of its own package. | `marker` (default `CounterProbe`), `minimumProbes` (default 1) | yes: the counter-probe (fully qualified) | `counterprobe` | `CounterProbeIndependenceTest` m, w, d |
 | `declaration.DeclarationShapeProbe` | C5.3, C5.4, C5.5, C5.8 | The declaration the build writes (`target/declaration.json`) against the kit's schema `declaration-shape.schema.json`: every level closed, `shape_version` `"3"`, `rule_carrying` present, reasons with `message_pattern`, `messages`, `remedy`; beyond the schema no `null` member, a default in its own type, `value_descriptions` naming the values in order, selector values with hyphens, `message_pattern` equal to the first template. The check is public as `DeclarationShape.violations` for a black-box probe. | `SourceTree.declaration` | no: one shape for every service (C5.5) | `declaration` | `DeclarationShapeTest` m, w, d, and the three schemas `contract/declaration-shape.schema.json` |
 | `layers.LockedReadRefreshProbe` | C11.1 | Every method in `repository` and its subpackages that takes a row lock (pessimistic mode, `setLockMode`, `FOR UPDATE`/`SHARE`) refreshes under the lock, itself or through a method of its class. | `refreshCalls` (default `underLock`), `minimumLocking` (default 1) | yes: `Class#method` | `lockedread` | `LockedReadRefreshTest` m, w, d |
@@ -663,7 +666,7 @@ contract is switched to the classes of this catalogue by the concept side.
 | `layers.PackageStructureProbe` | C2.1 | Every production class sits in one of the eight packages; none sits directly in the base package. | none | yes: the package relative to the base package, `(base package)` | `structure` | `PackageStructureTest` m, w, d |
 | `layers.PayloadShapeProbe` | C7.1 | No method of an adapter class that hands something out (resource method, public, protected) returns a `Map` or a `List` of maps. | none | yes: `Class.method` | `payload` | `PayloadShapeTest` m, w, d |
 | `layers.PersistenceBoundaryProbe` | C17.1 | The JPA access API (entity manager, queries, lock and flush modes, criteria, exceptions) only in `repository` and the two tenancy classes C17.1 names; every other `jakarta.persistence` type only in `domain`; Panache nowhere. | none | yes: the class (fully qualified, top level) | `persistence` | `PersistenceBoundaryTest` m, w, d |
-| `texts.PositivePhrasingLintProbe` | C12.5 | The instructing bundle files the service has (`remedy`, `next`, `tool`, `argument`, `value`, `protocol`) carry none of the words of DEC-0043 R21; more texts are read than the floor. | `floor` (required); `MessageBundleProbe.messages` | no: the lint keeps no list of exceptions | `phrasing` | `PositivePhrasingLintTest` m, w, d |
+| `texts.PositivePhrasingLintProbe` | C12.5 | The instructing bundle files the service has (`remedy`, `next`, `tool`, `argument`, `value`, `protocol`) carry none of the words of DEC-0043 R21; more texts are read than the floor. | `floor` (required; for `edition` only where the module carries a bundle); `MessageBundleProbe.messages` | no: the lint keeps no list of exceptions | `phrasing` | `PositivePhrasingLintTest` m, w, d |
 | `tests.RedStateAnnotationProbe` | C22.4 | Every gate of the test tree (a class with tests in a gate package or with a gate word in its name) carries an assertion whose description holds the marker. | `gatePackages` (default `architecture`), `gateWords` (default `Architecture, Guard`), `marker` (default `RED STATE`), `minimumGates` (default 1) | yes: the gate (fully qualified) | `redstate` | `RedStateAnnotationTest` m, w, d |
 | `refusals.RefusalReasonFormProbe` | C8.6 | Every code of the `Reason` enums of the exception types, of an exception's `reason()`, and of `surface.RefusalCode` (which must exist) is upper case, at least two segments, its first none of `NOT`, `NOTHING`, `NO`, `NONE`, `ALREADY`; `NOT_FOUND` and `UNEXPECTED_FAILURE` are the closed exceptions. | none | no: the list of exceptions is closed (C8.6) | `refusals` | `RefusalReasonFormTest` m, w, d |
 | `tests.TestTaxonomyProbe` | C22.1, C22.2, C22.3 | Every test class (with its nested classes) carries `Test`, `ModuleTest` or `IT`; a `*Test` has no Mockito, no container, no injection; a `*ModuleTest` no container; an `*IT` is a `@QuarkusTest`/`@QuarkusMainTest` with a test resource that starts the database, or starts the database itself. | `minimumTestClasses` (default 1) | yes: the test class (fully qualified) | `taxonomy` | `TestTaxonomyTest` m, w, d |
@@ -1084,6 +1087,25 @@ run only where a condition holds, as their binding in the manifest says:
   profile names a role source under `roleSource`.
 - The second test of `wire.IdempotencyProbe`, a repeat after the object is
   gone, runs where the probe fixture names a `remove`.
+
+The profile `edition` (since 0.1.2) binds four probes to what the closed
+module carries, read off its code and its tree; no setting turns a condition,
+so no repository can switch the text or the token duty off, and a service or
+the router is held to all four as before:
+
+- `texts.MessagePlaceholderTypeProbe` and `texts.PositivePhrasingLintProbe`
+  are `conditional`: they run where the module carries a `@MessageBundle`
+  under its base package, then in full (the lint with its `floor` required),
+  and are aborted with their reason where it carries none.
+- `texts.MessageBundleProbe` stays `every`: a closed module without a bundle
+  is no finding, and the prose literal rule of C12.1, the SQL packages, the
+  `@Localized` bundle and the locale file hold as for a service, as do the
+  rules over a bundle the module carries.
+- `time.ClockUsageProbe` stays `every`: its Java half holds in full; its
+  database half runs where the module carries a migration line (one set under
+  `settings.SourceTree.migrationLines`, a location of
+  `quarkus.flyway.locations`, or the default `db/migration`), then with
+  `tokenColumns` required, and yields nothing and asks for nothing without one.
 
 Where the condition does not hold, the test is aborted with the reason
 (`Assumptions`), which Surefire reports as skipped with that reason and the
