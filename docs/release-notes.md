@@ -1,0 +1,97 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
+# Release notes
+
+What changed between the released versions of the kit, for a service that
+moves its pin. Every release is published to GitHub Packages from its tag
+(see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
+
+## 0.1.5 against 0.1.4
+
+Three probes no longer report what a service does right.
+
+- `TestTaxonomyProbe` follows the start of the database through as many
+  classes as it takes: a class that calls `start` or a constructor of a class
+  that starts the database starts it too, so a test resource that starts a
+  stack that creates the `PostgreSQLContainer` counts, for a `@QuarkusTest`
+  and for an \*IT without the service alike; a test class with no path to a
+  container is reported as before.
+- The probe fixture takes an optional list `assigned`, the members of an
+  answer the service assigns to each object (such as `fields.number`), which
+  `NullIsAbsentProbe` leaves out of its comparison; a path there that names an
+  argument of the create or the update is refused, and without the list the
+  probe compares as before.
+- `UnknownArgumentProbe` sends no undeclared member inside the `fields` of the
+  listing: there `fields` is a filter, open by field name, and a filter on a
+  field the service does not know has its own refusal in the code table
+  (`PREDICATE_UNKNOWN`), which this probe does not check; the listing's cases
+  at the top level and in the query run as before, and so does the case
+  inside `fields` for every other call.
+
+Canonical sources, copies, manifests and realms are unchanged.
+
+## 0.1.4 against 0.1.3
+
+Three black-box probes judge a service that carries generated columns or whose
+sign-in needs the database.
+
+- The helper `write_copy`, on which `RowLevelSecurityProbe` and
+  `FailClosedProbe` judge, leaves generated columns
+  (`GENERATED ALWAYS AS (...) STORED`) out of the copy it writes, so the write
+  is refused by the policy and no longer by PostgreSQL with `428C9` before the
+  policy is asked; its answers are the same.
+- `UnexpectedFailureProbe` reads what it needs from the declaration before it
+  stops the database, so a declaration that answers 401 without the database
+  no longer fails the probe; its checks after the stop are unchanged.
+
+Canonical sources, copies, manifests and realms are unchanged.
+
+## 0.1.3 against 0.1.2
+
+The canonical source `CanonicalJson` carries no empty block: its member check
+returned through nine empty arms of a switch for the kinds it writes as they
+are, which a service's quality gate counts as nine major findings in its copy.
+It now tells those kinds apart before the switch and returns early; what it
+writes and what it refuses, with which message, is unchanged. A new test of
+the kit holds every canonical source free of an empty statement block, an
+empty lambda body included. A service takes the new copy in with
+`TemplateSync`, since `TemplateDriftProbe` holds its copy to the source;
+probes, manifests and realms are unchanged.
+
+## 0.1.2 against 0.1.1
+
+Four probes of the profile `edition` bind the composed module only where it
+carries what their rule is about, read off its code and its tree and never off
+a setting. For a repository of that profile:
+
+- Without a `@MessageBundle` under its base package, `MessageBundleProbe` no
+  longer asks for one, and still refuses a sentence in Java outside the
+  admitted places; `MessagePlaceholderTypeProbe` and
+  `PositivePhrasingLintProbe` are aborted with their reason, and the lint asks
+  for no `floor`, so `floor: -1` is no longer needed; with a bundle, all three
+  hold in full as before.
+- Without a migration line, `ClockUsageProbe` asks for no `tokenColumns` and
+  judges no token column, and still refuses a time read past the injected
+  clock; with a line, it requires `tokenColumns` as before.
+
+A service (profile `service`) and the router notice nothing: every probe
+behaves there as in 0.1.1. A service may pin 0.1.2 and need not.
+
+## 0.1.1 against 0.1.0
+
+- The copies of the canonical sources compile under NullAway in every
+  service, where 0.1.0's copy of `TenancyConfigurationGuard` did not. The
+  service skeleton carries NullAway on every main source of the service it
+  writes, so every build of the kit compiles the copies under it.
+- Every access token of the kit realms carries the alias of its tenant as the
+  string claim `organization`, and the placeholders `{organization.a}` and
+  `{organization.b}` name the two aliases, so a composed service that resolves
+  the tenant from that claim can run the black-box probes; both are additive,
+  and a service that does not read the claim sees no difference.
+- The Javadoc of the canonical `StringUuidConverter` names the foreign
+  interface its nullable returns follow.
