@@ -39,9 +39,16 @@ import java.util.stream.Stream;
  *   <li>{@code *IT}: against the real database (C22.3): a {@code @QuarkusTest}
  *       or {@code @QuarkusMainTest} with a test resource that starts the
  *       database, or a test that starts the database itself -- a class it
- *       constructs or starts that creates a {@code PostgreSQLContainer}, or
- *       such a container of its own.</li>
+ *       constructs or starts that starts the database, or a
+ *       {@code PostgreSQLContainer} of its own.</li>
  * </ul>
+ *
+ * <p>A class starts the database where it creates a
+ * {@code PostgreSQLContainer}, or where it calls {@code start} or a
+ * constructor of a class that starts the database, through as many classes
+ * as the chain has: a test resource that starts a stack that creates the
+ * container starts the database. Both kinds of *IT are judged against the same
+ * set of such classes.
  *
  * <p>Every class of the test tree that holds a test method carries one of the
  * three suffixes. The suffix decides which plugin runs a class and how long the
@@ -81,13 +88,7 @@ public final class TestTaxonomyProbe {
         for (JavaClass type : GuardedTestClasses.of(profile)) {
             groups.computeIfAbsent(ServiceClasses.topLevelOf(type.getName()), k -> new ArrayList<>()).add(type);
         }
-        Set<String> starters = new TreeSet<>();
-        groups.forEach((name, members) -> {
-            if (members.stream().flatMap(m -> m.getConstructorCallsFromSelf().stream())
-                    .anyMatch(call -> call.getTargetOwner().getSimpleName().equals(DATABASE))) {
-                starters.add(name);
-            }
-        });
+        Set<String> starters = starters(groups);
 
         Findings findings = Findings.of(profile, TestTaxonomyProbe.class, "C22.1, C22.2, C22.3");
         int tests = 0;
@@ -106,7 +107,7 @@ public final class TestTaxonomyProbe {
                         findings.add(name, "boots the service with no test resource that starts the database; an *IT "
                             + "runs against the real database (C22.3)");
                     }
-                } else if (!startsDatabase(name, members, starters)) {
+                } else if (!starters.contains(name)) {
                     findings.add(name, "is no @QuarkusTest and starts no database; an *IT runs against the real "
                         + "database (C22.3)");
                 }
@@ -184,10 +185,33 @@ public final class TestTaxonomyProbe {
         return false;
     }
 
-    private static boolean startsDatabase(String name, List<JavaClass> members, Set<String> starters) {
-        if (starters.contains(name)) {
-            return true;
+    /**
+     * The classes that start the database, by top-level name: those that create
+     * a {@code PostgreSQLContainer}, and every class that calls {@code start}
+     * or a constructor of one of them, until no class is added.
+     */
+    private static Set<String> starters(Map<String, List<JavaClass>> groups) {
+        Set<String> starters = new TreeSet<>();
+        groups.forEach((name, members) -> {
+            if (members.stream().flatMap(m -> m.getConstructorCallsFromSelf().stream())
+                    .anyMatch(call -> call.getTargetOwner().getSimpleName().equals(DATABASE))) {
+                starters.add(name);
+            }
+        });
+        boolean grown = true;
+        while (grown) {
+            grown = false;
+            for (Map.Entry<String, List<JavaClass>> group : groups.entrySet()) {
+                if (!starters.contains(group.getKey()) && startsOneOf(group.getValue(), starters)) {
+                    starters.add(group.getKey());
+                    grown = true;
+                }
+            }
         }
+        return starters;
+    }
+
+    private static boolean startsOneOf(List<JavaClass> members, Set<String> starters) {
         return members.stream().flatMap(m -> Stream.concat(m.getMethodCallsFromSelf().stream(),
                 m.getConstructorCallsFromSelf().stream()))
             .anyMatch(call -> starters.contains(ServiceClasses.topLevelOf(call.getTargetOwner().getName()))

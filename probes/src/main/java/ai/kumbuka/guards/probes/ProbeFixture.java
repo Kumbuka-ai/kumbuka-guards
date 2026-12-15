@@ -34,9 +34,12 @@ import java.util.Optional;
  * @param addresses an absent and an invisible address
  * @param database  the SQL files run before and after the service starts
  * @param calls     per role, the call on both surfaces
+ * @param assigned  the members of an answer the service assigns to each object
+ *                  it lays down, as paths from the answer's top level
+ *                  ({@code fields.number}); empty where it names none
  */
 public record ProbeFixture(String resource, Scopes scopes, Addresses addresses, Database database,
-                           Map<Role, Call> calls) {
+                           Map<Role, Call> calls, List<String> assigned) {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -46,6 +49,13 @@ public record ProbeFixture(String resource, Scopes scopes, Addresses addresses, 
         Objects.requireNonNull(addresses, "addresses");
         Objects.requireNonNull(database, "database");
         calls = Map.copyOf(new EnumMap<>(calls));
+        assigned = List.copyOf(assigned);
+    }
+
+    /** A fixture that names no assigned member. */
+    public ProbeFixture(String resource, Scopes scopes, Addresses addresses, Database database,
+                        Map<Role, Call> calls) {
+        this(resource, scopes, addresses, database, calls, List.of());
     }
 
     /**

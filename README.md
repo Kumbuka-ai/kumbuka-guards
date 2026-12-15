@@ -576,14 +576,26 @@ calls:
   remove:                                     # optional
     rest: {method: POST, path: "{path}:withdraw"}
     mcp: {tool: notes_withdraw, arguments: {address: "{address}"}}
+assigned: [fields.number]                     # optional: members the service assigns to each object
 ```
+
+**Assigned members.** `assigned` lists the members of an answer the service
+assigns to each object it lays down, as paths from the answer's top level:
+an identity it hands out, such as a number under `fields`, which differs
+between two otherwise equal creates. `NullIsAbsentProbe` leaves them out of
+its comparison, beside the address, the conflict token and the instants it
+always leaves out; without the key it compares as before. Only members the
+service assigns belong here: the probe refuses a path that names an argument
+of the create or the update, or a member that holds one, since leaving it out
+could hide a finding.
 
 Data a service reads but the platform writes -- the scope directory, the
 grants -- is laid down by the fixture's SQL files, written with the
 placeholders of the environment table, never by the probe. The kit refuses a
 fixture with an unknown key at any level, a missing role or field, a method
-or path that cannot be a call, a placeholder it does not know, and an SQL
-file it cannot find, and names the field.
+or path that cannot be a call, a placeholder it does not know, an SQL
+file it cannot find, and an assigned member that is no path of member names,
+and names the field.
 
 **The execution.** A service runs the black-box probes with Failsafe, in one
 execution of its own, after its image exists:
@@ -925,6 +937,24 @@ what it needs from the declaration before it stops the database, so a
 declaration that answers 401 without the database no longer fails the probe;
 its checks after the stop are unchanged. Canonical sources, copies, manifests
 and realms are unchanged.
+
+**0.1.5 against 0.1.4.** Three probes no longer report what a service does
+right. `TestTaxonomyProbe` follows the start of the database through as many
+classes as it takes: a class that calls `start` or a constructor of a class
+that starts the database starts it too, so a test resource that starts a
+stack that creates the `PostgreSQLContainer` counts, for a `@QuarkusTest` and
+for an \*IT without the service alike; a test class with no path to a
+container is reported as before. The probe fixture takes an optional list
+`assigned`, the members of an answer the service assigns to each object (such
+as `fields.number`), which `NullIsAbsentProbe` leaves out of its comparison;
+a path there that names an argument of the create or the update is refused,
+and without the list the probe compares as before. `UnknownArgumentProbe`
+sends no undeclared member inside the `fields` of the listing: there `fields`
+is a filter, open by field name, and a filter on a field the service does not
+know has its own refusal in the code table (`PREDICATE_UNKNOWN`, C8.7), which
+this probe does not check; the listing's cases at the top level and in the
+query run as before, and so does the case inside `fields` for every other
+call. Canonical sources, copies, manifests and realms are unchanged.
 
 ---
 
