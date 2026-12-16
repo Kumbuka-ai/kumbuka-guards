@@ -1,5 +1,5 @@
 {
-  "$comment": "The shape of a service declaration: rules C5.3, C5.4, C5.5 and C5.8 of the platform service contract (platform-specs code-conventions/service-contract.md). Held in the kit so that the expectation does not come from the declaration it checks; read by ai.kumbuka.guards.statics.declaration.DeclarationShape, which reads exactly the keywords used here and refuses any other. Admitted per argument beyond the members C5.4 enumerates: 'description', which the bundle ArgumentDescriptions of C12.2 publishes through the declaration. The members of a call's answer are not enumerated by the contract and are left open. Beyond what the keywords say, DeclarationShape holds: no member carries null; an argument's default is a value of its own type; value_descriptions names the values in their order; a selector's values are written with hyphens; a reason's message_pattern is the template of its first message.",
+  "$comment": "The shape of a service declaration: rules C5.3, C5.4, C5.5 and C5.8 of the platform service contract. Held in the kit so that the expectation does not come from the declaration it checks; read by ai.kumbuka.guards.statics.declaration.DeclarationShape, which reads exactly the keywords used here and refuses any other. Admitted per argument beyond the members C5.4 enumerates: 'description', which the bundle ArgumentDescriptions of C12.2 publishes through the declaration. The members of a call's answer are not enumerated by the contract and are left open. Beyond what the keywords say, DeclarationShape holds: no member carries null; an argument's default is a value of its own type; value_descriptions names the values in their order; a selector's values are written with hyphens; a reason's message_pattern is the template of its first message.",
   "type": "object",
   "required": [
     "version",
@@ -330,7 +330,7 @@
                       }
                     }
                   },
-                  "$comment": "C5.4 (REA-0010 D35): the members of an element of a list of objects, each in the form of an argument without placement, a list of objects among them again with items. Written out to two levels, since the check reads no reference."
+                  "$comment": "C5.4: the members of an element of a list of objects, each in the form of an argument without placement, a list of objects among them again with items. Written out to two levels, since the check reads no reference."
                 },
                 "placement": {
                   "type": "string",

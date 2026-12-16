@@ -71,7 +71,7 @@
             </resource>
             <!--
                 The sources of the probes, for the copy check of the kit
-                (statics.kit.CopiedProbeProbe, ADR-0027 C11): it compares a
+                (statics.kit.CopiedProbeProbe): it compares a
                 service's test classes with them, so they travel with the
                 classes they were compiled from.
             -->

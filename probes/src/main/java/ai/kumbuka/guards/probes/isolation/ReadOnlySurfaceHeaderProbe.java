@@ -26,8 +26,7 @@ import java.util.Objects;
 
 /**
  * {@code Kumbuka-Surface} decides nothing about entitlement: a caller with read
- * permissions only is refused the same with and without it (C14.4, ADR-0034;
- * C8.7).
+ * permissions only is refused the same with and without it (C14.4, C8.7).
  *
  * <p>The reader of the kit realm, whom the probe fixture grants reading the
  * visible scope and nothing else, creates in it, and changes the writer's

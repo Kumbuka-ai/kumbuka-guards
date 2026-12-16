@@ -4,8 +4,8 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 #
-# The manifest of the profile service: a domain service, the community repository
-# of a service. It binds every probe of the kit.
+# The manifest of the profile service: a domain service, the repository of a
+# service. It binds every probe of the kit.
 probe	binding	condition
 time.ClockUsageProbe	every	
 tests.CounterProbeIndependenceProbe	every	

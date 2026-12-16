@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 
 /**
  * Every copy of a canonical source in the service is the canonical source,
- * after the service name (C19.1, with C2.4, C5.3, C9.2, C13.2; ADR-0027).
+ * after the service name (C19.1, with C2.4, C5.3, C9.2, C13.2).
  *
  * <p>The canonical sources are the resources of {@code kumbuka-guards-templates},
  * read through their checksum list, which vouches for each of them. For every

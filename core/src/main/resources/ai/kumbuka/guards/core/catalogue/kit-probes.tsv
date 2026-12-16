@@ -5,8 +5,8 @@
 # repository root for the full licence text.
 #
 # The probes of the kit without a rule of the service contract: each holds a rule of
-# another node, named with the reason it is no row of rules.tsv.
+# the kit itself, named with the reason it is no row of rules.tsv.
 probe	node	reason
-CopiedProbeProbe	ADR-0027/C11	A guard of the kit itself: no service copies a probe of the kit or changes it. It binds every consumer of the kit, not the shape of a service, so the contract carries no rule for it.
-TestScopeProbe	ADR-0027/C9	A guard of the kit itself: the kit reaches a repository in test scope alone and stays out of its packaged program. It binds every consumer of the kit, not the shape of a service.
-PermissionConformanceProbe	ADR-0053, DEC-0052	Every declared method names its one permission, checked over the scope, and the role source of the community edition maps each role to its row: the confirmation ADR-0027 names for the security resolver. The contract cites the check under C8.7 and gives it no rule of its own.
+CopiedProbeProbe	kit/no-copied-probe	A guard of the kit itself: no service copies a probe of the kit or changes it. It binds every consumer of the kit, not the shape of a service, so the contract carries no rule for it.
+TestScopeProbe	kit/test-scope	A guard of the kit itself: the kit reaches a repository in test scope alone and stays out of its packaged program. It binds every consumer of the kit, not the shape of a service.
+PermissionConformanceProbe	kit/permission-conformance	Every declared method names its one permission, checked over the scope, and the role source of the service maps each role to its row: the confirmation the kit gives for the security resolver. The contract cites the check under C8.7 and gives it no rule of its own.

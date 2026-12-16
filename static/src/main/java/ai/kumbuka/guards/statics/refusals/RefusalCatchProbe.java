@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 
 /**
  * A refusal is caught at the outermost edge only: {@code adapter.rest.RefusalMapper}
- * and {@code adapter.mcp.McpAdapter} (C8.2, ADR-0037).
+ * and {@code adapter.mcp.McpAdapter} (C8.2).
  *
  * <p>A catch clause catches a refusal when it names one of the two refusal
  * types of C8.1, {@code <Service>Exception} and {@code SurfaceException}, or a

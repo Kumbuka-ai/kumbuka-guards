@@ -79,7 +79,7 @@ final class Measured {
         Set<String> installers = database.asSuperuser(database::installers);
         if (installers.size() != 1) {
             findings.add("migrator", "the migration history names " + installers + " as its installers; one role "
-                + "migrates the schema and owns what it creates (ADR-0005 C2)");
+                + "migrates the schema and owns what it creates");
             return Optional.empty();
         }
         String migrator = installers.iterator().next();

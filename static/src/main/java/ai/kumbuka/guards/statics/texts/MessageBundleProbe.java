@@ -72,11 +72,11 @@ import java.util.stream.Stream;
  *       package or a bundle.</li>
  * </ul>
  *
- * <h2>The closed module of an edition</h2>
+ * <h2>The composing module</h2>
  *
  * A service and the router address texts to callers, so each of them carries
- * at least one bundle, and a missing one is red. The closed module of an
- * edition (the profile {@code edition}) composes one community service and may
+ * at least one bundle, and a missing one is red. The composing module of an
+ * edition (the profile {@code edition}) composes one service and may
  * formulate no text of its own: its mappers answer with a bare status. There,
  * no bundle under the base package is no finding. Everything else holds there
  * as it holds for a service: no prose literal outside the admitted places, the

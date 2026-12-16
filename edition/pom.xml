@@ -21,15 +21,15 @@
     <packaging>jar</packaging>
 
     <name>kumbuka-guards-edition</name>
-    <description>The profile artefact an enterprise edition repository pins in test scope.</description>
+    <description>The profile artefact a composing repository pins in test scope.</description>
 
     <!--
         A profile artefact carries no classes of its own: it only gathers the
-        modules a kind of repository runs. An edition repository pins it with
+        modules a kind of repository runs. A composing repository pins it with
         <scope>test</scope>. Which probes it binds stands in the manifest of the
         profile edition in kumbuka-guards-core: the static probes whose rule holds
-        for the closed module's own code, and every black-box probe, run against
-        the composed image (ADR-0018/C9).
+        for the composing module's own code, and every black-box probe, run against
+        the composed image.
     -->
 
     <dependencies>

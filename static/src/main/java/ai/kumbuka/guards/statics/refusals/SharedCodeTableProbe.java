@@ -74,8 +74,8 @@ import java.util.stream.Collectors;
  * ({@code data.<member>}). The list grows only through C8.7, so no departure.
  *
  * <p>Bound by the profile {@code service} alone (its manifest). The router is
- * bound by C8.6 and not by C8.7 (C26), and an edition repository carries the
- * catalogue of the community service it builds on, not one of its own: against
+ * bound by C8.6 and not by C8.7 (C26), and a composing repository carries the
+ * catalogue of the service it builds on, not one of its own: against
  * both the probe is skipped with the reason of the manifests.
  */
 @ExtendWith(GuardProfileExtension.class)

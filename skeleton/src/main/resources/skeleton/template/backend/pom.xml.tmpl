@@ -16,9 +16,9 @@
         Java 21, the Quarkus BOM of the platform).
 
         THE KIT. The conformance kit kumbuka-guards is pinned as one profile
-        artefact, kumbuka-guards-service, in test scope (ADR-0027 C9), at the
+        artefact, kumbuka-guards-service, in test scope, at the
         version that wrote this skeleton. Its probes are never copied into this
-        tree (ADR-0027 C11): Surefire and Failsafe find them in the artefacts
+        tree: Surefire and Failsafe find them in the artefacts
         with dependenciesToScan, in the executions below, and the profile
         src/test/resources/kumbuka-guards.yaml says what this service is and
         which departures it declares.
@@ -27,7 +27,7 @@
           test                   the service's own *Test, then every static probe
                                  but those of the declaration and the packaged program
           package                the application into target/quarkus-app
-          pre-integration-test   the probe of the packaged program (ADR-0027 C9)
+          pre-integration-test   the probe of the packaged program
           integration-test       the service's own *IT, which write
                                  target/declaration.json and target/tools.json from
                                  the running application, then the black-box probes
@@ -140,7 +140,7 @@
             <artifactId>jspecify</artifactId>
         </dependency>
 
-        <!-- The conformance kit: one profile artefact, test scope (ADR-0027 C9). -->
+        <!-- The conformance kit: one profile artefact, test scope. -->
         <dependency>
             <groupId>ai.kumbuka</groupId>
             <artifactId>kumbuka-guards-service</artifactId>

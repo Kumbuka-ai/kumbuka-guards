@@ -41,7 +41,7 @@ class ProfileManifestTest {
         assertThat(manifests.get(ProfileKind.ROUTER).binds("RefusalReasonFormProbe")).isTrue();
         assertThat(manifests.get(ProfileKind.EDITION).binds("EnterpriseCatalogueAbsenceProbe")).isFalse();
         assertThat(manifests.get(ProfileKind.EDITION).binds("ScopeIsolationProbe"))
-            .as("the edition binds the black-box probes, against its composed image").isTrue();
+            .as("the profile edition binds the black-box probes, against its composed image").isTrue();
         assertThat(manifests.get(ProfileKind.SERVICE).binding("VerbSurfaceConformanceProbe")).get()
             .satisfies(binding -> {
                 assertThat(binding.conditional()).isTrue();

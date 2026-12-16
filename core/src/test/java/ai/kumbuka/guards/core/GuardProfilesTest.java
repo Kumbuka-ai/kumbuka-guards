@@ -41,7 +41,7 @@ class GuardProfilesTest {
         GuardProfile profile = GuardProfiles.load("profiles/minimal.yaml");
 
         assertThat(profile.profile()).isEqualTo(ProfileKind.EDITION);
-        assertThat(profile.service()).isEqualTo("ee-memory");
+        assertThat(profile.service()).isEqualTo("composed-memory");
         assertThat(profile.exceptions()).isEmpty();
         assertThat(profile.settings()).isEmpty();
     }

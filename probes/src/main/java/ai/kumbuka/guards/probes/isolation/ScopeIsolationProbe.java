@@ -29,8 +29,7 @@ import java.util.Map;
 
 /**
  * A scope is visible to the callers the platform grants it, and to nobody
- * else of the same tenant, on both surfaces (ADR-0006 C7; C1.3; C8.4;
- * REQ-0017).
+ * else of the same tenant, on both surfaces (C1.3; C8.4).
  *
  * <p>The writer lays down an object in the visible scope. The member of the
  * same tenant whom the fixture grants nothing -- a valid token, no scope --
@@ -50,7 +49,7 @@ public final class ScopeIsolationProbe {
 
     @Test
     void a_member_without_a_grant_finds_nothing_of_a_scope(GuardProfile profile, ServiceUnderTest service) {
-        Findings findings = Findings.of(profile, ScopeIsolationProbe.class, "ADR-0006 C7");
+        Findings findings = Findings.of(profile, ScopeIsolationProbe.class, "C1.3");
         Caller writer = service.writer();
         Caller stranger = service.as(KitRealm.Identity.ROLELESS);
         String scope = service.fixture().scopes().visible();
@@ -90,7 +89,7 @@ public final class ScopeIsolationProbe {
         findings.assertNoneAdmittingNoDeparture("a member of the tenant without a grant finds nothing of a scope, "
                 + "and a scope lists its own objects alone",
             "Take the scopes a caller may address from the platform's answer alone, and answer NOT_FOUND for any "
-                + "other, before anything else that depends on the scope (ADR-0006 C7, C1.3).");
+                + "other, before anything else that depends on the scope (C1.3).");
     }
 
     /** The addresses the writer's listing of the scope holds, every page of it. */

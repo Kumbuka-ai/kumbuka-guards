@@ -33,9 +33,9 @@ import java.util.TreeSet;
 
 /**
  * Every call checks the one permission the platform's permission catalogue
- * gives it, before its body runs, and the community edition's role source
- * grants each role exactly the permissions of its row (ADR-0053, DEC-0052,
- * DEC-0054; the contract's rule "permission before object rules" under C8.7).
+ * gives it, before its body runs, and the service's role source grants each
+ * role exactly the permissions of its row (the contract's rule "permission
+ * before object rules" under C8.7).
  *
  * <p><strong>The gates.</strong> The classes every call passes through and
  * that declare its permission -- the domain facades of one service, the door
@@ -92,7 +92,7 @@ public final class PermissionConformanceProbe {
         Map<String, String> catalogue = pairs(settings.required("catalogue", why), "catalogue");
         String scope = settings.string("scopeParameter", "scope");
         JavaClasses classes = GuardedClasses.of(profile);
-        Findings findings = Findings.of(profile, PermissionConformanceProbe.class, "ADR-0053, DEC-0052");
+        Findings findings = Findings.of(profile, PermissionConformanceProbe.class, "kit/permission-conformance");
         Set<String> answered = new TreeSet<>();
         for (String gate : gates) {
             String name = profile.basePackage() + "." + gate;
@@ -159,7 +159,7 @@ public final class PermissionConformanceProbe {
             }
         }
         if (!offences.isEmpty()) {
-            throw new AssertionError(PermissionConformanceProbe.class.getSimpleName() + " (ADR-0053, DEC-0052) "
+            throw new AssertionError(PermissionConformanceProbe.class.getSimpleName() + " (kit/permission-conformance) "
                 + "against " + profile.service() + ": the role source " + source + " maps the roles of the catalogue "
                 + "to the permissions of their rows, and nothing else\n  - " + String.join("\n  - ", offences)
                 + "\nChange the permission catalogue first, then the profile's table and the role source together; "

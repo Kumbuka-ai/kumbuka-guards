@@ -26,7 +26,7 @@ import java.util.List;
 /**
  * Without a tenant binding the runtime role sees nothing and writes nothing,
  * and with one it sees the rows: the tenancy fails closed (C19.4, the
- * {@code NULLIF} of its predicate; ADR-0006 C8, C9).
+ * {@code NULLIF} of its predicate).
  *
  * <p>On every tenant-bound table, the runtime role sees no row where the
  * binding variable was never set in the transaction, and none where it is set

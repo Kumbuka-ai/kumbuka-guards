@@ -26,7 +26,7 @@ import java.util.Optional;
  *
  * <p>Each public method declares the one permission the platform's permission
  * catalogue gives its call, over the scope it addresses, and the security
- * layer checks it before the body runs (ADR-0053, DEC-0054). The object rules
+ * layer checks it before the body runs. The object rules
  * -- the lock of the scope, the conflict token, the idempotency key -- are
  * decided in the body, after the permission and never instead of it (C8.7,
  * "permission before object rules"). The time comes from the injected clock
@@ -120,7 +120,7 @@ public class NoteService {
         return removed;
     }
 
-    /** One page of the notes of {@code scope} (ADR-0049). */
+    /** One page of the notes of {@code scope}. */
     @PermissionsAllowed(value = READ, permission = ScopePermission.class, params = "scope")
     public Page<NoteView> list(String scope, PageRequest request) {
         List<Note> found = notes.page(scope, request);

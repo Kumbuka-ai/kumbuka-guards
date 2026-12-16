@@ -16,9 +16,9 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * The permission check of the community edition: gives every authenticated
+ * The permission check of the service: gives every authenticated
  * identity the check the security layer runs for a {@link ScopePermission}
- * before a gate's method body (ADR-0053, DEC-0054), answered by the scope
+ * before a gate's method body, answered by the scope
  * directory and the role source when the gate is called.
  *
  * <p>It stands in for the check of the platform's security library, which this

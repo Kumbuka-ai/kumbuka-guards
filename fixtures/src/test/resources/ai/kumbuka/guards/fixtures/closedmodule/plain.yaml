@@ -4,7 +4,7 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 
-# A closed module: no bundle, no sentence in Java, no migration line, the injected clock.
+# A composing module: no bundle, no sentence in Java, no migration line, the injected clock.
 
 profile: edition
 service: fixture

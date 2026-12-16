@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The red proof of {@link EnterpriseCatalogueAbsenceProbe}: red against a type check, a store and texts that name the enterprise types, green against a community tree that names none, not run and reported so against an enterprise edition repository, and red against a declared departure, which the probe admits none of.
+ * The red proof of {@link EnterpriseCatalogueAbsenceProbe}: red against a type check, a store and texts that name the reserved types, green against a service tree that names none, not run and reported so against a composing repository (profile edition), and red against a declared departure, which the probe admits none of.
  */
 class EnterpriseCatalogueAbsenceRedProofTest {
 
@@ -27,7 +27,7 @@ class EnterpriseCatalogueAbsenceRedProofTest {
 
         assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
         assertThat(outcome.messages()).singleElement().asString()
-            .contains("EnterpriseCatalogueAbsenceProbe (DEC-0060/C11) against fixture: the community code, its migrations and its texts name neither [record, versioned_ref] as a type")
+            .contains("EnterpriseCatalogueAbsenceProbe (composition/reserved-types) against fixture: the service code, its migrations and its texts name neither [record, versioned_ref] as a type")
             .contains("  - TypeCheck.java: names the type record")
             .contains("  - TypeCheck.java: names the type versioned_ref")
             .contains("  - V1__create_field.sql: names the type record")

@@ -4,16 +4,16 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 #
-# The manifest of the profile edition: an enterprise edition repository, the closed
-# module that composes one community service (DEC-0038/C3, ADR-0018/C4). Two halves.
-# The static probes whose rule holds for the code the closed module carries itself;
-# not those that ask for a class of the community core in the module's own tree (the
+# The manifest of the profile edition: a composing repository, a downstream
+# composition build whose module composes one service. Two halves.
+# The static probes whose rule holds for the code the composing module carries itself;
+# not those that ask for a class of the service core in the module's own tree (the
 # log facades, the shared class names, the exception types, the declaration and the
-# start checks), whose edition forms are to be built (CATALOGUE.md). And every
+# start checks), whose forms for a composing module are to be built (CATALOGUE.md). And every
 # black-box probe, against the composed image: the open code embedded in the
-# composed product is verified (ADR-0018/C9).
+# composed product is verified.
 #
-# A rule binds the closed module only where the module carries its subject. It
+# A rule binds the composing module only where the module carries its subject. It
 # formulates no text of its own for a caller, so without a message bundle under its
 # base package the two probes over the texts of the bundles do not run (conditional,
 # the condition read off the code); MessageBundleProbe does not ask for a bundle
@@ -36,8 +36,8 @@ refusals.RefusalCatchProbe	every
 tenancy.RawSqlArchitectureProbe	every	
 tenancy.TransactionalReadArchitectureProbe	every	
 texts.MessageBundleProbe	every	
-texts.MessagePlaceholderTypeProbe	conditional	the module carries a @MessageBundle under its base package: the closed module addresses a text of its own to a caller
-texts.PositivePhrasingLintProbe	conditional	the module carries a @MessageBundle under its base package: the closed module addresses a text of its own to a caller
+texts.MessagePlaceholderTypeProbe	conditional	the module carries a @MessageBundle under its base package: the composing module addresses a text of its own to a caller
+texts.PositivePhrasingLintProbe	conditional	the module carries a @MessageBundle under its base package: the composing module addresses a text of its own to a caller
 kit.CopiedProbeProbe	every	
 packaged.TestScopeProbe	every	
 wire.CheckOrderConformanceProbe	every	

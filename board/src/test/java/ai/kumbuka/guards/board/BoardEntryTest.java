@@ -39,7 +39,7 @@ class BoardEntryTest {
 
     @Test
     void serialises_an_entry_without_failing_probes_with_an_empty_list() throws Exception {
-        BoardEntry clean = new BoardEntry("Kumbuka-ai/ee-memory", "0.1.0", ProfileKind.EDITION, List.of(), List.of());
+        BoardEntry clean = new BoardEntry("Kumbuka-ai/composed-memory", "0.1.0", ProfileKind.EDITION, List.of(), List.of());
 
         assertThat(JSON.writeValueAsString(clean))
             .endsWith("\"profile\":\"edition\",\"failingProbes\":[],\"skippedProbes\":[]}");

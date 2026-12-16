@@ -6,9 +6,9 @@
 #
 # The manifest of the profile router: the platform router. C26 binds the router by
 # C4.3, C8.6, C12, C13 and C14 as a component and by its own rules C26.1 to C26.3;
-# the kit probes C8.6, C12 and C13 for it today, and every repository by ADR-0027
-# C9 and C11. The router's own forms of C4.3, C14.1, C14.3 and C26 are to be built
-# (CATALOGUE.md). The router keeps no catalogue of the enterprise types and is not
+# the kit probes C8.6, C12 and C13 for it today, and every repository by the kit's
+# own rules (kit/test-scope, kit/no-copied-probe). The router's own forms of C4.3, C14.1, C14.3 and C26 are to be built
+# (CATALOGUE.md). The router keeps no catalogue of the reserved types and is not
 # bound by the shared code table (C26 names C8.6; see CATALOGUE.md, Contract gaps).
 probe	binding	condition
 refusals.RefusalReasonFormProbe	every	

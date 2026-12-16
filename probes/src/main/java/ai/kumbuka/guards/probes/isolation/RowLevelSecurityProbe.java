@@ -24,7 +24,7 @@ import java.util.Optional;
 
 /**
  * Row level security separates the tenants on every tenant-bound table of the
- * service, measured in the database the image migrated (C19.4; ADR-0001 C1).
+ * service, measured in the database the image migrated (C19.4).
  *
  * <p>A table is tenant-bound where it carries the tenant column
  * ({@code settings.Database.tenantColumn}, {@code tenant_id} by default). Each

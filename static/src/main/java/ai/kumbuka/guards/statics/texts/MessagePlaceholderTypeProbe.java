@@ -26,7 +26,7 @@ import java.util.Set;
 
 /**
  * A placeholder of a text takes only the platform's vocabulary, built only from
- * the declaration (C12.3; DEC-0043 R18).
+ * the declaration (C12.3).
  *
  * <p>By reflection over every message bundle: each method renders a
  * {@code String}, and each of its parameters is one of {@code ArgumentName},
@@ -42,7 +42,7 @@ import java.util.Set;
  * the bundles. The bundles must have at least one placeholder between them, or
  * there is nothing to judge.
  *
- * <p><strong>Conditional</strong> for the closed module of an edition (the
+ * <p><strong>Conditional</strong> for the composing module (the
  * profile {@code edition}): it runs where the module carries a
  * {@code @MessageBundle} under its base package, and is aborted with the reason
  * where it carries none, since such a module addresses no text of its own to a

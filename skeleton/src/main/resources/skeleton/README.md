@@ -11,7 +11,7 @@ The skeleton of a new Kumbuka service: the template of a service repository
 with the complete guard set of the kit in place, and the tool that writes it,
 `ai.kumbuka.guards.skeleton.SkeletonGenerator`. A service written from it
 starts green against every probe the manifest of the profile `service` binds,
-and carries no copy of a probe (ADR-0027 C11).
+and carries no copy of a probe.
 
 ## The template
 

@@ -76,7 +76,7 @@ public final class ToolSchemaProjectionProbe {
         }
         findings.assertNoneAdmittingNoDeparture("every tool schema that enumerates an argument's values enumerates "
                 + "exactly the values the declaration declares for it",
-            "Build the tool schema from the declaration (ADR-0039): enumerate every declared value of an argument, "
+            "Build the tool schema from the declaration: enumerate every declared value of an argument, "
                 + "or leave the argument open.");
     }
 

@@ -35,7 +35,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A log line takes only the platform's vocabulary (C13.2; DEC-0051).
+ * A log line takes only the platform's vocabulary (C13.2).
  *
  * <p>Every parameter of every method of the two facades of C13.1 is one of the
  * types C13.2 names -- {@code VerbName}, the service's reason code,

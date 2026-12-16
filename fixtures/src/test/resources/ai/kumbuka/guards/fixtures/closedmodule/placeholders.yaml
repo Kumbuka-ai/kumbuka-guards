@@ -4,7 +4,7 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 
-# A closed module whose bundle takes placeholders of the declaration.
+# A composing module whose bundle takes placeholders of the declaration.
 
 profile: edition
 service: fixture

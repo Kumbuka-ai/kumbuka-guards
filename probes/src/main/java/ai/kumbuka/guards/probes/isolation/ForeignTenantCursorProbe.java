@@ -26,9 +26,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.Map;
 
 /**
- * A cursor one tenant received opens nothing for another tenant (C9.1 with
- * ADR-0049: a cursor is bound to the technical identity of its scope, which is
- * a scope of one tenant; C19.4).
+ * A cursor one tenant received opens nothing for another tenant (C9.1: a
+ * cursor is bound to the technical identity of its scope, which is a scope of
+ * one tenant; C19.4).
  *
  * <p>Two containers of the same image share one database: the service bound to
  * the tenant of the kit, and a second one bound to the other tenant and the
@@ -93,7 +93,7 @@ public final class ForeignTenantCursorProbe {
         }
         findings.assertNoneAdmittingNoDeparture("a cursor one tenant received opens nothing for another tenant",
             "Bind the cursor to the technical identity of its scope and to its query, and refuse a cursor of another "
-                + "tenant's scope with CURSOR_FOREIGN (C9.1, ADR-0049).");
+                + "tenant's scope with CURSOR_FOREIGN (C9.1).");
     }
 
     /** The next_cursor of the first page of one object of {@code bindings}' scope, as {@code caller} lists it. */

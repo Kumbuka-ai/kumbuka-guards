@@ -4,7 +4,7 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 
-# A closed module without a migration line that reads the time past the clock.
+# A composing module without a migration line that reads the time past the clock.
 
 profile: edition
 service: fixture

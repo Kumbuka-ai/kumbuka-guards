@@ -172,7 +172,7 @@ public final class ServiceDatabase {
     /**
      * Binds {@code tenant} for the current transaction of {@code connection}
      * under the binding variable of the settings, transaction-local as C19.4
-     * and ADR-0006 C9 ask; an empty text binds the empty value.
+     * asks; an empty text binds the empty value.
      */
     public void bind(Connection connection, String tenant) throws SQLException {
         try (PreparedStatement bind = connection.prepareStatement("SELECT set_config(?, ?, true)")) {

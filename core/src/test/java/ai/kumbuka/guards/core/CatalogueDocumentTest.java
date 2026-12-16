@@ -54,7 +54,7 @@ class CatalogueDocumentTest {
         RuleCatalogue catalogue = RuleCatalogue.load();
         String rendered = CatalogueDocument.render(catalogue, RuleCatalogue.kitProbes(), ProfileManifest.all());
         RuleCatalogue changed = RuleCatalogue.parse(
-            "@contract\t" + catalogue.contract().replace(" code-conventions", "\tcode-conventions") + "\n"
+            "@contract\t" + catalogue.contract().replace(" service-contract", "\tservice-contract") + "\n"
             + "@section\t20\tTime\n" + RuleCatalogue.HEADER + "\n"
             + "C20.1\tClockUsageTest\tto-build\t\tClockUsageProbe\tservice\tplanted\n");
 

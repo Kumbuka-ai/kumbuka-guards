@@ -25,7 +25,7 @@ import java.util.Set;
 
 /**
  * Only the two log facades hold or call a logger, nothing writes to the
- * console, and no logging call takes an exception (C13.1, C13.2; DEC-0051).
+ * console, and no logging call takes an exception (C13.1, C13.2).
  *
  * <p>A line is safe because of what the facade's parameters admit
  * ({@link LogFacadeTypeProbe}). That is worth nothing if a class can still

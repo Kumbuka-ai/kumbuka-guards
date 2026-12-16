@@ -22,8 +22,8 @@ import java.util.List;
 
 /**
  * The image migrates an empty database at its start and becomes ready, and
- * starts again on the database it migrated without changing it (C18.1, C18.2;
- * C24.1; ADR-0005 C2).
+ * starts again on the database it migrated without changing it (C18.1, C18.2,
+ * C24.1).
  *
  * <p>Against a database container of its own, holding nothing but what the
  * probe fixture's {@code database.before} lays down: the image becomes ready;

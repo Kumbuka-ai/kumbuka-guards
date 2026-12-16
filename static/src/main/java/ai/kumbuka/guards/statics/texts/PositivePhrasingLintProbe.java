@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 
 /**
  * Every text that tells a caller what to do is phrased positively, as the act
- * to perform (C12.5; DEC-0043 R21).
+ * to perform (C12.5).
  *
  * <h2>Over which texts</h2>
  *
@@ -55,10 +55,10 @@ import java.util.regex.Pattern;
  * {@code settings.MessageBundleProbe.messages}, as {@link MessageBundleProbe}
  * reads it.
  *
- * <h2>The closed module of an edition</h2>
+ * <h2>The composing module</h2>
  *
  * <strong>Conditional</strong> for the profile {@code edition}: the probe runs
- * where the closed module carries a {@code @MessageBundle} under its base
+ * where the composing module carries a {@code @MessageBundle} under its base
  * package, and then in full, the floor required as for a service. Where it
  * carries none, it addresses no text of its own to a caller, and the probe is
  * aborted with the reason before it reads a setting, so no floor is asked for
@@ -109,7 +109,7 @@ public final class PositivePhrasingLintProbe {
         }
         findings.assertNoneAdmittingNoDeparture("every instructing text states the act to perform",
             "Rephrase the text as what to do, and a fact as what is there; a model carries out an instruction more "
-                + "reliably than it inverts a prohibition (DEC-0043 R21).");
+                + "reliably than it inverts a prohibition.");
     }
 
     /** The refused words in one text, in lower case, in the order they stand. */

@@ -191,7 +191,7 @@ public final class IdempotencyProbe {
             findings.add(what, "carries data " + data.keySet() + " beyond attempted (C8.7)");
         }
         if (text.contains(key)) {
-            findings.add(what, "repeats the key the caller sent (DEC-0042)");
+            findings.add(what, "repeats the key the caller sent");
         }
     }
 }

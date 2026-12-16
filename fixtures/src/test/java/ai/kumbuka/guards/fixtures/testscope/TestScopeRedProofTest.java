@@ -70,7 +70,7 @@ class TestScopeRedProofTest {
 
         assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
         assertThat(outcome.messages()).singleElement().asString()
-            .contains("TestScopeProbe (ADR-0027 C9) against fixture: every artefact of the kit is declared in test "
+            .contains("TestScopeProbe (kit/test-scope) against fixture: every artefact of the kit is declared in test "
                 + "scope")
             .contains("  - pom.xml ai.kumbuka:kumbuka-guards-service: is declared in scope compile, not test")
             .doesNotContain("../pom.xml");
@@ -166,7 +166,7 @@ class TestScopeRedProofTest {
 
         assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
         assertThat(outcome.messages()).hasSize(2).allSatisfy(message -> assertThat(message)
-            .contains("TestScopeProbe admits no declared departure, because ADR-0027 C9 holds for every service alike"));
+            .contains("TestScopeProbe admits no declared departure, because kit/test-scope holds for every service alike"));
     }
 
     /**

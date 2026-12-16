@@ -56,13 +56,13 @@ import java.util.regex.Pattern;
  * function assigns the column such a time. A default or a trigger dropped later
  * is gone, one created again is back, and a renamed column keeps what it had.
  *
- * <h2>The closed module of an edition</h2>
+ * <h2>The composing module</h2>
  *
  * The Java half runs against every profile. The database half runs against a
- * service and the router always. Against the closed module of an edition (the
+ * service and the router always. Against the composing module (the
  * profile {@code edition}) it runs where the module carries a migration line
  * ({@link SourceTree#carriesMigrationLines()}), and then {@code tokenColumns} is
- * required as for a service. A closed module without a migration line owns no
+ * required as for a service. A composing module without a migration line owns no
  * table and hands out no token of its own: the half has no subject there, so it
  * yields no finding and asks for no setting. The condition is read off the
  * module's tree; no setting turns it.
@@ -70,7 +70,7 @@ import java.util.regex.Pattern;
  * <h2>Settings</h2>
  *
  * <ul>
- *   <li>{@code tokenColumns} (required, except for a closed module of an edition
+ *   <li>{@code tokenColumns} (required, except for a composing module
  *       without a migration line): the columns the service reads back as
  *       a conflict token, as {@code table.column}, comma-separated.</li>
  *   <li>{@code producer}: the class that builds the system clock, relative to

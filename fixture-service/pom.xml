@@ -152,7 +152,7 @@
                     <!--
                         The program this module packs is the image the black-box
                         probes start, here and in adoption: the probe of the
-                        packaged program holds it free of the kit (ADR-0027 C9),
+                        packaged program holds it free of the kit,
                         after package, against target/quarkus-app and this
                         module's POM, with the profile src/test/resources/kumbuka-guards.yaml.
                     -->

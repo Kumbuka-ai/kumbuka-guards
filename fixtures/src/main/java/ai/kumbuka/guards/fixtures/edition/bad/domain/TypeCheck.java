@@ -9,7 +9,7 @@ package ai.kumbuka.guards.fixtures.edition.bad.domain;
 
 import java.util.Set;
 
-/** A type check of the community build that carries the enterprise types. */
+/** A type check of the service build that carries the reserved types. */
 public final class TypeCheck {
     // A comment naming "versioned_ref" is no type.
     private static final Set<String> TYPES = Set.of("boolean", "record", "versioned_ref");

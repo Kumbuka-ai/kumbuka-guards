@@ -27,8 +27,7 @@ import java.util.Set;
 /**
  * The migrator, which owns every relation of the service's schemas and every
  * view among them, carries nothing that exempts it from row level security,
- * and the image refuses to migrate under one that does (ADR-0005 C2, C5;
- * ADR-0006 C10; C19.4).
+ * and the image refuses to migrate under one that does (C19.4).
  *
  * <p>A view without {@code security_invoker} reads its base tables with its
  * owner's rights, and {@code FORCE} binds no superuser and no role with
@@ -42,7 +41,7 @@ import java.util.Set;
  * given {@code BYPASSRLS}, then {@code SUPERUSER}, before the start: the image
  * does not become ready. The chain verifies the attribute rather than repair it.
  *
- * <p>Admits no declared departure: ADR-0005 holds for every service.
+ * <p>Admits no declared departure: the rule holds for every service.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @ExtendWith({GuardProfileExtension.class, ServiceExtension.class})
@@ -51,7 +50,7 @@ public final class MigratorAttributeProbe {
     @Test
     void the_migrator_is_bound_by_row_level_security_and_refused_where_it_is_not(GuardProfile profile,
                                                                                ServiceUnderTest service) {
-        Findings findings = Findings.of(profile, MigratorAttributeProbe.class, "ADR-0005 C5");
+        Findings findings = Findings.of(profile, MigratorAttributeProbe.class, "C19.4");
         ServiceDatabase database = service.database();
         Optional<String> migrator = Measured.migrator(service, findings);
         database.asSuperuser(connection -> {
@@ -72,7 +71,7 @@ public final class MigratorAttributeProbe {
                 String owner = ServiceDatabase.owner(connection, relation).orElse("nobody");
                 if (migrator.isPresent() && !owner.equals(migrator.get())) {
                     findings.add(relation.qualified(), "it is owned by " + owner + ", not by the migrator "
-                        + migrator.get() + " (ADR-0005 C2)");
+                        + migrator.get());
                 }
             }
             for (Relation view : views) {
@@ -106,7 +105,7 @@ public final class MigratorAttributeProbe {
                 + "exempts it from row level security, and the image refuses to migrate under one that does",
             "Migrate as a role created without SUPERUSER and BYPASSRLS, check rolsuper and rolbypassrls of "
                 + "current_user in the first migration and raise where either holds, and create every view with "
-                + "security_invoker (ADR-0005 C5, ADR-0006 C10).");
+                + "security_invoker.");
     }
 
     /** The migrator given {@code attribute} before the start. */

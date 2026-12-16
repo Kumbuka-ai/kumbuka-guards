@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** The community edition's role source: the roles of the catalogue and the permissions of their rows. */
+/** The service's role source: the roles of the catalogue and the permissions of their rows. */
 public final class SystemRoles {
     private static final Map<String, Set<String>> MAPPING = Map.of(
         "owner", Set.of("notes.note.read", "notes.note.update", "notes.vocabulary.manage"),

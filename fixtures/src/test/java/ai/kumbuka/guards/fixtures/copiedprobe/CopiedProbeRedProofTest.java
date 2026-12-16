@@ -56,7 +56,7 @@ class CopiedProbeRedProofTest {
 
         assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
         assertThat(outcome.messages()).singleElement().asString()
-            .contains("CopiedProbeProbe (ADR-0027 C11) against fixture: no class of the test tree copies a probe of "
+            .contains("CopiedProbeProbe (kit/no-copied-probe) against fixture: no class of the test tree copies a probe of "
                 + "the kit")
             .contains("  - " + PACKAGE + ".TenancyTemplateDriftTest: declares TenancyTemplateDriftTest, the name of a "
                 + "guard the kit's probe templates.TemplateDriftProbe replaces")

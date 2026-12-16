@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The check order, measured on the wire (C1.3, C3.3, C8.3; DEC-0042).
+ * The check order, measured on the wire (C1.3, C3.3, C8.3).
  *
  * <p>A scope the caller cannot see answers {@code NOT_FOUND} whatever else is
  * wrong with the call: a create in it, a change without the conflict token, a
@@ -93,7 +93,7 @@ public final class CheckOrderConformanceProbe {
                 || !anonymous.header("WWW-Authenticate").startsWith("Bearer")) {
             findings.add("REST list without a token", "answered " + anonymous + " with WWW-Authenticate "
                 + anonymous.header("WWW-Authenticate") + " where the protocol's challenge is due: 401, "
-                + "WWW-Authenticate: Bearer, no envelope (DEC-0042)");
+                + "WWW-Authenticate: Bearer, no envelope");
         }
 
         findings.assertNoneAdmittingNoDeparture("a scope the caller cannot see answers NOT_FOUND whatever else the "

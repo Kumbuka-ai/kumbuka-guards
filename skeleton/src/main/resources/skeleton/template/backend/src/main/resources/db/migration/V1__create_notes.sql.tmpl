@@ -13,7 +13,7 @@
 
 -- Neither the migrator, which owns every relation here, nor the runtime role may
 -- be exempt from row level security: the chain refuses, it does not repair
--- (ADR-0005, C19.4).
+-- (C19.4).
 DO $$
 DECLARE
     is_super  boolean;

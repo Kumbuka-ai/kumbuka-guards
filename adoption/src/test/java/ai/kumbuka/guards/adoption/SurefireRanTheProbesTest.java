@@ -40,7 +40,7 @@ class SurefireRanTheProbesTest {
         "layers.PackageStructureProbe", "layers.PayloadShapeProbe", "layers.PersistenceBoundaryProbe",
         "texts.PositivePhrasingLintProbe", "tests.RedStateAnnotationProbe", "refusals.RefusalReasonFormProbe",
         "tests.TestTaxonomyProbe", "declaration.ToolNameProbe", "layers.ValidationPlacementProbe",
-        // The second build order of step K2.
+        // The second build order of the static stage.
         "layers.EntryPathProbe", "layers.SharedClassNamesProbe", "refusals.RefusalTypeProbe",
         "refusals.RefusalCatchProbe", "refusals.UnmintedReferenceProbe", "refusals.RefusalCoverageProbe",
         "permissions.PermissionConformanceProbe", "tenancy.RawSqlArchitectureProbe",
@@ -49,9 +49,9 @@ class SurefireRanTheProbesTest {
         "edition.EnterpriseCatalogueAbsenceProbe", "declaration.VocabularyFormProbe",
         "declaration.ToolSchemaProjectionProbe", "declaration.SurfaceDeclarationGuardProbe",
         "declaration.RefusalCatalogueGuardProbe",
-        // The first build order of step K4: the copies of the canonical sources, written by the sync tool.
+        // The first build order of the template stage: the copies of the canonical sources, written by the sync tool.
         "templates.TemplateDriftProbe",
-        // The second build order of step K4: the shared code table and the copy check. The probe of the
+        // The second build order of the template stage: the shared code table and the copy check. The probe of the
         // packaged program runs after package, in an execution of its own (SurefireRanThePackagedProbeTest).
         "refusals.SharedCodeTableProbe", "kit.CopiedProbeProbe");
 
