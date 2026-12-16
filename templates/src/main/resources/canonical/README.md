@@ -8,7 +8,7 @@ repository root for the full licence text.
 # canonical
 
 The canonical sources of the code every service must carry byte-identical
-after its service name (C19.1, ADR-0027): production code that cannot be a
+after its service name (C19.1): production code that cannot be a
 dependency of a service, so each service holds a copy and the kit checks every
 copy against the source here.
 
@@ -81,7 +81,7 @@ and a probe measures the service's own code against it
   per row, in the contract's order.
 
 Both open with their header and end with a line ending. They are transcribed
-from `code-conventions/service-contract.md` in platform-specs at commit
+from the platform service contract at revision
 `963f688` (rule C8.7, the code table and the list of members), and from no
 service. They carry no licence header: a tab-separated file has no comment
 syntax, and the probe reads every line. The kit refuses a table whose

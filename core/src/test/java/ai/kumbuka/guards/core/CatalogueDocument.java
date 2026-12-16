@@ -70,7 +70,7 @@ final class CatalogueDocument {
         }
         planned(out, catalogue);
         out.append("## Probes without a rule of the contract\n\n");
-        out.append("| Probe of the kit | Node | Why it is no row above |\n|---|---|---|\n");
+        out.append("| Probe of the kit | Rule of the kit | Why it is no row above |\n|---|---|---|\n");
         for (RuleCatalogue.KitProbe kitProbe : kitProbes) {
             out.append("| `").append(kitProbe.probe()).append("` | ").append(kitProbe.node()).append(" | ")
                 .append(text(kitProbe.reason())).append(" |\n");
@@ -99,9 +99,10 @@ final class CatalogueDocument {
     private static void summary(StringBuilder out, RuleCatalogue catalogue) {
         out.append("## Summary\n\n");
         String[] against = catalogue.contract().split(" ");
-        out.append("Written against `").append(against[2]).append("` at platform-specs `").append(against[1])
+        out.append("Written against the platform service contract, `").append(against[1]).append("` at revision `")
+            .append(against[0])
             .append("`.\n\n");
-        out.append("| Status | Rules of the contract | Rules of other nodes | What it means |\n|---|---|---|---|\n");
+        out.append("| Status | Rules of the contract | Rules beyond the contract | What it means |\n|---|---|---|---|\n");
         long contractTotal = 0;
         long nodeTotal = 0;
         for (RuleCatalogue.Status status : RuleCatalogue.Status.values()) {

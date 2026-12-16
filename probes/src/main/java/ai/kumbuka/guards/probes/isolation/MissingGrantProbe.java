@@ -31,8 +31,7 @@ import java.util.Map;
 
 /**
  * A grant the runtime role does not hold is a refusal, loud in the database
- * and loud on the wire, never an empty answer (ADR-0001 C1, C2; ADR-0006 C8;
- * C8.3).
+ * and loud on the wire, never an empty answer (C8.3).
  *
  * <p>In the database: every relation outside the service's schemas on which
  * the runtime role holds no privilege -- the platform's tables behind its
@@ -43,8 +42,7 @@ import java.util.Map;
  *
  * <p>And no role of the cluster but the runtime role and the migrator holds a
  * privilege on a relation of the service's schemas -- no provider role, no
- * neighbour's role -- superusers and the predefined roles of PostgreSQL aside
- * (ADR-0001 C2, ADR-0006 C11).
+ * neighbour's role -- superusers and the predefined roles of PostgreSQL aside.
  *
  * <p>On the wire, against a service of its own: once every privilege of the
  * runtime role on the relations of the service's schemas and on the relations
@@ -62,7 +60,7 @@ public final class MissingGrantProbe {
     @Test
     void a_missing_grant_is_refused_in_the_database_and_answered_as_a_failure(GuardProfile profile,
                                                                             @Isolated ServiceUnderTest service) {
-        Findings findings = Findings.of(profile, MissingGrantProbe.class, "ADR-0006 C8");
+        Findings findings = Findings.of(profile, MissingGrantProbe.class, "C8.3");
         ServiceDatabase database = service.database();
         database.installHelpers();
         String runtime = Measured.runtimeRole(service, findings);
@@ -138,8 +136,7 @@ public final class MissingGrantProbe {
         findings.assertNoneAdmittingNoDeparture("a grant the runtime role does not hold is refused by the database "
                 + "and answered on the wire as an unexpected failure",
             "Create the runtime role without SUPERUSER and BYPASSRLS, grant it only what it needs, and let a "
-                + "refused statement reach the catch-all of the adapters instead of answering empty (ADR-0006 C8, "
-                + "C8.3).");
+                + "refused statement reach the catch-all of the adapters instead of answering empty (C8.3).");
     }
 
     private static void failure(Findings findings, String what, Answer answer) {

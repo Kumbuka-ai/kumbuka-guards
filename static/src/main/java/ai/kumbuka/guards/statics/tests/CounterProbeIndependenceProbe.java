@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 
 /**
  * A conformance probe holds its expectation in the test tree and reaches
- * nothing of the production packages (C22.5, ADR-0039).
+ * nothing of the production packages (C22.5).
  *
  * <p>Every class of the test tree marked with the counter-probe annotation is
  * read as code, comments removed, and each of three ways a production type

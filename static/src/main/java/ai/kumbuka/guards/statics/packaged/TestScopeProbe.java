@@ -43,7 +43,7 @@ import javax.xml.parsers.ParserConfigurationException;
 
 /**
  * The kit reaches a service's build in test scope alone, and its packaged
- * program carries no class of the kit (ADR-0027 C9).
+ * program carries no class of the kit.
  *
  * <p>The POM half reads the module's POM ({@code pom.xml} under
  * {@code settings.SourceTree.module}) and, where its {@code parent} stands on
@@ -93,7 +93,7 @@ public final class TestScopeProbe {
     @Test
     void the_kit_is_declared_in_test_scope_alone(GuardProfile profile) {
         ProbeSettings.of(profile, TestScopeProbe.class.getSimpleName(), "packaged");
-        Findings findings = Findings.of(profile, TestScopeProbe.class, "ADR-0027 C9");
+        Findings findings = Findings.of(profile, TestScopeProbe.class, "kit/test-scope");
         Path module = SourceTree.of(profile).module();
         Path pom = module.resolve("pom.xml");
         if (!Files.isRegularFile(pom)) {
@@ -113,7 +113,7 @@ public final class TestScopeProbe {
     @Test
     void the_packaged_program_holds_no_class_of_the_kit(GuardProfile profile) {
         ProbeSettings settings = ProbeSettings.of(profile, TestScopeProbe.class.getSimpleName(), "packaged");
-        Findings findings = Findings.of(profile, TestScopeProbe.class, "ADR-0027 C9");
+        Findings findings = Findings.of(profile, TestScopeProbe.class, "kit/test-scope");
         SourceTree tree = SourceTree.of(profile);
         Set<String> own = ownPackages(tree);
         for (String packaged : settings.list("packaged", List.of("target/quarkus-app"))) {

@@ -4,7 +4,7 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 
-# The same tree as an enterprise edition repository: the probe must not run, and say so.
+# The same tree as a composing repository, profile edition: the probe must not run, and say so.
 profile: edition
 service: fixture
 basePackage: ai.kumbuka.guards.fixtures.edition.bad

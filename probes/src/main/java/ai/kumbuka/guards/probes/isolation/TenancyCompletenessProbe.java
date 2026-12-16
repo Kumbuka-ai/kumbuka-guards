@@ -28,7 +28,7 @@ import java.util.List;
 
 /**
  * Every table of the service's schemas is tenant-bound, and every policy on it
- * keys on the tenant column against the binding (C19.4; ADR-0001 C1).
+ * keys on the tenant column against the binding (C19.4).
  *
  * <p>The tables are read from the catalogue, so a table a later migration adds
  * is measured on the day it ships. Every table of the schemas

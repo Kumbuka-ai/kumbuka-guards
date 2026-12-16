@@ -31,18 +31,18 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * The community code of a service carries no logic of the enterprise part of
- * the control field catalogue (DEC-0060/C1, C11; ADR-0018/C12).
- * <strong>Conditional:</strong> it runs against the community repository of a
- * service, profile {@code service}.
+ * The code of a service carries no logic of the control field types reserved
+ * for a downstream composition build.
+ * <strong>Conditional:</strong> it runs against the repository of a service,
+ * profile {@code service}.
  *
- * <p>The catalogue of DEC-0060/C1 holds {@code record} and
- * {@code versioned_ref} in its enterprise part; an enterprise build carries
- * them by replacing the type check (C11), and the community code must not
- * name them. An enterprise edition repository, profile {@code edition},
- * carries that part by design, and the router no catalogue: neither profile
- * binds the probe (the manifests of the profiles), so against either it is
- * skipped with that reason, never reported as passed.
+ * <p>The control field catalogue reserves {@code record} and
+ * {@code versioned_ref} for a downstream composition build, which carries them
+ * by replacing the type check, and the service's own code must not name them.
+ * A composing repository, profile {@code edition}, carries those types by
+ * design, and the router no catalogue: neither profile binds the probe (the
+ * manifests of the profiles), so against either it is skipped with that
+ * reason, never reported as passed.
  *
  * <p>Three places are searched, each where a type would have to be named to
  * be carried: the main sources, comments removed -- no string literal names
@@ -53,18 +53,18 @@ import java.util.stream.Stream;
  * case, is a type where the text says what a caller may send
  * ({@code argument.properties}, {@code value.properties}) or where an entry
  * lists the types, which it does where it names {@code secret_ref}, the one
- * community type no text names in another sense. Elsewhere "record" is prose,
+ * service type no text names in another sense. Elsewhere "record" is prose,
  * and so is the idiom "on record" wherever it stands ("stays on record"); the
- * plural is a verb. The names are DEC-0060's, held here.
+ * plural is a verb. The names of the reserved types are held here.
  *
  * <p>The probe reads the bundle directory of {@code settings.MessageBundleProbe.messages}.
- * DEC-0060/C11 holds for every community build, so this probe admits no
- * declared departure.
+ * The rule holds for every service build, so this probe admits no declared
+ * departure.
  */
 @ExtendWith(GuardProfileExtension.class)
 public final class EnterpriseCatalogueAbsenceProbe {
 
-    /** The enterprise part of the catalogue (DEC-0060/C1). */
+    /** The types of the catalogue reserved for a downstream composition build. */
     public static final List<String> ENTERPRISE_TYPES = List.of("record", "versioned_ref");
 
     private static final Pattern JAVA_LITERAL = Pattern.compile("\"(record|versioned_ref)\"");
@@ -91,7 +91,7 @@ public final class EnterpriseCatalogueAbsenceProbe {
                 + " migration(s) and " + texts.size() + " text file(s) under " + messages + "; a search that finds "
                 + "nowhere to look passes for want of looking");
         }
-        Findings findings = Findings.of(profile, EnterpriseCatalogueAbsenceProbe.class, "DEC-0060/C11");
+        Findings findings = Findings.of(profile, EnterpriseCatalogueAbsenceProbe.class, "composition/reserved-types");
         for (Path file : sources) {
             javaOffences(file.getFileName().toString(), SourceTree.code(file)).forEach(o -> add(findings, o));
         }
@@ -101,10 +101,10 @@ public final class EnterpriseCatalogueAbsenceProbe {
         for (Path file : texts) {
             textOffences(file.getFileName().toString(), SourceTree.text(file)).forEach(o -> add(findings, o));
         }
-        findings.assertNoneAdmittingNoDeparture("the community code, its migrations and its texts name neither "
+        findings.assertNoneAdmittingNoDeparture("the service code, its migrations and its texts name neither "
                 + ENTERPRISE_TYPES + " as a type",
-            "Take the logic of the enterprise types out of the community code; an enterprise build carries them by "
-                + "replacing the type check (DEC-0060/C11).");
+            "Take the logic of the reserved types out of the service code; a downstream composition build carries "
+                + "them by replacing the type check.");
     }
 
     private static void add(Findings findings, String offence) {
@@ -112,7 +112,7 @@ public final class EnterpriseCatalogueAbsenceProbe {
         findings.add(offence.substring(0, names), offence.substring(names + 1));
     }
 
-    /** The enterprise types a Java source names, its comments removed. */
+    /** The reserved types a Java source names, its comments removed. */
     static List<String> javaOffences(String name, String code) {
         List<String> offences = named(name, JAVA_LITERAL.matcher(code));
         if (offences.isEmpty() && code.contains(VERSIONED_REF)) {
@@ -121,7 +121,7 @@ public final class EnterpriseCatalogueAbsenceProbe {
         return offences;
     }
 
-    /** The enterprise types the entries of a text name, by key in their order. */
+    /** The reserved types the entries of a text name, by key in their order. */
     static List<String> textOffences(String name, String text) {
         Properties entries = new Properties();
         try {

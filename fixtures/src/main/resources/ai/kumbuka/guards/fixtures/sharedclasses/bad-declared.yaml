@@ -17,7 +17,7 @@ exceptions:
     reason: The administration surface is built in the next step.
   - guard: SharedClassNamesProbe
     target: TenantRequestFilter
-    reason: Whether the filter is needed in this edition is open in the contract.
+    reason: Whether the filter is needed in this build is open in the contract.
   - guard: SharedClassNamesProbe
     target: KeysetClause
     reason: The keyset clause moves with the paging rebuild.

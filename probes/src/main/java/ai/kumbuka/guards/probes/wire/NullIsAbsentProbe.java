@@ -32,7 +32,7 @@ import java.util.Set;
 
 /**
  * JSON {@code null} on an argument means the argument was not sent, on every
- * path and at every depth (C7.4, DEC-0043 R17).
+ * path and at every depth (C7.4).
  *
  * <p>On MCP, every optional argument the declaration gives the create tool and
  * the fixture's create leaves out is sent once as {@code null}, top level and

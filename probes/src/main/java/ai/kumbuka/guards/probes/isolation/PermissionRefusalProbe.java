@@ -28,8 +28,7 @@ import java.util.Set;
 
 /**
  * The code of a permission refusal on the wire (C8.7, the rows
- * {@code SCOPE_READ_ONLY} and {@code ROLE_INSUFFICIENT} and the 403 class;
- * REQ-0017; C15.3).
+ * {@code SCOPE_READ_ONLY} and {@code ROLE_INSUFFICIENT} and the 403 class; C15.3).
  *
  * <p>The reader of the kit realm holds read permissions alone in the visible
  * scope. A create there, and a change and a removal of the writer's object,
@@ -85,7 +84,7 @@ public final class PermissionRefusalProbe {
             404, "NOT_FOUND");
         if (wrong != null) {
             findings.add("REST create by the identity without a permission of the service", wrong + "; a caller "
-                + "that holds no permission of the service sees no scope of it (REQ-0017)");
+                + "that holds no permission of the service sees no scope of it");
         }
 
         Answer listed = service.rest(writer, Role.LIST, visible).query("page_size", 200).send();
@@ -98,8 +97,7 @@ public final class PermissionRefusalProbe {
         findings.assertNoneAdmittingNoDeparture("a caller with read permissions only is refused a write with "
                 + "SCOPE_READ_ONLY 403, and a caller with no permission of the service finds no scope",
             "Map a caller whose permissions of the service are read permissions only to SCOPE_READ_ONLY, any other "
-                + "lacking permission to ROLE_INSUFFICIENT, and no permission at all to NOT_FOUND (C8.7, "
-                + "REQ-0017).");
+                + "lacking permission to ROLE_INSUFFICIENT, and no permission at all to NOT_FOUND (C8.7).");
     }
 
     private static void readOnly(Findings findings, String what, Answer answer) {

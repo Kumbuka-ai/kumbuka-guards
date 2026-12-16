@@ -27,8 +27,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RuleCatalogueTest {
 
     /**
-     * The rules of the tables of {@code code-conventions/service-contract.md} at
-     * platform-specs fed916d, per section the number of its last rule, counted
+     * The rules of the tables of the platform service contract at revision
+     * fed916d, per section the number of its last rule, counted
      * from the contract and not from the catalogue.
      */
     private static final Map<String, Integer> CONTRACT_TABLES = new LinkedHashMap<>();
@@ -45,7 +45,7 @@ class RuleCatalogueTest {
     }
 
     private static final String HEADER = RuleCatalogue.HEADER + "\n";
-    private static final String PREAMBLE = "@contract\tplatform-specs 0000000\tcode-conventions/service-contract.md\n"
+    private static final String PREAMBLE = "@contract\t0000000\tservice-contract.md\n"
         + "@section\t20\tTime\n@section\t22\tTests\n" + HEADER;
 
     @Test
@@ -69,7 +69,7 @@ class RuleCatalogueTest {
         assertThat(catalogue.rules().stream().filter(RuleCatalogue.Rule::ofTheContract).map(RuleCatalogue.Rule::id))
             .containsExactlyInAnyOrderElementsOf(expected);
         assertThat(catalogue.contract())
-            .isEqualTo("platform-specs fed916d1df9ddbb2afaa3b3ae9920a5de273a4a9 code-conventions/service-contract.md");
+            .isEqualTo("fed916d1df9ddbb2afaa3b3ae9920a5de273a4a9 service-contract.md");
         assertThat(catalogue.sectionOrder()).hasSize(CONTRACT_TABLES.size() + 1).endsWith(RuleCatalogue.NODES);
     }
 
@@ -93,7 +93,7 @@ class RuleCatalogueTest {
             .as("RED STATE, observed: a built probe that stands in no row and in no list is reported")
             .singleElement().asString().startsWith("TestTaxonomyProbe is built and stands in no row of the catalogue");
         assertThat(RuleCatalogue.violations(catalogue,
-                RuleCatalogue.parseKitProbes(RuleCatalogue.KIT_PROBES_HEADER + "\nTestTaxonomyProbe\tADR-0027/C9\tplanted\n"),
+                RuleCatalogue.parseKitProbes(RuleCatalogue.KIT_PROBES_HEADER + "\nTestTaxonomyProbe\tkit/test-scope\tplanted\n"),
                 List.of("ClockUsageProbe", "TestTaxonomyProbe"), manifests()))
             .as("the same probe, in the list of probes without a rule of the contract").isEmpty();
     }

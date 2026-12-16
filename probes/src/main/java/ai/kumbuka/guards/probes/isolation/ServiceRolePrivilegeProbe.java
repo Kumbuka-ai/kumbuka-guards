@@ -27,8 +27,7 @@ import java.util.TreeSet;
 
 /**
  * The runtime role holds exactly the enumerated grants on the relations of its
- * own schemas, read from the catalogue and held in both directions (C19.4;
- * ADR-0005 C2, C3, C4, C7, C8).
+ * own schemas, read from the catalogue and held in both directions (C19.4).
  *
  * <p>For every table and view of the service's schemas, the table privileges
  * the runtime role holds ({@code has_table_privilege}, over SELECT, INSERT,
@@ -43,7 +42,7 @@ import java.util.TreeSet;
  *
  * <p>Which privileges a table needs is the service's fact and stands in the
  * fixture; the rule that they are enumerated, and match, is the probe's.
- * Admits no declared departure: C19.4 and ADR-0005 hold for every service.
+ * Admits no declared departure: C19.4 holds for every service.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @ExtendWith({GuardProfileExtension.class, ServiceExtension.class})
@@ -72,7 +71,7 @@ public final class ServiceRolePrivilegeProbe {
                 missing.removeAll(held);
                 if (!excess.isEmpty()) {
                     findings.add(relation.qualified(), "the runtime role " + runtime + " holds " + excess
-                        + (history ? ", and it holds nothing on the migration history (ADR-0005 C4)"
+                        + (history ? ", and it holds nothing on the migration history"
                             : ", which database.grants of the probe fixture does not name"));
                 }
                 if (!missing.isEmpty()) {
@@ -81,7 +80,7 @@ public final class ServiceRolePrivilegeProbe {
                 }
                 if (history && declared.containsKey(relation.qualified())) {
                     findings.add(relation.qualified(), "database.grants of the probe fixture names privileges on the "
-                        + "migration history, on which the runtime role holds nothing (ADR-0005 C4)");
+                        + "migration history, on which the runtime role holds nothing");
                 }
             }
             for (String relation : declared.keySet()) {
@@ -103,7 +102,7 @@ public final class ServiceRolePrivilegeProbe {
                     findings.add("schema " + schema, "the database holds no such schema");
                 } else if (migrator.isPresent() && !owner.get().equals(migrator.get())) {
                     findings.add("schema " + schema, "it is owned by " + owner.get() + ", not by the migrator "
-                        + migrator.get() + " (ADR-0005 C2)");
+                        + migrator.get());
                 }
             }
             return null;
@@ -112,7 +111,6 @@ public final class ServiceRolePrivilegeProbe {
                 + "relations of its schemas, nothing on the migration history, and USAGE without CREATE on the "
                 + "schemas the migrator owns",
             "Grant the runtime role in the migrations exactly the privileges each table needs, individually on "
-                + "named tables, and name the same privileges under database.grants of the probe fixture (C19.4, "
-                + "ADR-0005).");
+                + "named tables, and name the same privileges under database.grants of the probe fixture (C19.4).");
     }
 }

@@ -30,8 +30,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * No class of the service's test tree is a copy of a probe of the kit
- * (ADR-0027 C11).
+ * No class of the service's test tree is a copy of a probe of the kit.
  *
  * <p>Read: every Java source of the test tree, {@code settings.SourceTree.testJava},
  * the whole tree and not only the base package, because a copy can stand
@@ -93,7 +92,7 @@ public final class CopiedProbeProbe {
         bodies.forEach((probe, runs) -> runs.forEach(run -> owners.computeIfAbsent(run, r -> new ArrayList<>())
             .add(probe)));
         bodies.forEach((probe, runs) -> index.put(probe, runs.size()));
-        Findings findings = Findings.of(profile, CopiedProbeProbe.class, "ADR-0027 C11");
+        Findings findings = Findings.of(profile, CopiedProbeProbe.class, "kit/no-copied-probe");
         Path root = SourceTree.of(profile).testJava();
         for (Path file : SourceTree.javaFiles(root)) {
             String target = SourceTree.fqcn(root, file);

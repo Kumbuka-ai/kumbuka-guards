@@ -33,7 +33,7 @@ import java.util.List;
  * and the reader hold, for a service that reads permissions from the token;
  * the identity without a role never holds one. Every access token carries
  * the alias of its realm's tenant as the claim {@code organization}
- * ({@link #ORGANIZATION_A}, {@link #ORGANIZATION_B}), for an edition that
+ * ({@link #ORGANIZATION_A}, {@link #ORGANIZATION_B}), for a composing build that
  * resolves the tenant from that claim alone.
  *
  * <p>The credentials below are test credentials of the kit's realms and of
@@ -67,7 +67,7 @@ public final class KitRealm {
      * The alias of the tenant of {@link #REALM}, which every access token of
      * that realm carries as the string claim {@code organization}. It is a
      * routing name of the kit realms, not a tenant: it points to
-     * {@link #TENANT_A} once the probe fixture of an edition, which resolves
+     * {@link #TENANT_A} once the probe fixture of a composing build, which resolves
      * the tenant from that claim, lays down the mapping.
      */
     public static final String ORGANIZATION_A = "kumbuka-probe-a";
@@ -76,7 +76,7 @@ public final class KitRealm {
      * The alias of the tenant of {@link #OTHER_REALM}, which every access token
      * of that realm carries as the string claim {@code organization}. It is a
      * routing name of the kit realms, not a tenant: it points to
-     * {@link #TENANT_B} once the probe fixture of an edition, which resolves
+     * {@link #TENANT_B} once the probe fixture of a composing build, which resolves
      * the tenant from that claim, lays down the mapping.
      */
     public static final String ORGANIZATION_B = "kumbuka-probe-b";

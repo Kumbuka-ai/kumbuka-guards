@@ -36,8 +36,8 @@ import java.util.regex.Pattern;
  * <p>A code is written in upper case with underscores, has at least two
  * segments, and its first segment is none of the shared negation list
  * {@code NOT}, {@code NOTHING}, {@code NO}, {@code NONE}, {@code ALREADY}. The
- * contract closes the list of exceptions -- {@code NOT_FOUND} (DEC-0042) and
- * {@code UNEXPECTED_FAILURE} (DEC-0043 R13) -- so this probe admits no declared
+ * contract closes the list of exceptions -- {@code NOT_FOUND} and
+ * {@code UNEXPECTED_FAILURE} -- so this probe admits no declared
  * departure: a code that breaks the form is renamed, which is a change to the
  * published contract and decided there. Whether the subject is the right one
  * is a review criterion.

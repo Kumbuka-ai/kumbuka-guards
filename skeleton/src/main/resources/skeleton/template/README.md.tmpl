@@ -31,7 +31,7 @@ where a probe the profile binds did not pass. The integration tests and the
 black-box probes need Docker; `mvn verify -DskipITs` leaves them out, together
 with the probes that read what they write and the board entry.
 
-The probes of the kit are never copied into this tree (ADR-0027 C11). What is
+The probes of the kit are never copied into this tree. What is
 particular to this service stands in two files of the test resources: the guard
 profile `kumbuka-guards.yaml` (the service, its base package, the departures it
 declares with their reasons, the image and its environment) and the probe
@@ -48,7 +48,7 @@ and remove an object, the scopes, the seed and the grants of the runtime role).
 | `surface` | The verb surface and its check order, the address grammar, the refusal catalogue, the declaration, the start checks, the log facade, the message bundles. |
 | `domain` | The domain service, the gate of every call with its permissions, the entities, the clock. |
 | `repository` | The access to the store, the keyset clause of a page. |
-| `platform` | The scope directory and the role source of the community edition. |
+| `platform` | The scope directory and the role source of the service. |
 | `tenancy` | The tenancy template, copied from the kit by its sync tool and held against it by the drift probe. |
 
 The copies under `tenancy`, `surface.CanonicalJson`, `surface.Count`,

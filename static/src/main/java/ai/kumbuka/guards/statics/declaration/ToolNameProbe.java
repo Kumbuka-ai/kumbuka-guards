@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 
 /**
  * A tool is named {@code <service>_<verb>}, and that name is the declaration's
- * identity of the call (C4.2, DEC-0043 R1).
+ * identity of the call (C4.2).
  *
  * <p>Three names per call are compared: the identity and the REST name the
  * declaration publishes, and the tool name the assistant surface lists. The
@@ -106,7 +106,7 @@ public final class ToolNameProbe {
 
         findings.assertNone("every tool is named <service>_<verb>, the identity the declaration publishes for its "
                 + "call, and the tool list is the declaration",
-            "Name each tool by the identity of its call and build the tool list from the declaration (ADR-0039); "
+            "Name each tool by the identity of its call and build the tool list from the declaration; "
                 + "a tool list that differs is a second vocabulary for one call.");
     }
 

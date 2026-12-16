@@ -29,11 +29,11 @@ import java.util.stream.Collectors;
  * lacks one, the profiles it binds and why.
  *
  * <p>Beside it, {@code kit-probes.tsv} names the probes that hold a rule of
- * another node and no rule of the contract. {@link #violations} is what a test
+ * the kit itself and no rule of the contract. {@link #violations} is what a test
  * of the kit holds the catalogue against: the probes the kit builds and the
  * manifests of the profiles.
  *
- * @param contract the commit of platform-specs and the path of the contract the catalogue is written against
+ * @param contract the revision and the file name of the contract the catalogue is written against
  * @param sections the sections of the catalogue, key to title, in order
  * @param rules    the rows, in order
  */
@@ -51,11 +51,11 @@ public record RuleCatalogue(String contract, Map<String, String> sections, List<
     /** The header of the probes without a rule of the contract. */
     public static final String KIT_PROBES_HEADER = "probe\tnode\treason";
 
-    /** The section of the rows that are rules of another node than the contract. */
+    /** The section of the rows that are rules beyond the contract, for downstream composition builds. */
     public static final String NODES = "nodes";
 
     private static final Pattern CONTRACT_RULE = Pattern.compile("C([0-9]+)\\.[0-9]+(/[a-z]+(-[a-z]+)*)?");
-    private static final Pattern NODE_RULE = Pattern.compile("(ADR|DEC|REQ)-[0-9]{4}/C[0-9]+");
+    private static final Pattern NODE_RULE = Pattern.compile("composition/[a-z]+(-[a-z]+)*");
     private static final Pattern PROBE = Pattern.compile("[A-Z][A-Za-z0-9]*Probe");
 
     /** Where the kit stands on a rule. */
@@ -101,7 +101,7 @@ public record RuleCatalogue(String contract, Map<String, String> sections, List<
     /**
      * One rule and where the kit stands on it.
      *
-     * @param id       the rule: {@code C<section>.<n>}, {@code C<section>.<n>/<case>}, or {@code <node>/C<n>}
+     * @param id       the rule: {@code C<section>.<n>}, {@code C<section>.<n>/<case>}, or {@code composition/<name>}
      * @param guard    the guard column of the contract, as it stands at the commit of the catalogue
      * @param status   where the kit stands
      * @param probes   the simple names of the probes of the kit that check it
@@ -119,7 +119,7 @@ public record RuleCatalogue(String contract, Map<String, String> sections, List<
             profiles = profiles.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(profiles));
         }
 
-        /** The section the rule belongs to: the number of a rule of the contract, {@value RuleCatalogue#NODES} for another node. */
+        /** The section the rule belongs to: the number of a rule of the contract, {@value RuleCatalogue#NODES} otherwise. */
         public String section() {
             Matcher contract = CONTRACT_RULE.matcher(id);
             return contract.matches() ? contract.group(1) : NODES;
@@ -135,7 +135,7 @@ public record RuleCatalogue(String contract, Map<String, String> sections, List<
      * A probe without a rule of the contract.
      *
      * @param probe  the simple name of the probe
-     * @param node   the node whose rule it holds
+     * @param node   the rule of the kit it holds
      * @param reason why it is no row of the catalogue
      */
     public record KitProbe(String probe, String node, String reason) {
@@ -307,7 +307,7 @@ public record RuleCatalogue(String contract, Map<String, String> sections, List<
             String id = row.cell(0);
             if (!CONTRACT_RULE.matcher(id).matches() && !NODE_RULE.matcher(id).matches()) {
                 throw new IllegalStateException(where + ": '" + id + "' is no rule; write C<section>.<n>, "
-                    + "C<section>.<n>/<case> or <node>/C<n>");
+                    + "C<section>.<n>/<case> or composition/<name>");
             }
             Status status = Status.of(row.cell(2)).orElseThrow(() -> new IllegalStateException(where + ": '"
                 + row.cell(2) + "' is no status; write one of " + Arrays.stream(Status.values())

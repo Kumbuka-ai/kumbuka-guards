@@ -69,7 +69,7 @@ public final class RefusalTypeProbe {
             "Fold the third type into one of the two, so that the edge maps two types and no more (C8.2).");
     }
 
-    /** The service name in upper camel case: {@code memory} is {@code Memory}, {@code ee-memory} is {@code EeMemory}. */
+    /** The service name in upper camel case: {@code memory} is {@code Memory}, {@code memory-store} is {@code MemoryStore}. */
     static String upperCamel(String service) {
         StringBuilder name = new StringBuilder();
         for (String part : service.split("-")) {

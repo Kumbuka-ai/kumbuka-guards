@@ -26,8 +26,7 @@ import java.util.TreeSet;
 /**
  * The service runs under a role of its own, separate from the migrator, that
  * nothing exempts from row level security, that owns nothing, and that holds
- * nothing beyond its own schemas but the grants the probe fixture names (C19.4;
- * ADR-0005 C1; ADR-0006 C1, C2, C11).
+ * nothing beyond its own schemas but the grants the probe fixture names (C19.4).
  *
  * <p>The runtime role is the role the service's sessions run under in its
  * database after a call, the migrator the installer of the migration history;
@@ -74,7 +73,7 @@ public final class ServiceRoleConformanceProbe {
                 findings.add(target, "it carries CREATEDB");
             }
             for (String owned : ServiceDatabase.ownedBy(connection, runtime)) {
-                findings.add(target, "it owns " + owned + "; a service role owns nothing (ADR-0005 C1)");
+                findings.add(target, "it owns " + owned + "; a service role owns nothing");
             }
             for (Relation relation : ServiceDatabase.everyRelation(connection)) {
                 if (database.settings().schemas().contains(relation.schema())
@@ -89,7 +88,7 @@ public final class ServiceRoleConformanceProbe {
                 missing.removeAll(held);
                 if (!excess.isEmpty()) {
                     findings.add(target, "it holds " + excess + " on " + relation + " outside its own schemas, which "
-                        + "database.grants of the probe fixture does not name (ADR-0006 C1)");
+                        + "database.grants of the probe fixture does not name");
                 }
                 if (!missing.isEmpty()) {
                     findings.add(target, "it lacks " + missing + " on " + relation + ", which database.grants of the "
@@ -103,6 +102,6 @@ public final class ServiceRoleConformanceProbe {
                 + "published contract",
             "Connect the service's pool as its runtime role, created without SUPERUSER, BYPASSRLS, CREATEROLE and "
                 + "CREATEDB, migrate as a separate role that owns the schema, and grant the runtime role nothing "
-                + "outside its schemas but read access to the published contract (C19.4, ADR-0005, ADR-0006).");
+                + "outside its schemas but read access to the published contract (C19.4).");
     }
 }

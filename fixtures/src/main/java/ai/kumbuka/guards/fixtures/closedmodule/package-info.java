@@ -6,8 +6,8 @@
  * repository root for the full licence text.
  */
 /**
- * The fixture of the closed module of an edition, the profile {@code edition}:
- * the composition of one community service, which formulates no text for a
+ * The fixture of the composing module, the profile {@code edition}:
+ * the composition of one service, which formulates no text for a
  * caller, owns no table and hands out no conflict token. {@code plain} answers
  * with a bare status and reads the injected clock; {@code prose} answers with a
  * sentence in Java; {@code clockless} reads the time past the clock;

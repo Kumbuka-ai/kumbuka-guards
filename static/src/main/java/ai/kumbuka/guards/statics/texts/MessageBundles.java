@@ -47,18 +47,18 @@ public final class MessageBundles {
     }
 
     /**
-     * Aborts {@code probe} against the closed module of an edition that carries
+     * Aborts {@code probe} against the composing module that carries
      * no message bundle under its base package. Such a module addresses no text
      * of its own to a caller, so a rule over the texts of the bundles has no
      * subject there. The condition is read off the code, not off a setting: a
-     * closed module that carries a bundle is held to the rule in full, and
+     * composing module that carries a bundle is held to the rule in full, and
      * against a service or the router nothing is aborted.
      */
     public static void assumeBundlesUnderEdition(GuardProfile profile, Class<?> probe, String rule) {
         if (profile.profile() == ProfileKind.EDITION && of(profile).isEmpty()) {
-            Assumptions.abort(probe.getSimpleName() + " not run against " + profile.service() + ": the closed module "
+            Assumptions.abort(probe.getSimpleName() + " not run against " + profile.service() + ": the composing module "
                 + "carries no @MessageBundle under " + profile.basePackage() + ", so it addresses no text of its own "
-                + "to a caller and " + rule + " has no subject there; a closed module that carries a bundle is held "
+                + "to a caller and " + rule + " has no subject there; a composing module that carries a bundle is held "
                 + "to it in full");
         }
     }

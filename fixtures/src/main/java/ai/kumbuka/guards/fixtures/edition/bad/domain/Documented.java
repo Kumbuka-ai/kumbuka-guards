@@ -12,7 +12,7 @@ public final class Documented {
     private Documented() {
     }
 
-    /** A record of the community code. */
+    /** A record of the service code. */
     public record Field(String name, String type) {
     }
 }

@@ -29,7 +29,7 @@ class PermissionConformanceRedProofTest {
         assertThat(outcome.testsRun()).isEqualTo(2);
         assertThat(outcome.messages()).hasSize(2);
         assertThat(outcome.messages()).anySatisfy(message -> assertThat(message)
-            .contains("PermissionConformanceProbe (ADR-0053, DEC-0052) against fixture: every public method of a gate checks the one permission of its row")
+            .contains("PermissionConformanceProbe (kit/permission-conformance) against fixture: every public method of a gate checks the one permission of its row")
             .contains("  - NoteService.update: checks [fixture.note.read]; its row names fixture.note.update")
             .contains("  - NoteService.withdraw scope: checks its permission as ScopelessPermission over [<<autodetected>>], not as ScopePermission over the scope parameter scope")
             .contains("  - NoteService.both: checks [fixture.note.read, fixture.note.update]; a call checks exactly one permission")

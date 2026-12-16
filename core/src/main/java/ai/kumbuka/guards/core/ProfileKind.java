@@ -21,7 +21,7 @@ public enum ProfileKind {
     /** The platform router. */
     ROUTER,
 
-    /** An enterprise edition repository. */
+    /** A composing repository: a downstream composition build of one service. */
     EDITION;
 
     /** The name as it is written in a profile, and in JSON: lower case. */

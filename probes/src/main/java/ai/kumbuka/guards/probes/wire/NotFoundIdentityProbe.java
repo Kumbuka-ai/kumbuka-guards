@@ -28,9 +28,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code NOT_FOUND} is one answer, byte for byte, whatever its cause (C8.4,
- * DEC-0042): an object that is not there, an object in a scope the caller
- * cannot see, an address no scope answers to, and a path no route carries.
+ * {@code NOT_FOUND} is one answer, byte for byte, whatever its cause (C8.4): an
+ * object that is not there, an object in a scope the caller cannot see, an address no scope answers to, and a path no route carries.
  *
  * <p>The three addresses come from the probe fixture and from the absent one
  * with its scope replaced by one that exists nowhere. On REST, on REST under

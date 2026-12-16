@@ -6,10 +6,10 @@
  * repository root for the full licence text.
  */
 /**
- * The fixture of {@code EnterpriseCatalogueAbsenceProbe}: the community code of
+ * The fixture of {@code EnterpriseCatalogueAbsenceProbe}: the service code of
  * each case; its migrations and texts are under
  * {@code src/test/resources/trees/edition}. {@code bad} plants a type check of
- * both enterprise types, a store that declares them, and texts that name
+ * both reserved types, a store that declares them, and texts that name
  * them; the keyword record, prose and the idiom "on record" stay unreported.
  */
 package ai.kumbuka.guards.fixtures.edition;

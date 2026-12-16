@@ -19,11 +19,11 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The red proof of the four probes against the closed module of an edition,
+ * The red proof of the four probes against the composing module,
  * which formulates no text for a caller and owns no table: a rule without its
  * subject there binds nothing, and every rule with one binds as it binds a
  * service. Each case has its counterpart, the same code under the profile
- * {@code service} or a closed module that does carry the subject.
+ * {@code service} or a composing module that does carry the subject.
  */
 class ClosedModuleRedProofTest {
 
@@ -77,7 +77,7 @@ class ClosedModuleRedProofTest {
                 .isEqualTo(ProbeOutcome.Verdict.FAILED);
             assertThat(outcome.messages()).singleElement().asString()
                 .startsWith("aborted: ")
-                .contains("MessagePlaceholderTypeProbe not run against fixture: the closed module carries no "
+                .contains("MessagePlaceholderTypeProbe not run against fixture: the composing module carries no "
                     + "@MessageBundle under ai.kumbuka.guards.fixtures.closedmodule.plain");
         }
 
@@ -89,7 +89,7 @@ class ClosedModuleRedProofTest {
                 .isEqualTo(ProbeOutcome.Verdict.FAILED);
             assertThat(outcome.messages()).singleElement().asString()
                 .startsWith("aborted: ")
-                .contains("PositivePhrasingLintProbe not run against fixture: the closed module carries no "
+                .contains("PositivePhrasingLintProbe not run against fixture: the composing module carries no "
                     + "@MessageBundle under ai.kumbuka.guards.fixtures.closedmodule.plain")
                 .doesNotContain("floor is required");
         }

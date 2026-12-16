@@ -10,7 +10,7 @@ package ai.kumbuka.guards.fixtures.closedmodule.bundled.surface;
 import io.quarkus.qute.i18n.Message;
 import io.quarkus.qute.i18n.MessageBundle;
 
-/** A closed module that carries a bundle: its texts are held to every rule of the texts. */
+/** A composing module that carries a bundle: its texts are held to every rule of the texts. */
 @MessageBundle("remedy")
 public interface RefusalRemedies {
 

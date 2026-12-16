@@ -123,7 +123,7 @@ public final class UnknownArgumentProbe {
         } else if (!(accepts instanceof List<?>)) {
             findings.add(what, "carries no data.accepts naming what the call accepts");
         } else if (body.contains(WireRules.MARK)) {
-            findings.add(what, "repeats the undeclared name (DEC-0043 R19)");
+            findings.add(what, "repeats the undeclared name");
         }
     }
 }

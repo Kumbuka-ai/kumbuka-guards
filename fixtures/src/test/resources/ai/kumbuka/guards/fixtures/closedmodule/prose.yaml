@@ -4,7 +4,7 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 
-# A closed module without a bundle that answers a caller with a sentence in Java.
+# A composing module without a bundle that answers a caller with a sentence in Java.
 
 profile: edition
 service: fixture

@@ -14,4 +14,4 @@ settings:
 exceptions:
   - guard: EnterpriseCatalogueAbsenceProbe
     target: TypeCheck.java
-    reason: The enterprise types move into the enterprise build with the next step.
+    reason: The reserved types move into the downstream composition build with the next step.

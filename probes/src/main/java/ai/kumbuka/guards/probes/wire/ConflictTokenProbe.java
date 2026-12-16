@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The conflict token, on the wire (C10.1, C10.3; DEC-0041).
+ * The conflict token, on the wire (C10.1, C10.3).
  *
  * <p>REST carries it out as {@code ETag} and in as {@code If-Match}; MCP as the
  * top-level argument {@code conflict_token}, and both name one token. It is an
@@ -98,7 +98,7 @@ public final class ConflictTokenProbe {
                 .header("If-Match", "\"" + third + "\"").send();
             if (third != null && !third.equals(same.text("conflict_token"))) {
                 findings.add("REST update that changes nothing", "moved the token from " + third + " to "
-                    + same.text("conflict_token") + " where a write that changes nothing keeps it (DEC-0041)");
+                    + same.text("conflict_token") + " where a write that changes nothing keeps it");
             }
             Answer stale = service.rest(writer, Role.UPDATE, object.with(Bindings.fresh()))
                 .header("If-Match", "\"" + token + "\"").send();
@@ -166,7 +166,7 @@ public final class ConflictTokenProbe {
         Map<String, Object> data = envelope.get("data") instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
         if (!data.keySet().containsAll(STALE_DATA)) {
             findings.add(what, "carries data " + data.keySet() + " where address, conflict_token, fields and service "
-                + "are due (DEC-0041)");
+                + "are due");
         }
         if (!current.equals(data.get("conflict_token")) || !address.equals(data.get("address"))) {
             findings.add(what, "carries the token " + data.get("conflict_token") + " at " + data.get("address")

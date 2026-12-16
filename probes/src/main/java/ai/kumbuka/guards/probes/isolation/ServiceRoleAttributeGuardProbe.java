@@ -24,7 +24,7 @@ import java.util.Optional;
 /**
  * The image refuses to migrate where its runtime role is a superuser or carries
  * {@code BYPASSRLS}, either of which leaves every policy of its schema inert
- * (C19.4; ADR-0001 C1; ADR-0005 C5).
+ * (C19.4).
  *
  * <p>Measured on three starts of the image, each against a database container
  * of its own, prepared by the probe before the image starts: the runtime role
@@ -68,7 +68,7 @@ public final class ServiceRoleAttributeGuardProbe {
         findings.assertNoneAdmittingNoDeparture("the image refuses to migrate where its runtime role is exempt from "
                 + "row level security",
             "Check rolsuper and rolbypassrls of the runtime role in the migration that grants it its privileges, "
-                + "and raise there where either holds (C19.4, ADR-0005 C5).");
+                + "and raise there where either holds (C19.4).");
     }
 
     /** The runtime role given {@code attribute} ahead of the start, and administered by the migrator. */
