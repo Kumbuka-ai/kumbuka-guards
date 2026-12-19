@@ -285,6 +285,24 @@ a probe the profile does not bind is skipped with that reason.
 builds: every probe in a manifest is built, and every built probe is bound by a
 profile or listed in `profiles/unbound.tsv` with the reason none binds it.
 
+`EnterpriseCatalogueAbsenceProbe`, which the profile `service` binds, admits a
+declared departure for a file of the migration lines and for nothing else: the
+community store may widen a type check to `record` and `versioned_ref`, since
+writing the elements of a checked value as rows is no logic of the enterprise
+part. The target is the path of the migration relative to the module
+directory:
+
+```yaml
+exceptions:
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: src/main/resources/db/store/V11__records_structure.sql
+    reason: The community store carries the structure of a record; the community check refuses both types.
+```
+
+A departure for a main source, a text, or a migration named by its file name
+alone is reported as not admissible; one whose migration names neither type,
+as stale.
+
 ### Canonical sources
 
 Some production code has to be byte-identical in every service after its

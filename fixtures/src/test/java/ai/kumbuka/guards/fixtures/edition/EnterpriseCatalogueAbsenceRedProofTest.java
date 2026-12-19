@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The red proof of {@link EnterpriseCatalogueAbsenceProbe}: red against a type check, a store and texts that name the enterprise types, green against a community tree that names none, not run and reported so against an enterprise edition repository, and red against a declared departure, which the probe admits none of.
+ * The red proof of {@link EnterpriseCatalogueAbsenceProbe}: red against a type check, a store and texts that name the enterprise types, green against a community tree that names none, not run and reported so against an enterprise edition repository, and red against a departure declared for a Java source, which the probe admits none of (the departure for a migration is proved in {@link EnterpriseCatalogueMigrationDepartureRedProofTest}).
  */
 class EnterpriseCatalogueAbsenceRedProofTest {
 
@@ -30,8 +30,8 @@ class EnterpriseCatalogueAbsenceRedProofTest {
             .contains("EnterpriseCatalogueAbsenceProbe (DEC-0060/C11) against fixture: the community code, its migrations and its texts name neither [record, versioned_ref] as a type")
             .contains("  - TypeCheck.java: names the type record")
             .contains("  - TypeCheck.java: names the type versioned_ref")
-            .contains("  - V1__create_field.sql: names the type record")
-            .contains("  - V1__create_field.sql: names the type versioned_ref")
+            .contains("  - src/test/resources/trees/edition/bad/db/migration/V1__create_field.sql: names the type record")
+            .contains("  - src/test/resources/trees/edition/bad/db/migration/V1__create_field.sql: names the type versioned_ref")
             .contains("  - argument.properties: names the type record in kindValues")
             .contains("  - tool.properties: names the type record in kinds")
             .contains("  - value.properties: names the type versioned_ref in pinned")

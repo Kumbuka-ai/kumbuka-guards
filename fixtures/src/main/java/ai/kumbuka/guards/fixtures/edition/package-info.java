@@ -11,5 +11,7 @@
  * {@code src/test/resources/trees/edition}. {@code bad} plants a type check of
  * both enterprise types, a store that declares them, and texts that name
  * them; the keyword record, prose and the idiom "on record" stay unreported.
+ * The tree {@code migration} holds a migration that widens a type check of the
+ * store to both types, the departure the probe admits where it is declared.
  */
 package ai.kumbuka.guards.fixtures.edition;

@@ -11,6 +11,38 @@ What changed between the released versions of the kit, for a service that
 moves its pin. Every release is published to GitHub Packages from its tag
 (see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
 
+## 0.1.6 against 0.1.5
+
+`EnterpriseCatalogueAbsenceProbe` admits a declared departure for a migration,
+and the catalogue describes `TenancyConfigurationGuardProbe` as it checks.
+
+- `EnterpriseCatalogueAbsenceProbe` names a finding in a file of the migration
+  lines by its path relative to the module directory, with forward slashes,
+  and no longer by its file name; a finding in a main source or a text keeps
+  its file name. A finding in a migration may be declared as a departure with
+  its reason: the community store may widen a type check to `record` and
+  `versioned_ref`, since writing the elements of a checked value as rows and
+  reading them back as a tree is no logic of the enterprise part
+  (DEC-0060/C11). Such a departure looks like this:
+
+  ```yaml
+  exceptions:
+    - guard: EnterpriseCatalogueAbsenceProbe
+      target: src/main/resources/db/store/V11__records_structure.sql
+      reason: The community store carries the structure of a record; the community check refuses both types.
+  ```
+
+  A departure for a main source, a text, or a migration named by its file
+  name alone is reported as not admissible, and a finding there stays open;
+  a declared migration that names neither type is reported as stale. The
+  main sources and the texts are searched as before.
+- The row of `TenancyConfigurationGuardProbe` in `CATALOGUE.md` says what the
+  probe checks: every assignment of a key the main configuration carries is
+  nothing but `${<VARIABLE>}`, and a key the file does not assign is no
+  finding. The probe is unchanged.
+
+Canonical sources, copies, manifests and realms are unchanged.
+
 ## 0.1.5 against 0.1.4
 
 Three probes no longer report what a service does right.
