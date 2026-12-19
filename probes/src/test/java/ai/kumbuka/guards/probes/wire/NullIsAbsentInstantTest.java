@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * semantics of null (C7.4), so a member on {@code _at} whose value is an
  * instant after RFC 3339 in both answers is left out of the comparison. A
  * member on {@code _at} whose value is a text that is no instant is still
- * compared.
+ * compared, also where that text reads {@code <instant>}.
  */
 class NullIsAbsentInstantTest {
 
@@ -50,6 +50,20 @@ class NullIsAbsentInstantTest {
                 .hasMessageContaining("MCP create with [fields.body] sent as null: answered {something_at=write 2, "
                     + "fields={title=probe <unique>}} where the call that leaves it out answered {something_at=write 1, "
                     + "fields={title=probe <unique>}}");
+        }
+    }
+
+    @Test
+    void a_member_on_at_that_holds_an_instant_against_the_text_instant_is_still_compared() throws Exception {
+        try (NotesStub stub = new NotesStub(Set.of(NotesStub.Stamp.CHANGED_AT_INSTANT_OR_TEXT))) {
+            assertThatThrownBy(() -> new NullIsAbsentProbe().null_and_absence_answer_alike_on_both_surfaces(PROFILE,
+                stub.service(ProbeFixtures.load("fixtures/notes-assigned.yaml"))))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("MCP create with [fields.body] sent as null: answered {changed_at=<instant>, "
+                    + "fields={title=probe <unique>}} where the call that leaves it out answered "
+                    + "{changed_at=<instant 2026-12-19T08:00:00Z>, fields={title=probe <unique>}}")
+                .hasMessageContaining("MCP update with fields.title sent as null")
+                .hasMessageContaining("REST update with fields.title sent as null");
         }
     }
 }
