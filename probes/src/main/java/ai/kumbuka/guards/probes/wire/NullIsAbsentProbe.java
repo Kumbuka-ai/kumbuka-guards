@@ -55,8 +55,11 @@ import java.util.regex.Pattern;
  * names under {@code assigned}: what the service
  * assigns to each object it lays down, such as a number it hands out
  * ({@code fields.number}). A path there that names an argument of the create or
- * the update is refused, since leaving it out could hide a finding. A
- * required argument sent as {@code null} is {@code ARGUMENT_MISSING}.
+ * the update is refused, since leaving it out could hide a finding. In the
+ * comparison the unique value of each call stands for the unique value of the
+ * other, while a text that only reads {@code <unique>} is compared as it
+ * stands, and {@code null} compares apart from every text, {@code "null"}
+ * included. A required argument sent as {@code null} is {@code ARGUMENT_MISSING}.
  *
  * <p>Admits no declared departure: C7.4 holds for every service.
  */
@@ -256,12 +259,18 @@ public final class NullIsAbsentProbe {
     /**
      * The answer without what a write changes between two calls: the volatile
      * members at every depth, and the assigned members at their paths from the
-     * top level, {@code path} being the path of {@code value}; the unique value
-     * written as {@code <unique>}, and the value of a member on {@code _at}
-     * that is an instant after RFC 3339 as an {@link InstantMarker}, which no
-     * JSON value is equal to, so that two answers that both hold an instant
-     * there compare alike and an answer that holds anything else there -- any
-     * text, {@code <instant>} included -- or nothing, compares apart.
+     * top level, {@code path} being the path of {@code value}; the value of a
+     * member on {@code _at} that is an instant after RFC 3339 as an
+     * {@link InstantMarker}, which no JSON value is equal to, so that two
+     * answers that both hold an instant there compare alike and an answer that
+     * holds anything else there -- any text, {@code <instant>} included -- or
+     * nothing, compares apart. A text that holds {@code unique} becomes a
+     * {@link UniqueText}, equal to a text of the other answer that holds that
+     * answer's unique value at the same places and is otherwise the same, and
+     * to no text read from JSON, {@code <unique>} included; JSON {@code null}
+     * becomes {@link JsonNull#NULL}, equal to no text, {@code "null"} included.
+     * A text that would read like either of them, one that holds
+     * {@code <unique>} or is {@code <null>}, is shown in quotes.
      */
     @SuppressWarnings("unchecked")
     private static Object normalised(Object value, String unique, Set<String> assigned, String path) {
@@ -281,9 +290,48 @@ public final class NullIsAbsentProbe {
             return list.stream().map(element -> normalised(element, unique, assigned, path + "[]")).toList();
         }
         if (value instanceof String text) {
-            return text.replace(unique, "<unique>");
+            if (text.contains(unique)) {
+                return new UniqueText(List.of(text.split(Pattern.quote(unique), -1)));
+            }
+            return text.contains(UniqueText.SHOWN) || text.equals(JsonNull.NULL.toString()) ? new Quoted(text) : text;
         }
-        return value == null ? "null" : value;
+        return value == null ? JsonNull.NULL : value;
+    }
+
+    /**
+     * A text that holds the unique value of its call, as the pieces between
+     * its places: equal to every other such text of the same pieces whatever
+     * the unique value, equal to no text read from JSON, and shown with
+     * {@code <unique>} at those places.
+     */
+    private record UniqueText(List<String> pieces) {
+
+        private static final String SHOWN = "<unique>";
+
+        @Override
+        public String toString() {
+            return String.join(SHOWN, pieces);
+        }
+    }
+
+    /** JSON {@code null} in a normalised answer: equal to no text, shown as {@code <null>}. */
+    private enum JsonNull {
+
+        NULL;
+
+        @Override
+        public String toString() {
+            return "<null>";
+        }
+    }
+
+    /** A text that reads like a {@link UniqueText} or {@link JsonNull}, equal to the same text and shown in quotes. */
+    private record Quoted(String text) {
+
+        @Override
+        public String toString() {
+            return "\"" + text + "\"";
+        }
     }
 
     /**
