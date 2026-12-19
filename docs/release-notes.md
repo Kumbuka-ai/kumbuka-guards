@@ -34,8 +34,10 @@ and the catalogue describes `TenancyConfigurationGuardProbe` as it checks.
 
   A departure for a main source, a text, or a migration named by its file
   name alone is reported as not admissible, and a finding there stays open;
-  a declared migration that names neither type is reported as stale. The
-  main sources and the texts are searched as before.
+  a declared migration that names neither type is reported as stale. A
+  migration line that is the module directory itself (`module:.`) admits
+  declared departures too, each named by its path relative to the module
+  directory. The main sources and the texts are searched as before.
 - The row of `TenancyConfigurationGuardProbe` in `CATALOGUE.md` says what the
   probe checks: every assignment of a key the main configuration carries is
   nothing but `${<VARIABLE>}`, and a key the file does not assign is no
