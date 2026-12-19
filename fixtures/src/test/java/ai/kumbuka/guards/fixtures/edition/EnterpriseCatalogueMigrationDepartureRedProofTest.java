@@ -20,12 +20,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * enterprise types passes where the profile declares it with its reason, and is
  * red where it does not; a departure for a Java source, or one that names a
  * migration by its file name alone, is refused; a departure for a migration
- * that names neither type is reported as stale.
+ * that names neither type is reported as stale. A migration line that is the
+ * module directory itself ({@code module:.}) admits the same departure, named
+ * by the path relative to the module directory, and still none for a Java
+ * source.
  */
 class EnterpriseCatalogueMigrationDepartureRedProofTest {
 
     private static final String PROFILES = "ai/kumbuka/guards/fixtures/edition/";
     private static final String WIDENING = "src/test/resources/trees/edition/migration/db/migration/V2__widen_field_type.sql";
+    private static final String MODULE_LINE_WIDENING = "db/V2__widen_field_type.sql";
 
     @Test
     void a_declared_migration_that_widens_a_type_check_passes() {
@@ -72,5 +76,30 @@ class EnterpriseCatalogueMigrationDepartureRedProofTest {
             .contains("that the service no longer makes")
             .contains("  - src/test/resources/trees/edition/good/db/migration/V1__create_field.sql")
             .doesNotContain("admits no declared departure");
+    }
+
+    @Test
+    void a_declared_migration_under_a_line_that_is_the_module_directory_passes() {
+        ProbeOutcome outcome = ProbeRunner.run(EnterpriseCatalogueAbsenceProbe.class,
+            PROFILES + "module-line-declared.yaml");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.PASSED);
+        assertThat(outcome.testsRun()).isEqualTo(1);
+    }
+
+    @Test
+    void a_departure_for_a_java_source_under_a_line_that_is_the_module_directory_is_refused() {
+        ProbeOutcome outcome = ProbeRunner.run(EnterpriseCatalogueAbsenceProbe.class,
+            PROFILES + "module-line-source-declared.yaml");
+
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
+        String message = outcome.messages().getFirst();
+        assertThat(message)
+            .contains("  - TypeCheck.java: names the type record")
+            .contains("EnterpriseCatalogueAbsenceProbe admits no declared departure for these targets");
+        assertThat(message.substring(message.indexOf("admits no declared departure")))
+            .endsWith("remove these entries from the profile:\n  - TypeCheck.java")
+            .doesNotContain(MODULE_LINE_WIDENING);
     }
 }

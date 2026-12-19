@@ -1,0 +1,23 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The same line with a departure declared for a Java source, which the probe admits none of under any line: the probe must be red and refuse it.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.edition.bad
+settings:
+  SourceTree:
+    module: src/test/resources/trees/edition/module-line
+    mainJava: ../../../../../main/java
+    mainResources: .
+    migrationLines: module:.
+exceptions:
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: db/V2__widen_field_type.sql
+    reason: The community store carries the structure of a record; the community check of the application refuses both types.
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: TypeCheck.java
+    reason: The enterprise types move into the enterprise build with the next step.
