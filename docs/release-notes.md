@@ -16,7 +16,9 @@ moves its pin. Every release is published to GitHub Packages from its tag
 The canonical source `TenantRequestFilter` lets a technical failure of the
 tenant resolver reach the adapter, so a service answers it as an unexpected
 failure (C8.3) and, on MCP, as a tool error instead of an HTTP 500 of the
-transport.
+transport. Two probes no longer report what a service cannot or need not
+change, and the adoption guide says how a build that publishes without tests
+keeps the board out of it.
 
 - Where the resolver throws a `jakarta.ws.rs.WebApplicationException`
   (`NotAuthorizedException`, `ForbiddenException` and their kin), the request
@@ -47,8 +49,55 @@ mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
 
 The copy still catches `RuntimeException`, so the departure a service declares
 for `RefusalCatchProbe` on its `tenancy.TenantRequestFilter` stays; its reason
-may name the resolver's technical failure beside the failed unbind. The other
-canonical sources, probes, manifests and realms are unchanged.
+may name the resolver's technical failure beside the failed unbind.
+
+- `NullIsAbsentProbe` leaves out of its comparison, beside `created_at` and
+  `updated_at`, every member whose name ends in `_at` and whose value is an
+  instant after RFC 3339 in both answers: an object that carries a further
+  instant, such as `changed_at`, no longer answers apart between the two
+  calls the probe compares. A member on `_at` that holds anything else in
+  either answer, or stands in one answer alone, is compared as before. The
+  probe takes no list of names and no setting for it, and still admits no
+  declared departure (C7.4).
+- `MigrationCallbackWitnessProbe` admits a declared departure for an applied
+  migration that unbinds the tenant in its own text and runs DDL after it
+  (C18.1): an applied migration is never changed, so it stands as a departure
+  named by its file. The witness now records the statement and the
+  transaction of each DDL command, and a command that ran without the binding
+  is found at the one file of the migration lines whose text holds every
+  statement of its transaction -- comments and white space aside, a
+  placeholder of the migration tool standing for a value without white space,
+  quote, comma, parenthesis or semicolon -- named by its path relative to the
+  module directory, as for `EnterpriseCatalogueAbsenceProbe` in 0.1.6. Such a
+  departure looks like this:
+
+  ```yaml
+  exceptions:
+    - guard: MigrationCallbackWitnessProbe
+      target: src/main/resources/db/migration/V3__grants.sql
+      reason: Applied before the rule; it resets the tenant in its own text, and an applied migration is never changed.
+  ```
+
+  It admits only the commands that ran without the binding inside that
+  migration. A command without the binding in a migration not declared stays
+  a finding, and so does one whose transaction no single file holds (a Java
+  migration, a group of migrations in one transaction, a placeholder value
+  outside that form), found at `migrations`, whatever the profile declares. A
+  departure for any target that is no `.sql` file under a migration line is
+  reported as not admissible; a declared migration that shows no command
+  without the binding is reported as stale. At least one witnessed command
+  is still required.
+- `docs/adopting.md` says that a profile that publishes without running the
+  tests -- such as a library step
+  `mvn -B -ntp -Pdeclaration -Dmaven.main.skip=true -Dmaven.test.skip=true
+  -Dquarkus.build.skip=true deploy` after the green `mvn verify` of a release
+  -- overrides the execution `kumbuka-guards-board` with `<skip>true</skip>`,
+  since the board would find only the reports of the build before it and
+  fail the step with `--check`; every other build keeps the board with
+  `--check`. The board is unchanged.
+
+The other canonical sources, the other probes, the manifests and the realms
+are unchanged.
 
 ## 0.1.6 against 0.1.5
 

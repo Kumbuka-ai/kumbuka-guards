@@ -504,7 +504,11 @@ assigns to each object it lays down, as paths from the answer's top level:
 an identity it hands out, such as a number under `fields`, which differs
 between two otherwise equal creates. `NullIsAbsentProbe` leaves them out of
 its comparison, beside the address, the conflict token and the instants it
-always leaves out; without the key it compares as before. Only members the
+always leaves out; without the key it compares as before. The instants need no
+entry: `created_at`, `updated_at` and every other member whose name ends in
+`_at` and whose value is an RFC 3339 instant in both answers (`changed_at`,
+say) are left out by the probe itself, while a member on `_at` that holds
+anything else in either answer is compared. Only members the
 service assigns belong here: the probe refuses a path that names an argument
 of the create or the update, or a member that holds one, since leaving it out
 could hide a finding.
@@ -681,7 +685,43 @@ condition, or no Docker) stands under `skippedProbes` with the reason its
 report gives; a probe the profile does not bind is in neither list. With
 `--check` the tool fails the build after writing the entry where a bound probe
 is failing. A build that skips the integration tests skips the entry with
-them, as above. To write the entry of a red build, run `mvn verify
+them, as above.
+
+**A build that publishes without tests.** A profile of the service that
+deploys an artefact without running the tests -- a library step after the
+green `mvn verify` of a release, such as
+`mvn -B -ntp -Pdeclaration -Dmaven.main.skip=true -Dmaven.test.skip=true
+-Dquarkus.build.skip=true deploy` -- still reaches `post-integration-test`,
+and `-Dmaven.test.skip=true` does not set `skipITs`: the board runs, finds
+only the reports of the build before it, takes every bound probe for one that
+did not run, and with `--check` fails the step. Such a profile overrides the
+execution `kumbuka-guards-board` and skips it:
+
+```xml
+<profile>
+    <id>declaration</id>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>kumbuka-guards-board</id>
+                        <configuration>
+                            <skip>true</skip>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</profile>
+```
+
+Only a profile that runs no tests skips the board; every other build keeps it,
+with `--check`, so that the entry of a build that ran the probes is the
+verdict over them. To write the entry of a red build, run `mvn verify
 -Dmaven.test.failure.ignore=true`: the probes report and do not stop the
 build, and the entry, with `--check`, fails it after it is written. The
 module `adoption` writes its own entry in every build of the kit, and

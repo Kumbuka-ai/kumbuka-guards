@@ -4,14 +4,15 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 
-# The sound fixture service with a departure from MigrationCallbackWitnessProbe declared, which it does not admit.
+# The sound fixture service with a departure from MigrationCallbackWitnessProbe declared for a target that is no
+# file of a migration line, which it does not admit.
 profile: service
 service: fixture
 basePackage: ai.kumbuka.guards.fixtureservice
 exceptions:
   - guard: MigrationCallbackWitnessProbe
     target: planted departure
-    reason: "Planted: MigrationCallbackWitnessProbe admits no declared departure."
+    reason: "Planted: MigrationCallbackWitnessProbe admits a departure only for a file of a migration line."
 settings:
   Image:
     name: kumbuka-guards-fixture-service:probe

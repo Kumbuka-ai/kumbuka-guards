@@ -131,12 +131,37 @@ class MigrationCallbackWitnessDepartureTest {
                 + "GRANT null");
     }
 
+    @Test
+    void a_placeholder_of_the_migration_tool_stands_for_its_value() {
+        Map<String, String> migrations = Map.of(
+            V1, "CREATE TABLE notes.note (id uuid PRIMARY KEY);\n",
+            V2, "SELECT set_config('app.tenant_id', '', false);\n"
+                + "/* the runtime role */ GRANT SELECT ON ${schema}.note TO \"${runtime}\";\n");
+        Witnessed grant = command("GRANT", null, "", "/* the runtime role */ GRANT SELECT ON notes.note TO "
+            + "\"kumbuka_notes\"", 702);
+        Witnessed spaced = command("GRANT", null, "", "GRANT SELECT ON notes.note TO \"kumbuka notes\"", 705);
+
+        Findings admitted = judged(migrations, List.of(V1_BOUND, grant), V2);
+        Findings apart = judged(migrations, List.of(V1_BOUND, spaced), V2);
+
+        assertThatCode(() -> MigrationCallbackWitnessProbe.verdict(admitted, LINES)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> MigrationCallbackWitnessProbe.verdict(apart, LINES))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("  - migrations: 1 DDL commands of the migrations ran with app.tenant_id = '' "
+                + "where the tenant " + TENANT + " is bound in a transaction whose statements no single file of the "
+                + "migration lines holds, among them GRANT null");
+    }
+
     private static Findings judged(List<Witnessed> commands, String... declared) {
+        return judged(MIGRATIONS, commands, declared);
+    }
+
+    private static Findings judged(Map<String, String> migrations, List<Witnessed> commands, String... declared) {
         GuardProfile profile = new GuardProfile(ProfileKind.SERVICE, "notes", "ai.kumbuka.notes",
             Arrays.stream(declared).map(target -> new DeclaredException("MigrationCallbackWitnessProbe", target,
                 "applied before the rule; an applied migration is never changed")).toList(), Map.of());
         Findings findings = Findings.of(profile, MigrationCallbackWitnessProbe.class, "C18.1");
-        MigrationCallbackWitnessProbe.judge(findings, commands, BINDING, MIGRATIONS);
+        MigrationCallbackWitnessProbe.judge(findings, commands, BINDING, migrations);
         return findings;
     }
 

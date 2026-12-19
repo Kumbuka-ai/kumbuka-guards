@@ -23,12 +23,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * JSON {@code null} on an argument means the argument was not sent, on every
@@ -43,8 +47,12 @@ import java.util.Set;
  * {@code fields} or, where the body is flat, at its top level, and
  * {@code fields} itself as {@code null} against an empty body. What a write changes between two
  * otherwise equal calls -- the address, the conflict token, the instants and
- * the unique value of the fixture -- is taken out before the comparison, and
- * so is every member the fixture names under {@code assigned}: what the service
+ * the unique value of the fixture -- is taken out before the comparison: the
+ * instants are {@code created_at}, {@code updated_at} and every other member
+ * whose name ends in {@code _at} and whose value is an instant after RFC 3339
+ * in both answers, while a member on {@code _at} that holds anything else in
+ * either answer is compared as it stands. So is every member the fixture
+ * names under {@code assigned}: what the service
  * assigns to each object it lays down, such as a number it hands out
  * ({@code fields.number}). A path there that names an argument of the create or
  * the update is refused, since leaving it out could hide a finding. A
@@ -57,6 +65,10 @@ import java.util.Set;
 public final class NullIsAbsentProbe {
 
     private static final Set<String> VOLATILE = Set.of("address", "conflict_token", "created_at", "updated_at");
+    private static final String INSTANT_SUFFIX = "_at";
+    private static final String INSTANT_STANDS_FOR = "<instant>";
+    private static final Pattern RFC_3339 = Pattern.compile(
+        "\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?([Zz]|[+-]\\d{2}:\\d{2})");
 
     @Test
     void null_and_absence_answer_alike_on_both_surfaces(GuardProfile profile, ServiceUnderTest service) {
@@ -246,7 +258,10 @@ public final class NullIsAbsentProbe {
      * The answer without what a write changes between two calls: the volatile
      * members at every depth, and the assigned members at their paths from the
      * top level, {@code path} being the path of {@code value}; the unique value
-     * written as {@code <unique>}.
+     * written as {@code <unique>}, and the value of a member on {@code _at}
+     * that is an instant after RFC 3339 as {@code <instant>}, so that two
+     * answers that both hold an instant there compare alike and an answer that
+     * holds anything else there, or nothing, compares apart.
      */
     @SuppressWarnings("unchecked")
     private static Object normalised(Object value, String unique, Set<String> assigned, String path) {
@@ -254,9 +269,11 @@ public final class NullIsAbsentProbe {
             Map<String, Object> copy = new LinkedHashMap<>();
             ((Map<String, Object>) map).forEach((key, member) -> {
                 String at = path.isEmpty() ? key : path + "." + key;
-                if (!VOLATILE.contains(key) && !assigned.contains(at)) {
-                    copy.put(key, normalised(member, unique, assigned, at));
+                if (VOLATILE.contains(key) || assigned.contains(at)) {
+                    return;
                 }
+                copy.put(key, key.endsWith(INSTANT_SUFFIX) && isInstant(member) ? INSTANT_STANDS_FOR
+                    : normalised(member, unique, assigned, at));
             });
             return copy;
         }
@@ -267,6 +284,19 @@ public final class NullIsAbsentProbe {
             return text.replace(unique, "<unique>");
         }
         return value == null ? "null" : value;
+    }
+
+    /** Whether {@code value} is a text that is a date-time after RFC 3339 (section 5.6). */
+    static boolean isInstant(Object value) {
+        if (!(value instanceof String text) || !RFC_3339.matcher(text).matches()) {
+            return false;
+        }
+        try {
+            OffsetDateTime.parse(text.toUpperCase(Locale.ROOT));
+            return true;
+        } catch (DateTimeParseException notAnInstant) {
+            return false;
+        }
     }
 
     /** The members of a REST body that name the object's fields: those under fields, or the body itself where it is flat. */
