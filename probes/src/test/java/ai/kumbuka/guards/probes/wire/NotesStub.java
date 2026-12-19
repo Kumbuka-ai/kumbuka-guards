@@ -59,7 +59,17 @@ final class NotesStub implements AutoCloseable {
         CREATE_FIELDS_OPEN,
 
         /** Drops an undeclared argument of the listing silently, at the top level and in the query. */
-        LIST_OPEN
+        LIST_OPEN,
+
+        /** Answers a note without a body with {@code fields.body} as JSON {@code null}. */
+        NULL_BODY_SHOWN,
+
+        /**
+         * Stores the title of a create that sends {@code fields.body} as null as the text
+         * {@code probe <unique>}, so that its answer spells out the text {@code <unique>} where the
+         * create that leaves the body out answers its own unique value.
+         */
+        TITLE_UNIQUE_SPELLED
     }
 
     /** A member on {@code _at} the stub answers at the top level of every note, its value differing per write. */
@@ -236,8 +246,8 @@ final class NotesStub implements AutoCloseable {
                 }
             }
         }
-        boolean bodyNullKept = defects.contains(Defect.NULL_BODY_KEPT) && arguments.get("fields") instanceof Map<?, ?> f
-            && f.containsKey("body") && f.get("body") == null;
+        boolean bodyNull = arguments.get("fields") instanceof Map<?, ?> f && f.containsKey("body") && f.get("body") == null;
+        boolean bodyNullKept = defects.contains(Defect.NULL_BODY_KEPT) && bodyNull;
         absentNulls(arguments);
         if (tool.equals("list_notes") && defects.contains(Defect.LIST_OPEN)) {
             arguments.keySet().retainAll(top);
@@ -258,7 +268,7 @@ final class NotesStub implements AutoCloseable {
                     return refusal(422, "PREDICATE_UNKNOWN", Map.of("offenders", List.of("fields")));
                 }
             }
-            return new Outcome(200, Map.of("items", notes.values().stream().map(NotesStub::shown).toList()));
+            return new Outcome(200, Map.of("items", notes.values().stream().map(this::shown).toList()));
         }
         if (fields.keySet().stream().anyMatch(name -> !NOTE_FIELDS.contains(name))) {
             if (tool.equals("create_note") && defects.contains(Defect.CREATE_FIELDS_OPEN)) {
@@ -269,6 +279,9 @@ final class NotesStub implements AutoCloseable {
         }
         if (bodyNullKept) {
             fields.put("body", "null");
+        }
+        if (bodyNull && tool.equals("create_note") && defects.contains(Defect.TITLE_UNIQUE_SPELLED)) {
+            fields.put("title", "probe <unique>");
         }
         switch (tool) {
             case "create_note" -> {
@@ -351,11 +364,11 @@ final class NotesStub implements AutoCloseable {
         }
     }
 
-    private static Map<String, Object> shown(Map<String, Object> note) {
+    private Map<String, Object> shown(Map<String, Object> note) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("number", note.get("number"));
         fields.put("title", note.get("title"));
-        if (note.containsKey("body")) {
+        if (note.containsKey("body") || defects.contains(Defect.NULL_BODY_SHOWN)) {
             fields.put("body", note.get("body"));
         }
         Map<String, Object> shown = new LinkedHashMap<>();
