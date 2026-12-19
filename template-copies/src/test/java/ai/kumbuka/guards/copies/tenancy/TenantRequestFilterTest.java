@@ -249,6 +249,36 @@ class TenantRequestFilterTest {
     }
 
     /**
+     * The resolver fails technically in the request filter and answers a
+     * tenant when it is asked again. The filter binds nothing, and the next
+     * access to the tenant asks the resolver again and runs under the tenant
+     * it answers: no failure of the filter is kept for a later access.
+     */
+    @Test
+    void after_a_technical_failure_in_the_filter_the_next_access_runs_under_the_tenant_the_resolver_answers() {
+        UUID recovered = UUID.fromString("00000000-0000-0000-0000-0000000000dd");
+        AtomicInteger asked = new AtomicInteger();
+        TenantResolver failingOnce = () -> {
+            if (asked.incrementAndGet() == 1) {
+                throw new IllegalStateException("database stopped");
+            }
+            return recovered;
+        };
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = failingOnce;
+        TenantRequestFilter filter = filter(context, failingOnce);
+        Map<String, Object> properties = new HashMap<>();
+
+        assertThatCode(() -> filter.filter(request(properties))).doesNotThrowAnyException();
+        assertThat(asked).as("the filter asked the resolver once, and it failed").hasValue(1);
+        assertThat(properties).as("no binding in the filter, so no handle is stored").isEmpty();
+        assertThat(context.current())
+            .as("the next access asks the resolver again and answers the tenant it now returns")
+            .isEqualTo(UUID.fromString("00000000-0000-0000-0000-0000000000dd"));
+        assertThat(asked).hasValue(2);
+    }
+
+    /**
      * A resolver that refuses the request with a {@link WebApplicationException}
      * refuses it at the HTTP boundary: the request filter throws the same
      * exception, unchanged, and binds nothing.

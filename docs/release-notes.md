@@ -25,18 +25,20 @@ keeps the board out of it.
   filter throws it unchanged, as before: the request is refused at the HTTP
   boundary.
 - Where the resolver throws any other `RuntimeException`, the request filter
-  binds nothing, stores no handle and lets the request run on. The first
-  access to the tenant (`TenantContext.current()`) asks the resolver again and
-  fails with its failure on the adapter's path. Without a binding there is no
-  stand-in tenant, so every access to the tenant fails; a call that reads no
-  tenant runs through. An `Error` is not caught.
+  binds nothing, stores no handle and lets the request run on; an `Error` is
+  not caught. Without a binding there is no stand-in tenant: the next access
+  to the tenant (`TenantContext.current()`) asks the resolver again. Where the
+  resolver fails again, that failure reaches the adapter and is answered after
+  C8.3, as `UNEXPECTED_FAILURE` with its reference and the verb, on MCP as a
+  tool error; where it answers a tenant, the call runs under that tenant. A
+  call that reads no tenant runs through.
 - On the success path nothing changes: the filter resolves and binds once per
   request, and the response filter clears the thread.
 
 A resolver that wants to refuse a request must throw a
-`WebApplicationException`; any other exception it throws is taken for a
-technical failure and answered as unexpected on the first access to the
-tenant.
+`WebApplicationException`; any other `RuntimeException` it throws is taken
+for a technical failure, the resolver is asked again at the next access to
+the tenant, and a failure there is answered as unexpected.
 
 A service takes the new copy in with `TemplateSync`, since
 `TemplateDriftProbe` holds its copy of `tenancy/TenantRequestFilter.java` to
