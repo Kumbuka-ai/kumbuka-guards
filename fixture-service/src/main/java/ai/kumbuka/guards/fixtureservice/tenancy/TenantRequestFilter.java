@@ -35,12 +35,13 @@ import java.util.UUID;
  * means to refuse a request throws one. Any other {@link RuntimeException} is
  * a technical failure, such as the tenant directory's database being out of
  * reach: the filter binds nothing, stores no handle and lets the request run
- * on. It stays fail closed, since without a binding there is no stand-in
- * tenant: the first access to the tenant, {@link TenantContext#current()},
- * asks the resolver again and fails there, on the adapter's path, where the
- * adapter answers it as an unexpected failure (C8.3) instead of the transport
- * failing. A call that needs no tenant runs through. An {@link Error} is not
- * caught.
+ * on. An {@link Error} is not caught. Without a binding there is no stand-in
+ * tenant: the next access to the tenant, {@link TenantContext#current()},
+ * asks the resolver again. Where the resolver fails again, that failure
+ * reaches the adapter, which answers it as an unexpected failure (C8.3),
+ * {@code UNEXPECTED_FAILURE} with its reference and the verb, on MCP as a tool
+ * error, instead of the transport failing; where it answers a tenant, the call
+ * runs under that tenant. A call that needs no tenant runs through.
  *
  * <p>Runs after authentication ({@code AUTHENTICATION + 100}) so the security
  * identity is established before the tenant is resolved against it.
@@ -71,9 +72,9 @@ public class TenantRequestFilter implements ContainerRequestFilter, ContainerRes
             if (failure instanceof WebApplicationException) {
                 throw failure;
             }
-            // A technical failure binds nothing. The first access to the
-            // tenant asks the resolver again and fails on the adapter's path,
-            // which answers it as an unexpected failure with its reference.
+            // A technical failure binds nothing. The next access to the
+            // tenant asks the resolver again; a failure there reaches the
+            // adapter's path, which answers it as an unexpected failure.
             return;
         }
         AutoCloseable handle = context.bind(tenant);

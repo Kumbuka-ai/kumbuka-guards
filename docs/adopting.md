@@ -276,13 +276,14 @@ refused rather than repaired, and none leaves a tenant behind:
   request that is not entitled to a tenant or cannot be assigned one throws
   such an exception. Where it throws any other `RuntimeException`, a
   technical failure such as the tenant directory's database out of reach, the
-  filter binds nothing and lets the request run on; the first access to the
-  tenant, `current()`, asks the resolver again and fails there, on the
-  adapter's path, which answers it as `UNEXPECTED_FAILURE` with its reference
-  (C8.3) and on MCP as a tool error rather than a transport failure. Without a
-  binding there is no stand-in tenant and no default, so every access to the
-  tenant fails; a call that reads no tenant, such as `initialize` or
-  `tools/list` on MCP, runs through. An `Error` is not caught.
+  filter binds nothing and lets the request run on; an `Error` is not caught.
+  Without a binding there is no stand-in tenant and no default: the next
+  access to the tenant, `current()`, asks the resolver again. Where the
+  resolver fails again, that failure reaches the adapter, which answers it as
+  `UNEXPECTED_FAILURE` with its reference and the verb (C8.3), on MCP as a
+  tool error rather than a transport failure; where it answers a tenant, the
+  call runs under that tenant. A call that reads no tenant, such as
+  `initialize` or `tools/list` on MCP, runs through.
 - *A second tenant in one transaction.* `TenantDatabaseBinding` sets
   `app.tenant_id` once per transaction. A second call with the same tenant is
   a no-op; a second call with a different tenant is logged

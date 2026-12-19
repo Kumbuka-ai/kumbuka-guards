@@ -661,9 +661,11 @@ module directory, where the community store widens a type check to the
 enterprise types, and keeps the main sources and the texts closed. The patch
 release 0.1.7 has the canonical source `TenantRequestFilter` throw a
 `WebApplicationException` of the resolver unchanged and, on any other
-failure of the resolver, bind nothing and let the request run on, so the
-failure surfaces at the first access to the tenant on the adapter's path as
-an unexpected failure (C8.3); a resolver that refuses a request throws a
+`RuntimeException` of the resolver, bind nothing and let the request run on;
+an `Error` is not caught. The next access to the tenant asks the resolver
+again: a failure there reaches the adapter's path and is answered as an
+unexpected failure (C8.3), a tenant it answers is the one the call runs
+under; a resolver that refuses a request throws a
 `WebApplicationException`, and a service takes the copy in with
 `TemplateSync`. It has `NullIsAbsentProbe` leave out of its comparison every
 member on `_at` whose value is an RFC 3339 instant in both answers, and lets
