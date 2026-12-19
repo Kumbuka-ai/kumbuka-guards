@@ -1,0 +1,17 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# A departure declared for a migration that names neither type: the probe must be red and report it as stale.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.edition.good
+settings:
+  SourceTree:
+    mainResources: src/test/resources/trees/edition/good
+exceptions:
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: src/test/resources/trees/edition/good/db/migration/V1__create_field.sql
+    reason: Declared once for a widening the migration no longer makes.
