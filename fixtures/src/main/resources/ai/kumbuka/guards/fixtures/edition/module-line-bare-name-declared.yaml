@@ -1,0 +1,20 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# A migration line that is the module directory itself, and a migration in a directory under it declared by its bare file name, which is not its path relative to the module directory: the probe must be red, the finding stays open and the declaration is reported as stale.
+profile: service
+service: fixture
+basePackage: ai.kumbuka.guards.fixtures.edition.good
+settings:
+  SourceTree:
+    module: src/test/resources/trees/edition/module-line
+    mainJava: ../../../../../main/java
+    mainResources: .
+    migrationLines: module:.
+exceptions:
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: V2__widen_field_type.sql
+    reason: The community store carries the structure of a record; the community check of the application refuses both types.

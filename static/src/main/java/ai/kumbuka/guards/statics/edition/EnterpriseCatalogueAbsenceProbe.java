@@ -72,11 +72,15 @@ import java.util.stream.Stream;
  * of a source or a text is its file name, which never has that form, so the two
  * cannot be mistaken for each other even where the file names are alike, and
  * two lines that both hold a {@code V1__} are told apart by their directory. A
- * departure for any other target -- a main source, a text, or a migration named
- * by its file name alone -- is reported as not admissible, and a finding there
- * stays open whatever the profile declares: in the code and the texts C11 holds
- * for every community build alike. A declared migration that names neither
- * type is reported as stale.
+ * departure is admissible where its target ends in {@code .sql} and lies under a
+ * migration line. A bare file name is that target only for a migration directly
+ * in the module directory under the line {@code module:.}; for a migration in a
+ * directory under that line it meets no finding and is reported as stale, and
+ * under any other line it lies under none and is reported as not admissible. A
+ * departure for any other target -- a main source or a text -- is reported as
+ * not admissible, and a finding there stays open whatever the profile declares:
+ * in the code and the texts C11 holds for every community build alike. A
+ * declared migration that names neither type is reported as stale.
  */
 @ExtendWith(GuardProfileExtension.class)
 public final class EnterpriseCatalogueAbsenceProbe {

@@ -18,12 +18,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The red proof of the departure {@link EnterpriseCatalogueAbsenceProbe} admits
  * for a migration: a migration that widens a type check of the store to the
  * enterprise types passes where the profile declares it with its reason, and is
- * red where it does not; a departure for a Java source, or one that names a
- * migration by its file name alone, is refused; a departure for a migration
- * that names neither type is reported as stale. A migration line that is the
- * module directory itself ({@code module:.}) admits the same departure, named
- * by the path relative to the module directory, and still none for a Java
- * source.
+ * red where it does not; a departure for a Java source is refused, and so is
+ * one that names a migration by its bare file name under a line that is not the
+ * module directory, since that name lies under no line; a departure for a
+ * migration that names neither type is reported as stale. A migration line that
+ * is the module directory itself ({@code module:.}) admits the same departure,
+ * named by the path relative to the module directory, and still none for a Java
+ * source; under it the bare file name of a migration directly in the module
+ * directory is that path and passes, while the bare file name of a migration in
+ * a directory meets no finding, which stays open, and is reported as stale.
  */
 class EnterpriseCatalogueMigrationDepartureRedProofTest {
 
@@ -101,5 +104,29 @@ class EnterpriseCatalogueMigrationDepartureRedProofTest {
         assertThat(message.substring(message.indexOf("admits no declared departure")))
             .endsWith("remove these entries from the profile:\n  - TypeCheck.java")
             .doesNotContain(MODULE_LINE_WIDENING);
+    }
+
+    @Test
+    void a_migration_directly_in_the_module_directory_declared_by_its_bare_file_name_passes_under_that_line() {
+        ProbeOutcome outcome = ProbeRunner.run(EnterpriseCatalogueAbsenceProbe.class,
+            PROFILES + "module-root-declared.yaml");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.PASSED);
+        assertThat(outcome.testsRun()).isEqualTo(1);
+    }
+
+    @Test
+    void a_migration_in_a_directory_declared_by_its_bare_file_name_stays_open_and_the_declaration_is_stale() {
+        ProbeOutcome outcome = ProbeRunner.run(EnterpriseCatalogueAbsenceProbe.class,
+            PROFILES + "module-line-bare-name-declared.yaml");
+
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
+        assertThat(outcome.messages()).singleElement().asString()
+            .contains("  - db/V2__widen_field_type.sql: names the type record")
+            .contains("  - db/V2__widen_field_type.sql: names the type versioned_ref")
+            .endsWith("that the service no longer makes; remove these entries, so that the list names only what "
+                + "departs:\n  - V2__widen_field_type.sql")
+            .doesNotContain("admits no declared departure");
     }
 }
