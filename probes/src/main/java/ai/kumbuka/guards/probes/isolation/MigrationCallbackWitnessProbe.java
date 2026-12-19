@@ -68,15 +68,35 @@ public final class MigrationCallbackWitnessProbe {
                     findings.add("migrations", "no DDL command of a migration was witnessed, run by " + installers
                         + ", so the binding is not measured");
                 }
-                Map<String, List<ServiceDatabase.Witnessed>> byBinding = new TreeMap<>(commands.stream()
-                    .filter(command -> !KitRealm.TENANT_A.equals(command.binding()))
-                    .collect(Collectors.groupingBy(command -> String.valueOf(command.binding()))));
-                byBinding.forEach((binding, unbound) -> findings.add("migrations", unbound.size() + " DDL commands "
-                    + "of the migrations ran with " + database.settings().binding() + " = '" + binding + "' where "
-                    + "the tenant " + KitRealm.TENANT_A + " is bound, among them " + unbound.get(0).commandTag() + " "
-                    + unbound.get(0).objectIdentity()));
+                judge(findings, commands, database.settings().binding(), Map.of());
             }
         }
+        verdict(findings, List.of());
+    }
+
+    /**
+     * Records every command of {@code commands}, the DDL the migrator ran
+     * inside the migrations, that saw another value of {@code binding} than
+     * the tenant the service is bound to; {@code migrations} holds the text of
+     * every file of the migration lines by its target.
+     */
+    static void judge(Findings findings, List<ServiceDatabase.Witnessed> commands, String binding,
+                      Map<String, String> migrations) {
+        Map<String, List<ServiceDatabase.Witnessed>> byBinding = new TreeMap<>(commands.stream()
+            .filter(command -> !KitRealm.TENANT_A.equals(command.binding()))
+            .collect(Collectors.groupingBy(command -> String.valueOf(command.binding()))));
+        byBinding.forEach((value, unbound) -> findings.add("migrations", unbound.size() + " DDL commands "
+            + "of the migrations ran with " + binding + " = '" + value + "' where "
+            + "the tenant " + KitRealm.TENANT_A + " is bound, among them " + unbound.get(0).commandTag() + " "
+            + unbound.get(0).objectIdentity()));
+    }
+
+    /**
+     * The verdict over {@code findings}; {@code lines} are the migration lines
+     * of the module, each relative to the module directory and ended by a
+     * slash, or empty for the module directory itself.
+     */
+    static void verdict(Findings findings, List<String> lines) {
         findings.assertNoneAdmittingNoDeparture("every migration runs with the tenant bound",
             "Register TenantMigrationCallback in quarkus.flyway.callbacks and bind the tenant transaction-local on "
                 + "BEFORE_EACH_MIGRATE (C18.1, C19.4).");

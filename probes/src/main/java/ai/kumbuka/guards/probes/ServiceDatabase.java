@@ -579,14 +579,15 @@ public final class ServiceDatabase {
         "CREATE TABLE IF NOT EXISTS kumbuka_probe.ungranted AS SELECT 1 AS n",
         "REVOKE ALL ON kumbuka_probe.ungranted FROM PUBLIC",
         "CREATE TABLE IF NOT EXISTS kumbuka_probe.witness (command_tag text, object_identity text, role text, "
-            + "binding text, at timestamptz NOT NULL DEFAULT clock_timestamp())",
+            + "binding text, statement text, xact bigint, at timestamptz NOT NULL DEFAULT clock_timestamp())",
         "CREATE OR REPLACE FUNCTION kumbuka_probe.install_witness(p_binding text) RETURNS void LANGUAGE plpgsql "
             + "AS $body$ BEGIN "
             + "EXECUTE format($create$CREATE OR REPLACE FUNCTION kumbuka_probe.witness_ddl() RETURNS event_trigger "
             + "LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $fn$ DECLARE r record; BEGIN "
             + "FOR r IN SELECT * FROM pg_event_trigger_ddl_commands() LOOP BEGIN "
-            + "INSERT INTO kumbuka_probe.witness (command_tag, object_identity, role, binding) VALUES "
-            + "(r.command_tag, r.object_identity, session_user, current_setting(%L, true)); "
+            + "INSERT INTO kumbuka_probe.witness (command_tag, object_identity, role, binding, statement, xact) VALUES "
+            + "(r.command_tag, r.object_identity, session_user, current_setting(%L, true), current_query(), "
+            + "txid_current()); "
             + "EXCEPTION WHEN OTHERS THEN NULL; END; END LOOP; END $fn$$create$, p_binding); "
             + "IF NOT EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname = 'kumbuka_probe_witness') THEN "
             + "CREATE EVENT TRIGGER kumbuka_probe_witness ON ddl_command_end "
@@ -696,8 +697,9 @@ public final class ServiceDatabase {
 
     /**
      * Installs the witness of the migrations: an event trigger that records,
-     * for every DDL command any role runs, the command, its object, the role
-     * and the value of the binding variable at that moment.
+     * for every DDL command any role runs, the command, its object, the role,
+     * the value of the binding variable at that moment, the statement as the
+     * client sent it and the transaction it ran in.
      */
     public void installWitness(Connection connection) throws SQLException {
         installHelpers(connection);
@@ -707,19 +709,24 @@ public final class ServiceDatabase {
         }
     }
 
-    /** One DDL command the witness recorded. */
-    public record Witnessed(String commandTag, String objectIdentity, String role, String binding) {
+    /**
+     * One DDL command the witness recorded: the statement is the text the
+     * client sent ({@code current_query()}), the transaction its identifier.
+     */
+    public record Witnessed(String commandTag, String objectIdentity, String role, String binding, String statement,
+                            long transaction) {
     }
 
     /** What the witness recorded, in order. */
     public static List<Witnessed> witnessed(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT command_tag, object_identity, role, binding FROM kumbuka_probe.witness ORDER BY at")) {
+                "SELECT command_tag, object_identity, role, binding, statement, xact FROM kumbuka_probe.witness "
+                    + "ORDER BY at")) {
             List<Witnessed> witnessed = new ArrayList<>();
             try (ResultSet rows = statement.executeQuery()) {
                 while (rows.next()) {
                     witnessed.add(new Witnessed(rows.getString(1), rows.getString(2), rows.getString(3),
-                        rows.getString(4)));
+                        rows.getString(4), rows.getString(5), rows.getLong(6)));
                 }
             }
             return witnessed;
