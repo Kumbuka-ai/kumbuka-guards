@@ -11,6 +11,45 @@ What changed between the released versions of the kit, for a service that
 moves its pin. Every release is published to GitHub Packages from its tag
 (see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
 
+## 0.1.7 against 0.1.6
+
+The canonical source `TenantRequestFilter` lets a technical failure of the
+tenant resolver reach the adapter, so a service answers it as an unexpected
+failure (C8.3) and, on MCP, as a tool error instead of an HTTP 500 of the
+transport.
+
+- Where the resolver throws a `jakarta.ws.rs.WebApplicationException`
+  (`NotAuthorizedException`, `ForbiddenException` and their kin), the request
+  filter throws it unchanged, as before: the request is refused at the HTTP
+  boundary.
+- Where the resolver throws any other `RuntimeException`, the request filter
+  binds nothing, stores no handle and lets the request run on. The first
+  access to the tenant (`TenantContext.current()`) asks the resolver again and
+  fails with its failure on the adapter's path. Without a binding there is no
+  stand-in tenant, so every access to the tenant fails; a call that reads no
+  tenant runs through. An `Error` is not caught.
+- On the success path nothing changes: the filter resolves and binds once per
+  request, and the response filter clears the thread.
+
+A resolver that wants to refuse a request must throw a
+`WebApplicationException`; any other exception it throws is taken for a
+technical failure and answered as unexpected on the first access to the
+tenant.
+
+A service takes the new copy in with `TemplateSync`, since
+`TemplateDriftProbe` holds its copy of `tenancy/TenantRequestFilter.java` to
+the source:
+
+```
+mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+    -Dexec.mainClass=ai.kumbuka.guards.templates.TemplateSync -Dexec.classpathScope=test
+```
+
+The copy still catches `RuntimeException`, so the departure a service declares
+for `RefusalCatchProbe` on its `tenancy.TenantRequestFilter` stays; its reason
+may name the resolver's technical failure beside the failed unbind. The other
+canonical sources, probes, manifests and realms are unchanged.
+
 ## 0.1.6 against 0.1.5
 
 `EnterpriseCatalogueAbsenceProbe` admits a declared departure for a migration,
