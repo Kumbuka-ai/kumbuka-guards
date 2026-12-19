@@ -16,6 +16,7 @@ import ai.kumbuka.guards.statics.texts.MessageBundleProbe;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
@@ -58,8 +59,24 @@ import java.util.stream.Stream;
  * plural is a verb. The names are DEC-0060's, held here.
  *
  * <p>The probe reads the bundle directory of {@code settings.MessageBundleProbe.messages}.
- * DEC-0060/C11 holds for every community build, so this probe admits no
- * declared departure.
+ *
+ * <p>A departure may be declared for a file of the migration lines, and for
+ * nothing else. The community store may carry the structure of a value of an
+ * enterprise type: writing the elements of a checked value as rows and reading
+ * them back as a tree is no logic of the enterprise part, whatever type the
+ * value has (DEC-0060/C11), so a migration that widens a type check of the
+ * store to both types, as the realization of records asks of the community
+ * store (REA-0027, S1), is declared with its reason. The target of a migration
+ * is its path relative to the module directory, with forward slashes
+ * ({@code src/main/resources/db/store/V11__records_structure.sql}); the target
+ * of a source or a text is its file name, which never has that form, so the two
+ * cannot be mistaken for each other even where the file names are alike, and
+ * two lines that both hold a {@code V1__} are told apart by their directory. A
+ * departure for any other target -- a main source, a text, or a migration named
+ * by its file name alone -- is reported as not admissible, and a finding there
+ * stays open whatever the profile declares: in the code and the texts C11 holds
+ * for every community build alike. A declared migration that names neither
+ * type is reported as stale.
  */
 @ExtendWith(GuardProfileExtension.class)
 public final class EnterpriseCatalogueAbsenceProbe {
@@ -95,16 +112,37 @@ public final class EnterpriseCatalogueAbsenceProbe {
         for (Path file : sources) {
             javaOffences(file.getFileName().toString(), SourceTree.code(file)).forEach(o -> add(findings, o));
         }
+        Path module = tree.module();
         for (Path file : migrations) {
-            named(file.getFileName().toString(), SQL_LITERAL.matcher(SourceTree.text(file))).forEach(o -> add(findings, o));
+            named(target(module, file), SQL_LITERAL.matcher(SourceTree.text(file))).forEach(o -> add(findings, o));
         }
         for (Path file : texts) {
             textOffences(file.getFileName().toString(), SourceTree.text(file)).forEach(o -> add(findings, o));
         }
-        findings.assertNoneAdmittingNoDeparture("the community code, its migrations and its texts name neither "
+        List<String> lines = tree.migrationLines().stream().map(line -> target(module, line) + "/").toList();
+        findings.assertNone("the community code, its migrations and its texts name neither "
                 + ENTERPRISE_TYPES + " as a type",
             "Take the logic of the enterprise types out of the community code; an enterprise build carries them by "
-                + "replacing the type check (DEC-0060/C11).");
+                + "replacing the type check (DEC-0060/C11).",
+            target -> isMigration(lines, target),
+            "in the main sources and the texts DEC-0060/C11 holds for every community build alike; only a file of "
+                + "the migration lines, named by its path relative to the module directory, may widen a type check "
+                + "of the store");
+    }
+
+    /**
+     * Whether {@code target} names a migration: a path under one of the
+     * migration {@code lines} (each given relative to the module directory and
+     * ended by a slash) that ends in {@code .sql}.
+     */
+    static boolean isMigration(List<String> lines, String target) {
+        return target.endsWith(".sql") && lines.stream().anyMatch(target::startsWith);
+    }
+
+    /** The target of a migration: its path relative to the module directory, with forward slashes. */
+    static String target(Path module, Path file) {
+        return module.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize()).toString()
+            .replace(File.separatorChar, '/');
     }
 
     private static void add(Findings findings, String offence) {
