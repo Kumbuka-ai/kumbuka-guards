@@ -299,9 +299,12 @@ exceptions:
     reason: The community store carries the structure of a record; the community check refuses both types.
 ```
 
-A departure for a main source, a text, or a migration named by its file name
-alone is reported as not admissible; one whose migration names neither type,
-as stale.
+A departure is admissible where its target ends in `.sql` and lies under a
+migration line. A bare file name is that target only for a migration directly
+in the module directory under the line `module:.`; otherwise it meets no
+finding and is reported as stale, or lies under no line and is reported as not
+admissible. A departure for a main source or a text is reported as not
+admissible; one whose migration names neither type, as stale.
 
 ### Canonical sources
 

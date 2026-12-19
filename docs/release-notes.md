@@ -32,12 +32,17 @@ and the catalogue describes `TenancyConfigurationGuardProbe` as it checks.
       reason: The community store carries the structure of a record; the community check refuses both types.
   ```
 
-  A departure for a main source, a text, or a migration named by its file
-  name alone is reported as not admissible, and a finding there stays open;
-  a declared migration that names neither type is reported as stale. A
-  migration line that is the module directory itself (`module:.`) admits
-  declared departures too, each named by its path relative to the module
-  directory. The main sources and the texts are searched as before.
+  A departure is admissible where its target ends in `.sql` and lies under a
+  migration line; a departure for a main source or a text is reported as not
+  admissible, and a finding there stays open; a declared migration that names
+  neither type is reported as stale. A migration line that is the module
+  directory itself (`module:.`) admits declared departures too, each named by
+  its path relative to the module directory. A bare file name is that path
+  only for a migration directly in the module directory under `module:.`; for
+  a migration in a directory under that line it meets no finding, which stays
+  open, and is reported as stale, and under any other line it lies under none
+  and is reported as not admissible. The main sources and the texts are
+  searched as before.
 - The row of `TenancyConfigurationGuardProbe` in `CATALOGUE.md` says what the
   probe checks: every assignment of a key the main configuration carries is
   nothing but `${<VARIABLE>}`, and a key the file does not assign is no

@@ -18,12 +18,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The red proof of the departure {@link EnterpriseCatalogueAbsenceProbe} admits
  * for a migration: a migration that widens a type check of the store to the
  * enterprise types passes where the profile declares it with its reason, and is
- * red where it does not; a departure for a Java source, or one that names a
- * migration by its file name alone, is refused; a departure for a migration
- * that names neither type is reported as stale. A migration line that is the
- * module directory itself ({@code module:.}) admits the same departure, named
- * by the path relative to the module directory, and still none for a Java
- * source.
+ * red where it does not; a departure for a Java source is refused, and so is
+ * one that names a migration by its bare file name under a line that is not the
+ * module directory, since that name lies under no line; a departure for a
+ * migration that names neither type is reported as stale. A migration line that
+ * is the module directory itself ({@code module:.}) admits the same departure,
+ * named by the path relative to the module directory, and still none for a Java
+ * source; under it the bare file name of a migration directly in the module
+ * directory is that path and passes, while the bare file name of a migration in
+ * a directory meets no finding, which stays open, and is reported as stale.
  */
 class EnterpriseCatalogueMigrationDepartureRedProofTest {
 
