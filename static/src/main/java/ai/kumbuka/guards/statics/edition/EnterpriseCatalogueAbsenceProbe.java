@@ -119,7 +119,7 @@ public final class EnterpriseCatalogueAbsenceProbe {
         for (Path file : texts) {
             textOffences(file.getFileName().toString(), SourceTree.text(file)).forEach(o -> add(findings, o));
         }
-        List<String> lines = tree.migrationLines().stream().map(line -> target(module, line) + "/").toList();
+        List<String> lines = tree.migrationLines().stream().map(line -> prefix(target(module, line))).toList();
         findings.assertNone("the community code, its migrations and its texts name neither "
                 + ENTERPRISE_TYPES + " as a type",
             "Take the logic of the enterprise types out of the community code; an enterprise build carries them by "
@@ -133,10 +133,20 @@ public final class EnterpriseCatalogueAbsenceProbe {
     /**
      * Whether {@code target} names a migration: a path under one of the
      * migration {@code lines} (each given relative to the module directory and
-     * ended by a slash) that ends in {@code .sql}.
+     * ended by a slash, or empty for the module directory itself) that ends in
+     * {@code .sql}.
      */
     static boolean isMigration(List<String> lines, String target) {
         return target.endsWith(".sql") && lines.stream().anyMatch(target::startsWith);
+    }
+
+    /**
+     * The prefix of the targets under a migration line whose own target is
+     * {@code line}: the empty string for a line that is the module directory
+     * itself ({@code module:.}), else the line ended by a slash.
+     */
+    static String prefix(String line) {
+        return line.isEmpty() ? "" : line + "/";
     }
 
     /** The target of a migration: its path relative to the module directory, with forward slashes. */

@@ -62,7 +62,7 @@ class EnterpriseCatalogueAbsenceRedProofTest {
     }
 
     @Test
-    void the_probe_admits_no_declared_departure_and_says_so() {
+    void a_departure_declared_for_a_java_source_is_refused_and_said_so() {
         ProbeOutcome outcome = ProbeRunner.run(EnterpriseCatalogueAbsenceProbe.class, PROFILES + "bad-declared.yaml");
 
         assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
