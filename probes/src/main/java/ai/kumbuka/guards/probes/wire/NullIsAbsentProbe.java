@@ -66,7 +66,6 @@ public final class NullIsAbsentProbe {
 
     private static final Set<String> VOLATILE = Set.of("address", "conflict_token", "created_at", "updated_at");
     private static final String INSTANT_SUFFIX = "_at";
-    private static final String INSTANT_STANDS_FOR = "<instant>";
     private static final Pattern RFC_3339 = Pattern.compile(
         "\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?([Zz]|[+-]\\d{2}:\\d{2})");
 
@@ -259,9 +258,10 @@ public final class NullIsAbsentProbe {
      * members at every depth, and the assigned members at their paths from the
      * top level, {@code path} being the path of {@code value}; the unique value
      * written as {@code <unique>}, and the value of a member on {@code _at}
-     * that is an instant after RFC 3339 as {@code <instant>}, so that two
-     * answers that both hold an instant there compare alike and an answer that
-     * holds anything else there, or nothing, compares apart.
+     * that is an instant after RFC 3339 as an {@link InstantMarker}, which no
+     * JSON value is equal to, so that two answers that both hold an instant
+     * there compare alike and an answer that holds anything else there -- any
+     * text, {@code <instant>} included -- or nothing, compares apart.
      */
     @SuppressWarnings("unchecked")
     private static Object normalised(Object value, String unique, Set<String> assigned, String path) {
@@ -272,7 +272,7 @@ public final class NullIsAbsentProbe {
                 if (VOLATILE.contains(key) || assigned.contains(at)) {
                     return;
                 }
-                copy.put(key, key.endsWith(INSTANT_SUFFIX) && isInstant(member) ? INSTANT_STANDS_FOR
+                copy.put(key, key.endsWith(INSTANT_SUFFIX) && isInstant(member) ? new InstantMarker((String) member)
                     : normalised(member, unique, assigned, at));
             });
             return copy;
@@ -284,6 +284,35 @@ public final class NullIsAbsentProbe {
             return text.replace(unique, "<unique>");
         }
         return value == null ? "null" : value;
+    }
+
+    /**
+     * The marker that stands for an instant in a normalised answer: equal to
+     * every other marker whatever the instant, equal to no value read from
+     * JSON, and shown with the instant it stands for.
+     */
+    private static final class InstantMarker {
+
+        private final String text;
+
+        private InstantMarker(String text) {
+            this.text = text;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof InstantMarker;
+        }
+
+        @Override
+        public int hashCode() {
+            return InstantMarker.class.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "<instant " + text + ">";
+        }
     }
 
     /** Whether {@code value} is a text that is a date-time after RFC 3339 (section 5.6). */
