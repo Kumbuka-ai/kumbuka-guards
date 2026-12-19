@@ -250,8 +250,8 @@ copy and a differing one are red, with the path and the first line that
 differs. It admits no declared departure. A change a copy needs is a change of
 the canonical source in the kit, released with a version of the kit.
 
-**What the tenancy template does when a binding goes wrong.** Two cases are
-refused rather than repaired, and neither leaves a tenant behind:
+**What the tenancy template does when a binding goes wrong.** Three cases are
+refused rather than repaired, and none leaves a tenant behind:
 
 - *An unbind out of order at the end of a request.* The request filter binds
   the request's tenant; where the request's code binds another tenant over it
@@ -268,6 +268,21 @@ refused rather than repaired, and neither leaves a tenant behind:
   the request filter does not leave a binding whose handle it could not
   store: where storing the property fails after the bind, it empties the
   thread and the failure stays the request's.
+- *A resolver that fails.* The request filter resolves the tenant once per
+  request and binds it. Where the resolver throws a
+  `jakarta.ws.rs.WebApplicationException` (`NotAuthorizedException`,
+  `ForbiddenException` and their kin), the filter throws it unchanged and the
+  request is refused at the HTTP boundary: a resolver that means to refuse a
+  request that is not entitled to a tenant or cannot be assigned one throws
+  such an exception. Where it throws any other `RuntimeException`, a
+  technical failure such as the tenant directory's database out of reach, the
+  filter binds nothing and lets the request run on; the first access to the
+  tenant, `current()`, asks the resolver again and fails there, on the
+  adapter's path, which answers it as `UNEXPECTED_FAILURE` with its reference
+  (C8.3) and on MCP as a tool error rather than a transport failure. Without a
+  binding there is no stand-in tenant and no default, so every access to the
+  tenant fails; a call that reads no tenant, such as `initialize` or
+  `tools/list` on MCP, runs through. An `Error` is not caught.
 - *A second tenant in one transaction.* `TenantDatabaseBinding` sets
   `app.tenant_id` once per transaction. A second call with the same tenant is
   a no-op; a second call with a different tenant is logged

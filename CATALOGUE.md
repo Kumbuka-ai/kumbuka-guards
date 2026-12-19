@@ -658,7 +658,14 @@ comparison, and has `UnknownArgumentProbe` leave out the case inside the
 release 0.1.6 lets `EnterpriseCatalogueAbsenceProbe` admit a declared
 departure for a file of the migration lines, named by its path relative to the
 module directory, where the community store widens a type check to the
-enterprise types, and keeps the main sources and the texts closed. The
+enterprise types, and keeps the main sources and the texts closed. The patch
+release 0.1.7 has the canonical source `TenantRequestFilter` throw a
+`WebApplicationException` of the resolver unchanged and, on any other
+failure of the resolver, bind nothing and let the request run on, so the
+failure surfaces at the first access to the tenant on the adapter's path as
+an unexpected failure (C8.3); a resolver that refuses a request throws a
+`WebApplicationException`, and a service takes the copy in with
+`TemplateSync`. The
 planned probes above are built in later orders; the guard column of the
 contract is switched to the classes of this catalogue by the concept side.
 
@@ -861,7 +868,9 @@ every service that carries the copies, as `adoption` declares them:
 `tenancy.TenantMigrationCallback native 1` (`set_config`, which JPQL has no
 form for); `RefusalCatchProbe` for `tenancy.TenantRequestFilter`
 (`AutoCloseable.close` declares `Exception`; the catch turns a failed unbind
-into a failure); `PersistenceBoundaryProbe` for `tenancy.StringUuidConverter`
+into a failure; and the catch of the resolver's `RuntimeException` rethrows a
+`WebApplicationException` and lets a technical failure surface at the first
+access to the tenant); `PersistenceBoundaryProbe` for `tenancy.StringUuidConverter`
 (a mapping type outside `domain`, which C17.1 does not admit for a class of the
 tenancy template: a gap of the contract, reported, not decided here).
 
@@ -934,7 +943,7 @@ sync tool writes there for the service `copies`. `*Test` run without Docker;
 | `tenancy.TenancyConfigurationGuardTest` | `a_configured_tenant_with_whitespace_around_it_is_the_same_tenant` | w (second half of `a_configured_uuid_passes_and_is_the_tenant_that_comes_back`) |
 | `tenancy.TenancyConfigurationGuardTest` | `the_guard_runs_on_the_startup_event_before_the_services_own_observers`, `the_observer_refuses_the_unusable_value_it_is_given` | w (`the_guard_runs_on_the_startup_event`, `the_observer_refuses_the_unusable_value_it_is_given`) |
 | `tenancy.TenancyConfigurationGuardTest` | `the_key_and_the_variable_are_derived_from_the_one_named_site` | new |
-| `tenancy.TenantMigrationCallbackTest`, `tenancy.TenantRequestFilterTest` | the binding before a migration and its line; the refusal before binding; the request filter's bind, unbind and failed unbind; the configured resolver | new |
+| `tenancy.TenantMigrationCallbackTest`, `tenancy.TenantRequestFilterTest` | the binding before a migration and its line; the refusal before binding; the request filter's bind, unbind and failed unbind; the request filter on a resolver that refuses, one that fails technically, and one resolution per request; the configured resolver | new |
 | `surface.DeclarationVersionTest` | `the_version_follows_the_content_and_nothing_else`, `a_text_with_a_line_break_is_written_as_the_reference_writes_it` | `surface/DeclarationVersionTest` m (same names; the expected text and its SHA-256 written out, where m compared with its counter-probe `ReferenceCanonicalJson`) |
 | `surface.DeclarationVersionTest` | `the_canonical_form_is_the_one_of_rfc_8785`, `backspace_and_form_feed_are_written_in_their_short_form`, `members_are_ordered_by_their_utf_16_code_units`, `a_member_that_is_no_member_of_a_json_document_is_refused` | new: the example of RFC 8785 and the cases the services' writer differed in |
 | `surface.LogTypesTest`, `domain.PageTest` | the platform types and the page | new |
