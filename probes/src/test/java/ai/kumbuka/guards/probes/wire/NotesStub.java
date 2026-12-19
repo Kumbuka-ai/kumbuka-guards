@@ -23,6 +23,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,7 +43,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * {@code PREDICATE_UNKNOWN} (C8.7).
  *
  * <p>Each defect is switched on alone, for the test that shows a probe still
- * reports a real departure.
+ * reports a real departure. A member on {@code _at} is switched on as a
+ * {@link Stamp}: it says when a note was last written, so it differs between
+ * two notes and is no departure, or it is a text that differs as well.
  */
 final class NotesStub implements AutoCloseable {
 
@@ -59,6 +62,17 @@ final class NotesStub implements AutoCloseable {
         LIST_OPEN
     }
 
+    /** A member on {@code _at} the stub answers at the top level of every note, its value differing per write. */
+    enum Stamp {
+
+        /** {@code changed_at}: the instant of the last write, after RFC 3339. */
+        CHANGED_AT,
+
+        /** {@code something_at}: a text naming the write, no instant. */
+        SOMETHING_AT_TEXT
+    }
+
+    private static final Instant EPOCH = Instant.parse("2026-12-19T08:00:00Z");
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> NOTE_FIELDS = Set.of("title", "body");
     private static final Map<String, Set<String>> TOP = Map.of(
@@ -70,12 +84,19 @@ final class NotesStub implements AutoCloseable {
         "note.read", "update_note", "note.update", "list_notes", "note.list");
 
     private final Set<Defect> defects;
+    private final Set<Stamp> stamps;
     private final AtomicInteger numbers = new AtomicInteger();
+    private final AtomicInteger writes = new AtomicInteger();
     private final Map<Integer, Map<String, Object>> notes = new ConcurrentHashMap<>();
     private final HttpServer server;
 
     NotesStub(Defect... defects) throws IOException {
+        this(Set.of(), defects);
+    }
+
+    NotesStub(Set<Stamp> stamps, Defect... defects) throws IOException {
         this.defects = Set.of(defects);
+        this.stamps = Set.copyOf(stamps);
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/realms/", exchange -> answer(exchange, 200, Map.of("access_token", "h.e30.s")));
         server.createContext("/api/declaration", exchange -> answer(exchange, 200, declaration()));
@@ -254,6 +275,7 @@ final class NotesStub implements AutoCloseable {
                 note.put("number", number);
                 note.put("scope", arguments.get("scope"));
                 note.put("token", "t" + number + "-1");
+                stamp(note);
                 notes.put(number, note);
                 return new Outcome(200, shown(note));
             }
@@ -281,8 +303,20 @@ final class NotesStub implements AutoCloseable {
                 String token = String.valueOf(note.get("token"));
                 note.put("token", token.substring(0, token.indexOf('-') + 1)
                     + (Integer.parseInt(token.substring(token.indexOf('-') + 1)) + 1));
+                stamp(note);
                 return new Outcome(200, shown(note));
             }
+        }
+    }
+
+    /** Writes the members on {@code _at} the stub is switched on for, each with the count of this write. */
+    private void stamp(Map<String, Object> note) {
+        int write = writes.incrementAndGet();
+        if (stamps.contains(Stamp.CHANGED_AT)) {
+            note.put("changed_at", EPOCH.plusMillis(write).toString());
+        }
+        if (stamps.contains(Stamp.SOMETHING_AT_TEXT)) {
+            note.put("something_at", "write " + write);
         }
     }
 
@@ -318,6 +352,11 @@ final class NotesStub implements AutoCloseable {
         Map<String, Object> shown = new LinkedHashMap<>();
         shown.put("address", "stub://" + note.get("scope") + "/notes/" + note.get("number"));
         shown.put("conflict_token", note.get("token"));
+        for (String stamp : List.of("changed_at", "something_at")) {
+            if (note.containsKey(stamp)) {
+                shown.put(stamp, note.get(stamp));
+            }
+        }
         shown.put("fields", fields);
         return shown;
     }

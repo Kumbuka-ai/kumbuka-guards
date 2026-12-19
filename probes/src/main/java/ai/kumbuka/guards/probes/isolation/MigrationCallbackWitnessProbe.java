@@ -15,15 +15,25 @@ import ai.kumbuka.guards.probes.ServiceDatabase;
 import ai.kumbuka.guards.probes.ServiceExtension;
 import ai.kumbuka.guards.probes.ServiceUnderTest;
 import ai.kumbuka.guards.statics.Findings;
+import ai.kumbuka.guards.statics.SourceTree;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Every migration runs with the tenant bound, so that a migration carrying DML
@@ -32,22 +42,58 @@ import java.util.stream.Collectors;
  *
  * <p>Witnessed from outside the image: before the image starts against a
  * database container of its own, the probe installs an event trigger that
- * records, for every DDL command, the role that ran it and the value the
- * binding variable held in its transaction. After the start, every command the
- * migrator ran inside a migration -- the creation of the schemas and of the
- * migration history aside, which the migration tool runs before any migration
- * -- saw the tenant the service is bound to ({@code {tenant.a}}). At least one
- * such command is witnessed, or nothing is measured.
+ * records, for every DDL command, the role that ran it, the value the binding
+ * variable held in its transaction, the statement as the migration tool sent
+ * it and the transaction. After the start, every command the migrator ran
+ * inside a migration -- the creation of the schemas and of the migration
+ * history aside, which the migration tool runs before any migration -- saw the
+ * tenant the service is bound to ({@code {tenant.a}}). At least one such
+ * command is witnessed, or nothing is measured.
  *
- * <p>Admits no declared departure: C18.1 holds for every service.
+ * <p>A command that saw another value is found at the migration it ran in:
+ * the one file of the migration lines ({@code settings.SourceTree.migrationLines})
+ * whose text holds every statement of the command's transaction, comments and
+ * runs of white space aside and a placeholder of the migration tool
+ * ({@code ${runtime}}) standing for any run of characters without white space,
+ * quote, comma, parenthesis or semicolon, named by its path relative to the
+ * module directory with forward slashes
+ * ({@code src/main/resources/db/migration/V3__grants.sql}). Where no single
+ * file holds them all -- a placeholder whose value is no such run, a Java
+ * migration, a group of migrations in one transaction, a migration that is no
+ * file of the module -- the command is found at {@code migrations}.
+ *
+ * <p>A departure may be declared for a file of the migration lines, and for
+ * nothing else (C18.1): an applied migration that unbinds the tenant inside
+ * its own text cannot be corrected, because an applied migration is never
+ * changed, so it stands as a declared departure named by its file, and admits
+ * only the commands that ran without the binding inside that migration. A
+ * command without the binding in a migration not declared stays a finding,
+ * and so does one found at {@code migrations}, whatever the profile declares;
+ * a departure for any target that is no {@code .sql} file under a migration
+ * line is reported as not admissible, and a declared migration that shows no
+ * command without the binding as stale. The form of the target is the one of
+ * {@code EnterpriseCatalogueAbsenceProbe}: a bare file name names a migration
+ * only under the line {@code module:.}.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @ExtendWith({GuardProfileExtension.class, ServiceExtension.class})
 public final class MigrationCallbackWitnessProbe {
 
+    /** The target of what no single migration holds, and of a start without a witnessed command. */
+    static final String MIGRATIONS = "migrations";
+
+    private static final Pattern BLOCK_COMMENT = Pattern.compile("/\\*.*?\\*/", Pattern.DOTALL);
+    private static final Pattern LINE_COMMENT = Pattern.compile("--[^\\n]*");
+    private static final Pattern WHITE_SPACE = Pattern.compile("\\s+");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[^}]*}");
+    private static final char STANDS_FOR_A_VALUE = '\u0000';
+
     @Test
     void every_migration_runs_with_the_tenant_bound(GuardProfile profile, ServiceUnderTest service) {
         Findings findings = Findings.of(profile, MigrationCallbackWitnessProbe.class, "C18.1");
+        boolean declares = !profile.exceptionsFor(MigrationCallbackWitnessProbe.class.getSimpleName()).isEmpty();
+        Map<String, String> migrations = Map.of();
+        List<String> lines = List.of();
         try (Environments.Attempt witnessed = Environments.attempt(profile, service.fixture(),
                 database -> database.asSuperuser(connection -> {
                     database.installWitness(connection);
@@ -65,20 +111,176 @@ public final class MigrationCallbackWitnessProbe {
                     .filter(command -> command.objectIdentity() == null || !command.objectIdentity().contains(history))
                     .toList();
                 if (commands.isEmpty()) {
-                    findings.add("migrations", "no DDL command of a migration was witnessed, run by " + installers
+                    findings.add(MIGRATIONS, "no DDL command of a migration was witnessed, run by " + installers
                         + ", so the binding is not measured");
                 }
-                Map<String, List<ServiceDatabase.Witnessed>> byBinding = new TreeMap<>(commands.stream()
-                    .filter(command -> !KitRealm.TENANT_A.equals(command.binding()))
-                    .collect(Collectors.groupingBy(command -> String.valueOf(command.binding()))));
-                byBinding.forEach((binding, unbound) -> findings.add("migrations", unbound.size() + " DDL commands "
-                    + "of the migrations ran with " + database.settings().binding() + " = '" + binding + "' where "
-                    + "the tenant " + KitRealm.TENANT_A + " is bound, among them " + unbound.get(0).commandTag() + " "
-                    + unbound.get(0).objectIdentity()));
+                boolean unbound = commands.stream().anyMatch(command -> !KitRealm.TENANT_A.equals(command.binding()));
+                SourceTree tree = SourceTree.of(profile);
+                if ((unbound || declares) && tree.carriesMigrationLines()) {
+                    Path module = tree.module();
+                    migrations = migrations(module, tree.migrationLines());
+                    lines = tree.migrationLines().stream().map(line -> prefix(target(module, line))).toList();
+                }
+                judge(findings, commands, database.settings().binding(), migrations);
             }
         }
-        findings.assertNoneAdmittingNoDeparture("every migration runs with the tenant bound",
+        verdict(findings, lines);
+    }
+
+    /**
+     * Records every command of {@code commands}, the DDL the migrator ran
+     * inside the migrations, that saw another value of {@code binding} than
+     * the tenant the service is bound to, at the migration it ran in: the one
+     * file of {@code migrations} (its text by its target) whose text holds
+     * every statement of the command's transaction, else {@link #MIGRATIONS}.
+     */
+    static void judge(Findings findings, List<ServiceDatabase.Witnessed> commands, String binding,
+                      Map<String, String> migrations) {
+        Map<String, String> texts = new TreeMap<>();
+        migrations.forEach((target, text) -> texts.put(target,
+            PLACEHOLDER.matcher(normalised(text)).replaceAll(String.valueOf(STANDS_FOR_A_VALUE))));
+        Map<Long, List<ServiceDatabase.Witnessed>> transactions = commands.stream()
+            .collect(Collectors.groupingBy(ServiceDatabase.Witnessed::transaction, LinkedHashMap::new,
+                Collectors.toList()));
+        Map<String, Map<String, List<ServiceDatabase.Witnessed>>> found = new LinkedHashMap<>();
+        transactions.forEach((transaction, together) -> {
+            List<ServiceDatabase.Witnessed> unbound = together.stream()
+                .filter(command -> !KitRealm.TENANT_A.equals(command.binding()))
+                .toList();
+            if (unbound.isEmpty()) {
+                return;
+            }
+            List<String> holders = holders(texts, together);
+            String target = holders.size() == 1 ? holders.get(0) : MIGRATIONS + "#" + transaction;
+            unbound.forEach(command -> found.computeIfAbsent(target, t -> new TreeMap<>())
+                .computeIfAbsent(String.valueOf(command.binding()), b -> new ArrayList<>()).add(command));
+        });
+        found.forEach((target, byBinding) -> byBinding.forEach((value, unbound) -> {
+            boolean held = !target.startsWith(MIGRATIONS + "#");
+            findings.add(held ? target : MIGRATIONS, unbound.size() + " DDL commands of the migrations ran with "
+                + binding + " = '" + value + "' where the tenant " + KitRealm.TENANT_A + " is bound"
+                + (held ? "" : " in a transaction whose statements no single file of the migration lines holds")
+                + ", among them " + unbound.get(0).commandTag() + " " + unbound.get(0).objectIdentity());
+        }));
+    }
+
+    /**
+     * The verdict over {@code findings}; {@code lines} are the migration lines
+     * of the module, each relative to the module directory and ended by a
+     * slash, or empty for the module directory itself. A departure is
+     * admissible for a {@code .sql} file under one of them.
+     */
+    static void verdict(Findings findings, List<String> lines) {
+        findings.assertNone("every migration runs with the tenant bound",
             "Register TenantMigrationCallback in quarkus.flyway.callbacks and bind the tenant transaction-local on "
-                + "BEFORE_EACH_MIGRATE (C18.1, C19.4).");
+                + "BEFORE_EACH_MIGRATE (C18.1, C19.4); a migration that unbinds the tenant in its own text is "
+                + "changed while it is not yet applied.",
+            target -> target.endsWith(".sql") && lines.stream().anyMatch(target::startsWith),
+            "C18.1 admits a departure only for an applied migration that unbinds the tenant in its own text, named "
+                + "by its path relative to the module directory under a migration line, and every other migration "
+                + "is held to the rule");
+    }
+
+    /** The targets of {@code texts} whose text holds every statement of {@code together}. */
+    private static List<String> holders(Map<String, String> texts, List<ServiceDatabase.Witnessed> together) {
+        List<String> statements = together.stream()
+            .map(command -> command.statement() == null ? "" : normalised(command.statement()))
+            .distinct()
+            .toList();
+        if (statements.contains("")) {
+            return List.of();
+        }
+        return texts.entrySet().stream()
+            .filter(text -> statements.stream().allMatch(statement -> holds(text.getValue(), statement)))
+            .map(Map.Entry::getKey)
+            .toList();
+    }
+
+    /**
+     * Whether {@code text}, in which {@link #STANDS_FOR_A_VALUE} marks a
+     * placeholder, holds {@code statement} where some value stands in for each
+     * placeholder.
+     */
+    static boolean holds(String text, String statement) {
+        if (text.indexOf(STANDS_FOR_A_VALUE) < 0) {
+            return text.contains(statement);
+        }
+        for (int start = 0; start < text.length(); start++) {
+            if (matchesAt(text, start, statement, 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesAt(String text, int at, String statement, int from) {
+        int i = at;
+        int j = from;
+        while (j < statement.length()) {
+            if (i >= text.length()) {
+                return false;
+            }
+            char expected = text.charAt(i);
+            if (expected == STANDS_FOR_A_VALUE) {
+                for (int end = j; ; end++) {
+                    if (matchesAt(text, i + 1, statement, end)) {
+                        return true;
+                    }
+                    if (end >= statement.length() || !inValue(statement.charAt(end))) {
+                        return false;
+                    }
+                }
+            }
+            if (expected != statement.charAt(j)) {
+                return false;
+            }
+            i++;
+            j++;
+        }
+        return true;
+    }
+
+    /** Whether {@code c} may stand in the value of a placeholder. */
+    private static boolean inValue(char c) {
+        return !Character.isWhitespace(c) && "'\";,()".indexOf(c) < 0;
+    }
+
+    /** {@code sql} without its comments, its runs of white space as one blank and without a closing semicolon. */
+    static String normalised(String sql) {
+        String text = LINE_COMMENT.matcher(BLOCK_COMMENT.matcher(sql).replaceAll(" ")).replaceAll(" ");
+        text = WHITE_SPACE.matcher(text).replaceAll(" ").strip();
+        while (text.endsWith(";")) {
+            text = text.substring(0, text.length() - 1).strip();
+        }
+        return text;
+    }
+
+    /** The text of every {@code .sql} file under {@code lines}, by its target. */
+    private static Map<String, String> migrations(Path module, List<Path> lines) {
+        Map<String, String> migrations = new TreeMap<>();
+        for (Path line : lines) {
+            try (Stream<Path> files = Files.walk(line)) {
+                files.filter(file -> file.toString().endsWith(".sql") && Files.isRegularFile(file))
+                    .forEach(file -> migrations.put(target(module, file), SourceTree.text(file)));
+            } catch (IOException unreadable) {
+                throw new UncheckedIOException(unreadable);
+            }
+        }
+        return migrations;
+    }
+
+    /**
+     * The prefix of the targets under a migration line whose own target is
+     * {@code line}: the empty string for a line that is the module directory
+     * itself ({@code module:.}), else the line ended by a slash.
+     */
+    private static String prefix(String line) {
+        return line.isEmpty() ? "" : line + "/";
+    }
+
+    /** The target of a file: its path relative to the module directory, with forward slashes. */
+    private static String target(Path module, Path file) {
+        return module.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize()).toString()
+            .replace(File.separatorChar, '/');
     }
 }
