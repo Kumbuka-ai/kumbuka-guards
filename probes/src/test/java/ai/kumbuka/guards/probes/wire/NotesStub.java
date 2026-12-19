@@ -69,7 +69,13 @@ final class NotesStub implements AutoCloseable {
         CHANGED_AT,
 
         /** {@code something_at}: a text naming the write, no instant. */
-        SOMETHING_AT_TEXT
+        SOMETHING_AT_TEXT,
+
+        /**
+         * {@code changed_at}: on an odd write the instant {@code 2026-12-19T08:00:00Z}, on an even one the
+         * text {@code <instant>}, so that two consecutive writes answer an instant against a text.
+         */
+        CHANGED_AT_INSTANT_OR_TEXT
     }
 
     private static final Instant EPOCH = Instant.parse("2026-12-19T08:00:00Z");
@@ -317,6 +323,9 @@ final class NotesStub implements AutoCloseable {
         }
         if (stamps.contains(Stamp.SOMETHING_AT_TEXT)) {
             note.put("something_at", "write " + write);
+        }
+        if (stamps.contains(Stamp.CHANGED_AT_INSTANT_OR_TEXT)) {
+            note.put("changed_at", write % 2 == 1 ? EPOCH.toString() : "<instant>");
         }
     }
 
