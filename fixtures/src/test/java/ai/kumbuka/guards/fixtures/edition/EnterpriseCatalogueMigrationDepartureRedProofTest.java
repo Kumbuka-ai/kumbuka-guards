@@ -102,4 +102,28 @@ class EnterpriseCatalogueMigrationDepartureRedProofTest {
             .endsWith("remove these entries from the profile:\n  - TypeCheck.java")
             .doesNotContain(MODULE_LINE_WIDENING);
     }
+
+    @Test
+    void a_migration_directly_in_the_module_directory_declared_by_its_bare_file_name_passes_under_that_line() {
+        ProbeOutcome outcome = ProbeRunner.run(EnterpriseCatalogueAbsenceProbe.class,
+            PROFILES + "module-root-declared.yaml");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.PASSED);
+        assertThat(outcome.testsRun()).isEqualTo(1);
+    }
+
+    @Test
+    void a_migration_in_a_directory_declared_by_its_bare_file_name_stays_open_and_the_declaration_is_stale() {
+        ProbeOutcome outcome = ProbeRunner.run(EnterpriseCatalogueAbsenceProbe.class,
+            PROFILES + "module-line-bare-name-declared.yaml");
+
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.FAILED);
+        assertThat(outcome.messages()).singleElement().asString()
+            .contains("  - db/V2__widen_field_type.sql: names the type record")
+            .contains("  - db/V2__widen_field_type.sql: names the type versioned_ref")
+            .endsWith("that the service no longer makes; remove these entries, so that the list names only what "
+                + "departs:\n  - V2__widen_field_type.sql")
+            .doesNotContain("admits no declared departure");
+    }
 }
