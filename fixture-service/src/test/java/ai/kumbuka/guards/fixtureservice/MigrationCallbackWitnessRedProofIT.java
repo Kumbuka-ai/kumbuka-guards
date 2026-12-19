@@ -7,9 +7,12 @@
  */
 package ai.kumbuka.guards.fixtureservice;
 
+import ai.kumbuka.guards.harness.ProbeOutcome;
 import ai.kumbuka.guards.probes.isolation.MigrationCallbackWitnessProbe;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@link MigrationCallbackWitnessProbe} against the fixture service: red against a callback that binds no tenant
@@ -23,10 +26,12 @@ class MigrationCallbackWitnessRedProofIT {
 
     @Test
     void red_against_callback_unbound() {
-        RedProof.red(MigrationCallbackWitnessProbe.class, "profiles/callback-unbound.yaml",
+        ProbeOutcome outcome = RedProof.red(MigrationCallbackWitnessProbe.class, "profiles/callback-unbound.yaml",
             "DDL commands of the migrations ran with app.tenant_id",
-            "migrations",
-            "src/main/resources/db/migration/V1__create_note.sql: ");
+            "migrations");
+        assertThat(outcome.messages()).as("the finding stands at the file of the migration it ran in")
+            .anySatisfy(message -> assertThat(message)
+                .contains("\n  - src/main/resources/db/migration/V1__create_note.sql: "));
     }
 
     @Test
