@@ -8,15 +8,31 @@
 package ai.kumbuka.guards.copies.tenancy;
 
 import ai.kumbuka.guards.copies.Configurations;
+import jakarta.ws.rs.NotAuthorizedException;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.EntityTag;
+import jakarta.ws.rs.core.GenericType;
+import jakarta.ws.rs.core.Link;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedMap;
+import jakarta.ws.rs.core.NewCookie;
+import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.Test;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Proxy;
+import java.net.URI;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -197,6 +213,121 @@ class TenantRequestFilterTest {
             .isEqualTo(resolved);
     }
 
+    /**
+     * The resolver fails technically, its database stopped. The request
+     * filter does not fail the request at the HTTP boundary: it binds nothing,
+     * and the first access to the tenant on the adapter's path fails with the
+     * resolver's own failure, where the adapter answers it as unexpected
+     * (C8.3). After the response the thread carries no binding.
+     */
+    @Test
+    void a_technical_failure_of_the_resolver_binds_nothing_and_surfaces_at_the_first_access() {
+        IllegalStateException stopped = new IllegalStateException("database stopped");
+        TenantResolver failing = () -> {
+            throw stopped;
+        };
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = failing;
+        TenantRequestFilter filter = filter(context, failing);
+        Map<String, Object> properties = new HashMap<>();
+        ContainerRequestContext request = request(properties);
+
+        assertThatCode(() -> filter.filter(request))
+            .as("RED STATE, observed: the request filter threw the resolver's failure, "
+                + "and the MCP adapter's catch-all was never reached")
+            .doesNotThrowAnyException();
+        assertThat(properties).as("no handle is stored where nothing is bound").isEmpty();
+        assertThatThrownBy(context::current)
+            .as("the first access asks the resolver again and fails with its failure")
+            .isSameAs(stopped);
+
+        filter.filter(request, null);
+        assertThat(properties).isEmpty();
+        assertThatThrownBy(context::current)
+            .as("after the response the thread carries no binding")
+            .isSameAs(stopped);
+    }
+
+    /**
+     * A resolver that refuses the request with a {@link WebApplicationException}
+     * refuses it at the HTTP boundary: the request filter throws the same
+     * exception, unchanged, and binds nothing.
+     */
+    @Test
+    void a_refusal_of_the_resolver_stays_a_refusal_at_the_http_boundary() {
+        NotAuthorizedException refused = new NotAuthorizedException("no tenant for this caller", new UnauthorizedResponse());
+        TenantResolver refusing = () -> {
+            throw refused;
+        };
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = refusing;
+        Map<String, Object> properties = new HashMap<>();
+
+        assertThatThrownBy(() -> filter(context, refusing).filter(request(properties)))
+            .isSameAs(refused);
+        assertThat(properties).isEmpty();
+        assertThatThrownBy(context::current).isSameAs(refused);
+    }
+
+    /**
+     * On the success path the filter resolves once and binds once: two
+     * accesses inside the request ask the resolver no second time, and the
+     * response leaves the thread without the binding.
+     */
+    @Test
+    void the_success_path_resolves_once_per_request_and_the_response_clears_the_binding() {
+        AtomicInteger asked = new AtomicInteger();
+        TenantResolver counting = () -> {
+            asked.incrementAndGet();
+            return CONFIGURED;
+        };
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = counting;
+        TenantRequestFilter filter = filter(context, counting);
+        Map<String, Object> properties = new HashMap<>();
+        ContainerRequestContext request = request(properties);
+
+        filter.filter(request);
+        assertThat(context.current()).isEqualTo(CONFIGURED);
+        assertThat(context.current()).isEqualTo(CONFIGURED);
+        assertThat(asked).as("one resolution per request, however often the tenant is read").hasValue(1);
+
+        filter.filter(request, null);
+        assertThat(properties).isEmpty();
+        assertThat(context.current()).as("unbound, the resolver is asked again").isEqualTo(CONFIGURED);
+        assertThat(asked).hasValue(2);
+    }
+
+    /**
+     * Fail closed after a technical failure of the resolver: no access to the
+     * tenant answers one, in the request or after it, and no replacement
+     * tenant or default stands in for the failed resolution.
+     */
+    @Test
+    void after_a_technical_failure_of_the_resolver_no_access_answers_a_tenant() {
+        AtomicInteger asked = new AtomicInteger();
+        TenantResolver failing = () -> {
+            asked.incrementAndGet();
+            throw new IllegalStateException("database stopped");
+        };
+        ThreadLocalTenantContext context = new ThreadLocalTenantContext();
+        context.resolver = failing;
+        TenantRequestFilter filter = filter(context, failing);
+        ContainerRequestContext request = request(new HashMap<>());
+
+        assertThatCode(() -> filter.filter(request)).doesNotThrowAnyException();
+        for (int access = 0; access < 3; access++) {
+            assertThatThrownBy(context::current)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("database stopped");
+        }
+        filter.filter(request, null);
+        assertThatThrownBy(context::current)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("database stopped");
+        assertThat(asked).as("every access asked the resolver, none was answered from a stand-in").hasValue(5);
+    }
+
     @Test
     void the_configured_resolver_answers_the_tenant_the_start_check_judged() {
         ConfiguredTenantResolver resolver = new ConfiguredTenantResolver(
@@ -230,5 +361,39 @@ class TenantRequestFilterTest {
                 }
                 default -> throw new UnsupportedOperationException(method.getName());
             });
+    }
+
+    /**
+     * A 401 answer the refusal can carry. The kit's class path has no
+     * implementation of Jakarta REST, so {@code Response.status(...)} finds no
+     * {@code RuntimeDelegate}; the exception reads the status and nothing else.
+     */
+    private static final class UnauthorizedResponse extends Response {
+        @Override public int getStatus() { return Status.UNAUTHORIZED.getStatusCode(); }
+        @Override public StatusType getStatusInfo() { return Status.UNAUTHORIZED; }
+        @Override public Object getEntity() { throw new UnsupportedOperationException(); }
+        @Override public <T> T readEntity(Class<T> type) { throw new UnsupportedOperationException(); }
+        @Override public <T> T readEntity(GenericType<T> type) { throw new UnsupportedOperationException(); }
+        @Override public <T> T readEntity(Class<T> type, Annotation[] annotations) { throw new UnsupportedOperationException(); }
+        @Override public <T> T readEntity(GenericType<T> type, Annotation[] annotations) { throw new UnsupportedOperationException(); }
+        @Override public boolean hasEntity() { return false; }
+        @Override public boolean bufferEntity() { return false; }
+        @Override public void close() { throw new UnsupportedOperationException(); }
+        @Override public MediaType getMediaType() { throw new UnsupportedOperationException(); }
+        @Override public Locale getLanguage() { throw new UnsupportedOperationException(); }
+        @Override public int getLength() { return -1; }
+        @Override public Set<String> getAllowedMethods() { throw new UnsupportedOperationException(); }
+        @Override public Map<String, NewCookie> getCookies() { throw new UnsupportedOperationException(); }
+        @Override public EntityTag getEntityTag() { throw new UnsupportedOperationException(); }
+        @Override public Date getDate() { throw new UnsupportedOperationException(); }
+        @Override public Date getLastModified() { throw new UnsupportedOperationException(); }
+        @Override public URI getLocation() { throw new UnsupportedOperationException(); }
+        @Override public Set<Link> getLinks() { throw new UnsupportedOperationException(); }
+        @Override public boolean hasLink(String relation) { return false; }
+        @Override public Link getLink(String relation) { throw new UnsupportedOperationException(); }
+        @Override public Link.Builder getLinkBuilder(String relation) { throw new UnsupportedOperationException(); }
+        @Override public MultivaluedMap<String, Object> getMetadata() { throw new UnsupportedOperationException(); }
+        @Override public MultivaluedMap<String, String> getStringHeaders() { throw new UnsupportedOperationException(); }
+        @Override public String getHeaderString(String name) { throw new UnsupportedOperationException(); }
     }
 }
