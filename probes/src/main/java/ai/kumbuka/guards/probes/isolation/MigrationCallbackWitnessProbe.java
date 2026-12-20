@@ -57,21 +57,32 @@ import java.util.stream.Stream;
  * ({@code ${runtime}}) standing for any run of characters without white space,
  * quote, comma, parenthesis or semicolon, named by its path relative to the
  * module directory with forward slashes
- * ({@code src/main/resources/db/migration/V3__grants.sql}). Where no single
- * file holds them all -- a placeholder whose value is no such run, a Java
- * migration, a group of migrations in one transaction, a migration that is no
- * file of the module -- the command is found at {@code migrations}.
+ * ({@code src/main/resources/db/migration/V3__grants.sql}). An edition
+ * module whose image composes the migrations of the core, which lie in a
+ * library on its class path, names their location under
+ * {@code settings.SourceTree.composedMigrationLines}
+ * ({@code classpath:db/migration}); the files there take part in the search
+ * too, each named {@code classpath:<line>/<file>}
+ * ({@code classpath:db/migration/V9__example.sql}), so that an applied core
+ * migration that unbinds the tenant in its own text can stand there as a
+ * departure with the same reason as in the core. Where no single file holds
+ * them all -- a placeholder whose value is no such run, a Java migration, a
+ * group of migrations in one transaction, a migration that is no file of the
+ * module and of no composed migration line -- the command is found at
+ * {@code migrations}.
  *
- * <p>A departure may be declared for a file of the migration lines, and for
- * nothing else (C18.1): an applied migration that unbinds the tenant inside
- * its own text cannot be corrected, because an applied migration is never
- * changed, so it stands as a declared departure named by its file, and admits
- * only the commands that ran without the binding inside that migration. A
- * command without the binding in a migration not declared stays a finding,
- * and so does one found at {@code migrations}, whatever the profile declares;
- * a departure for any target that is no {@code .sql} file under a migration
- * line is reported as not admissible, and a declared migration that shows no
- * command without the binding as stale. The form of the target is the one of
+ * <p>A departure may be declared for a file of the migration lines or of the
+ * composed migration lines, and for nothing else (C18.1): an applied
+ * migration that unbinds the tenant inside its own text cannot be corrected,
+ * because an applied migration is never changed, so it stands as a declared
+ * departure named by its file, and admits only the commands that ran without
+ * the binding inside that migration. A command without the binding in a
+ * migration not declared stays a finding, whether the file is the module's or
+ * the core's, and so does one found at {@code migrations}, whatever the
+ * profile declares; a departure for any target that is no {@code .sql} file
+ * under a migration line or a composed migration line is reported as not
+ * admissible, and a declared migration that shows no command without the
+ * binding as stale. The form of the target is the one of
  * {@code EnterpriseCatalogueAbsenceProbe}: a bare file name names a migration
  * only under the line {@code module:.}.
  */
@@ -92,8 +103,9 @@ public final class MigrationCallbackWitnessProbe {
     void every_migration_runs_with_the_tenant_bound(GuardProfile profile, ServiceUnderTest service) {
         Findings findings = Findings.of(profile, MigrationCallbackWitnessProbe.class, "C18.1");
         boolean declares = !profile.exceptionsFor(MigrationCallbackWitnessProbe.class.getSimpleName()).isEmpty();
-        Map<String, String> migrations = Map.of();
+        Map<String, String> migrations = new TreeMap<>();
         List<String> lines = List.of();
+        List<String> composed = List.of();
         try (Environments.Attempt witnessed = Environments.attempt(profile, service.fixture(),
                 database -> database.asSuperuser(connection -> {
                     database.installWitness(connection);
@@ -118,13 +130,17 @@ public final class MigrationCallbackWitnessProbe {
                 SourceTree tree = SourceTree.of(profile);
                 if ((unbound || declares) && tree.carriesMigrationLines()) {
                     Path module = tree.module();
-                    migrations = migrations(module, tree.migrationLines());
+                    migrations.putAll(migrations(module, tree.migrationLines()));
                     lines = tree.migrationLines().stream().map(line -> prefix(target(module, line))).toList();
+                }
+                if (unbound || declares) {
+                    migrations.putAll(tree.composedMigrations());
+                    composed = tree.composedMigrationLines().stream().map(line -> line + "/").toList();
                 }
                 judge(findings, commands, database.settings().binding(), migrations);
             }
         }
-        verdict(findings, lines);
+        verdict(findings, lines, composed);
     }
 
     /**
@@ -164,21 +180,30 @@ public final class MigrationCallbackWitnessProbe {
         }));
     }
 
+    /** The verdict over {@code findings} for a module without composed migration lines. */
+    static void verdict(Findings findings, List<String> lines) {
+        verdict(findings, lines, List.of());
+    }
+
     /**
      * The verdict over {@code findings}; {@code lines} are the migration lines
      * of the module, each relative to the module directory and ended by a
-     * slash, or empty for the module directory itself. A departure is
-     * admissible for a {@code .sql} file under one of them.
+     * slash, or empty for the module directory itself, and {@code composed}
+     * the composed migration lines, each {@code classpath:<path>} ended by a
+     * slash. A departure is admissible for a {@code .sql} file under one of
+     * them.
      */
-    static void verdict(Findings findings, List<String> lines) {
+    static void verdict(Findings findings, List<String> lines, List<String> composed) {
         findings.assertNone("every migration runs with the tenant bound",
             "Register TenantMigrationCallback in quarkus.flyway.callbacks and bind the tenant transaction-local on "
                 + "BEFORE_EACH_MIGRATE (C18.1, C19.4); a migration that unbinds the tenant in its own text is "
                 + "changed while it is not yet applied.",
-            target -> target.endsWith(".sql") && lines.stream().anyMatch(target::startsWith),
+            target -> target.endsWith(".sql")
+                && (lines.stream().anyMatch(target::startsWith) || composed.stream().anyMatch(target::startsWith)),
             "C18.1 admits a departure only for an applied migration that unbinds the tenant in its own text, named "
-                + "by its path relative to the module directory under a migration line, and every other migration "
-                + "is held to the rule");
+                + "by its path relative to the module directory under a migration line, or by "
+                + "classpath:<line>/<file> under a composed migration line, and every other migration is held to "
+                + "the rule");
     }
 
     /** The targets of {@code texts} whose text holds every statement of {@code together}. */

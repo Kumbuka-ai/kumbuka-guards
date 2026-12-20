@@ -29,7 +29,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * command that ran without the binding in a migration not declared stays a
  * finding, a declared migration that shows no such command is reported as
  * stale, and a departure for anything but a file of a migration line is
- * refused.
+ * refused. A migration of the core that an edition module composes from its
+ * class path is named {@code classpath:<line>/<file>} and admits a departure
+ * only under a composed migration line the module names.
  */
 class MigrationCallbackWitnessDepartureTest {
 
@@ -150,6 +152,108 @@ class MigrationCallbackWitnessDepartureTest {
             .hasMessageContaining("  - migrations: 1 DDL commands of the migrations ran with app.tenant_id = '' "
                 + "where the tenant " + TENANT + " is bound in a transaction whose statements no single file of the "
                 + "migration lines holds, among them GRANT null");
+    }
+
+    private static final List<String> COMPOSED = List.of("classpath:db/migration/");
+    private static final String C9 = "classpath:db/migration/V9__legacy_membership.sql";
+    private static final String C10 = "classpath:db/migration/V10__members.sql";
+    private static final Map<String, String> COMPOSED_MIGRATIONS = Map.of(
+        V1, MIGRATIONS.get(V1),
+        C9, "SELECT set_config('app.tenant_id', '', false);\n"
+            + "CREATE TABLE notes.membership (id uuid);\n"
+            + "GRANT SELECT ON notes.membership TO kumbuka_notes;\n",
+        C10, "CREATE TABLE notes.member (id uuid);\n");
+
+    private static final Witnessed C9_TABLE_UNBOUND = command("CREATE TABLE", "notes.membership", "",
+        "\nCREATE TABLE notes.membership (id uuid)", 709);
+    private static final Witnessed C9_GRANT_UNBOUND = command("GRANT", null, "",
+        "\nGRANT SELECT ON notes.membership TO kumbuka_notes", 709);
+    private static final Witnessed C9_TABLE_BOUND = command("CREATE TABLE", "notes.membership", TENANT,
+        "\nCREATE TABLE notes.membership (id uuid)", 709);
+    private static final Witnessed C10_UNBOUND = command("CREATE TABLE", "notes.member", "",
+        "CREATE TABLE notes.member (id uuid)", 710);
+
+    @Test
+    void an_unbound_command_only_a_composed_migration_holds_is_found_at_that_migration() {
+        Findings findings = judged(COMPOSED_MIGRATIONS, List.of(V1_BOUND, C9_TABLE_UNBOUND, C9_GRANT_UNBOUND));
+
+        assertThatThrownBy(() -> MigrationCallbackWitnessProbe.verdict(findings, LINES, COMPOSED))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("  - " + C9 + ": 2 DDL commands of the migrations ran with app.tenant_id = '' "
+                + "where the tenant " + TENANT + " is bound, among them CREATE TABLE notes.membership")
+            .hasMessageNotContaining("  - migrations:");
+    }
+
+    @Test
+    void a_declared_departure_for_a_composed_migration_admits_its_unbound_commands() {
+        Findings findings = judged(COMPOSED_MIGRATIONS, List.of(V1_BOUND, C9_TABLE_UNBOUND, C9_GRANT_UNBOUND), C9);
+
+        assertThatCode(() -> MigrationCallbackWitnessProbe.verdict(findings, LINES, COMPOSED))
+            .doesNotThrowAnyException();
+    }
+
+    @Test
+    void without_a_composed_line_a_departure_for_a_composed_migration_is_refused_and_the_finding_stays() {
+        Findings findings = judged(List.of(V1_BOUND, C9_TABLE_UNBOUND, C9_GRANT_UNBOUND), C9);
+
+        assertThatThrownBy(() -> MigrationCallbackWitnessProbe.verdict(findings, LINES))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("  - migrations: 2 DDL commands of the migrations ran with app.tenant_id = '' "
+                + "where the tenant " + TENANT + " is bound in a transaction whose statements no single file of the "
+                + "migration lines holds, among them CREATE TABLE notes.membership")
+            .hasMessageContaining("MigrationCallbackWitnessProbe admits no declared departure for these targets, "
+                + "because ")
+            .hasMessageEndingWith("\n  - " + C9);
+    }
+
+    @Test
+    void without_a_composed_line_the_same_departure_is_refused_even_where_the_composed_file_holds_the_command() {
+        Findings findings = judged(COMPOSED_MIGRATIONS, List.of(V1_BOUND, C9_TABLE_UNBOUND, C9_GRANT_UNBOUND), C9);
+
+        assertThatThrownBy(() -> MigrationCallbackWitnessProbe.verdict(findings, LINES, List.of()))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("  - " + C9 + ": 2 DDL commands")
+            .hasMessageEndingWith("admits no declared departure for these targets, because C18.1 admits a "
+                + "departure only for an applied migration that unbinds the tenant in its own text, named by its "
+                + "path relative to the module directory under a migration line, or by classpath:<line>/<file> "
+                + "under a composed migration line, and every other migration is held to the rule; change the "
+                + "service, and remove these entries from the profile:\n  - " + C9);
+    }
+
+    @Test
+    void an_unbound_command_in_a_composed_migration_not_declared_stays_a_finding() {
+        Findings findings = judged(COMPOSED_MIGRATIONS,
+            List.of(V1_BOUND, C9_TABLE_UNBOUND, C9_GRANT_UNBOUND, C10_UNBOUND), C9);
+
+        assertThatThrownBy(() -> MigrationCallbackWitnessProbe.verdict(findings, LINES, COMPOSED))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("  - " + C10 + ": 1 DDL commands of the migrations ran with app.tenant_id = '' "
+                + "where the tenant " + TENANT + " is bound, among them CREATE TABLE notes.member")
+            .hasMessageNotContaining(C9 + ":");
+    }
+
+    @Test
+    void a_declared_composed_migration_that_runs_bound_is_reported_as_stale() {
+        Findings findings = judged(COMPOSED_MIGRATIONS, List.of(V1_BOUND, C9_TABLE_BOUND), C9);
+
+        assertThatThrownBy(() -> MigrationCallbackWitnessProbe.verdict(findings, LINES, COMPOSED))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("The profile declares departures from MigrationCallbackWitnessProbe that the "
+                + "service no longer makes; remove these entries, so that the list names only what departs:\n"
+                + "  - " + C9);
+    }
+
+    @Test
+    void a_departure_for_no_sql_file_of_a_composed_line_is_refused() {
+        Findings findings = judged(COMPOSED_MIGRATIONS, List.of(V1_BOUND, C9_TABLE_UNBOUND, C9_GRANT_UNBOUND), C9,
+            "classpath:db/migration/V9__x.txt", "classpath:anderer/ort/V1__x.sql", "migrations");
+
+        assertThatThrownBy(() -> MigrationCallbackWitnessProbe.verdict(findings, LINES, COMPOSED))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("MigrationCallbackWitnessProbe admits no declared departure for these targets, "
+                + "because ")
+            .hasMessageEndingWith(":\n  - classpath:db/migration/V9__x.txt\n  - classpath:anderer/ort/V1__x.sql"
+                + "\n  - migrations");
     }
 
     private static Findings judged(List<Witnessed> commands, String... declared) {

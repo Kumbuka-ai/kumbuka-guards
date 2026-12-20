@@ -9,15 +9,29 @@ package ai.kumbuka.guards.statics;
 
 import ai.kumbuka.guards.core.GuardProfile;
 
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.net.JarURLConnection;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
 /**
@@ -37,6 +51,7 @@ import java.util.stream.Stream;
  *   <tr><td>{@code testJava}</td><td>{@code src/test/java}</td><td>the test sources</td></tr>
  *   <tr><td>{@code configuration}</td><td>{@code application.properties}</td><td>the main configuration, under {@code mainResources}</td></tr>
  *   <tr><td>{@code migrationLines}</td><td>the locations of {@code quarkus.flyway.locations}, else {@code db/migration}</td><td>the migration directories, under {@code mainResources} unless written {@code module:<path>}</td></tr>
+ *   <tr><td>{@code composedMigrationLines}</td><td>none</td><td>the migration lines of a composed core, written {@code classpath:<path>} and read from the class path of the test run, separated by commas: an edition module that composes the core's migrations names their location, so that an applied core migration that unbinds the tenant in its own text can stand there as a departure with the same reason as in the core; it is no migration line of the module</td></tr>
  *   <tr><td>{@code declaration}</td><td>{@code target/declaration.json}</td><td>the declaration the build writes</td></tr>
  *   <tr><td>{@code tools}</td><td>{@code target/tools.json}</td><td>the tool list the build writes, the result of {@code tools/list}</td></tr>
  * </table>
@@ -44,12 +59,16 @@ import java.util.stream.Stream;
  * <p>A directory that does not exist is refused rather than read as empty: a
  * probe that walks a missing tree finds nothing, and finding nothing reads as a
  * clean bill of health. A walk takes only the files under the directory of the
- * base package, so a probe judges the service and nothing beside it.
+ * base package, so a probe judges the service and nothing beside it. For the
+ * same reason a composed migration line under which the class path holds no
+ * {@code .sql} file is refused.
  */
 public final class SourceTree {
 
     /** The section of the profile's settings this helper reads. */
     public static final String SECTION = "SourceTree";
+
+    private static final String CLASSPATH = "classpath:";
 
     private final GuardProfile profile;
     private final ProbeSettings settings;
@@ -58,7 +77,7 @@ public final class SourceTree {
     private SourceTree(GuardProfile profile) {
         this.profile = profile;
         this.settings = ProbeSettings.of(profile, SECTION, "module", "mainJava", "mainResources", "testJava",
-            "configuration", "migrationLines", "declaration", "tools");
+            "configuration", "migrationLines", "composedMigrationLines", "declaration", "tools");
         this.module = Path.of(settings.string("module", "."));
     }
 
@@ -173,6 +192,147 @@ public final class SourceTree {
             return true;
         }
         return Files.isDirectory(mainResources().resolve("db/migration"));
+    }
+
+    /**
+     * The composed migration lines of the module, as set under
+     * {@code composedMigrationLines}, each written {@code classpath:<path>}
+     * without a leading or closing slash; empty without the setting. These
+     * are the locations of the migrations a composed image runs from a library
+     * on the class path; they are no migration line of the module, so
+     * {@link #migrationLines()} and {@link #carriesMigrationLines()} do not
+     * see them. An entry without the prefix {@code classpath:} is refused.
+     */
+    public List<String> composedMigrationLines() {
+        List<String> lines = new ArrayList<>();
+        for (String line : settings.list("composedMigrationLines", List.of())) {
+            String path = line.startsWith(CLASSPATH) ? strip(line.substring(CLASSPATH.length())) : "";
+            if (path.isEmpty()) {
+                throw new IllegalStateException("the composed migration line '" + line
+                    + "' (settings.SourceTree.composedMigrationLines) names no location on the class path; write "
+                    + "it classpath:<path>, as in classpath:db/migration");
+            }
+            lines.add(CLASSPATH + path);
+        }
+        return lines;
+    }
+
+    /**
+     * The text of every {@code .sql} file under the composed migration lines,
+     * as the class path of the test run resolves them -- entries of a JAR and
+     * files of a directory alike, below each line at any depth -- by its name
+     * {@code classpath:<line>/<path below the line>}, in a stable order. A
+     * file of a directory under the module directory is the module's own and
+     * is left out, so that a migration of the module is not held twice. A
+     * line under which the class path holds no {@code .sql} file is refused:
+     * a probe over it would find nothing, and finding nothing reads as a clean
+     * bill of health.
+     */
+    public Map<String, String> composedMigrations() {
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        return composedMigrations(loader == null ? SourceTree.class.getClassLoader() : loader);
+    }
+
+    Map<String, String> composedMigrations(ClassLoader loader) {
+        Path own = module.toAbsolutePath().normalize();
+        Map<String, String> migrations = new TreeMap<>();
+        for (String line : composedMigrationLines()) {
+            String location = line.substring(CLASSPATH.length());
+            Set<String> seen = new HashSet<>();
+            for (URL root : roots(loader, location)) {
+                if ("jar".equals(root.getProtocol())) {
+                    fromJar(root, location, seen, migrations);
+                } else if ("file".equals(root.getProtocol())) {
+                    fromDirectory(root, location, own, seen, migrations);
+                } else {
+                    throw new IllegalStateException("the composed migration line " + line
+                        + " (settings.SourceTree.composedMigrationLines) resolves to " + root
+                        + ", which is neither a JAR nor a directory");
+                }
+            }
+            if (seen.isEmpty()) {
+                throw new IllegalStateException("the composed migration line " + line
+                    + " (settings.SourceTree.composedMigrationLines) holds no .sql file on the class path of the "
+                    + "test run; a probe over an empty line would pass whatever the composed image does");
+            }
+        }
+        return migrations;
+    }
+
+    /** Every root of the class path that holds {@code location}, in the order of the class path. */
+    private static List<URL> roots(ClassLoader loader, String location) {
+        try {
+            Enumeration<URL> roots = loader.getResources(location);
+            return roots == null ? List.of() : Collections.list(roots);
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
+    }
+
+    /**
+     * Adds to {@code found} every {@code .sql} entry below {@code location} in
+     * the JAR that {@code root} points into, and its name to {@code seen}.
+     * The first root of the class path that holds a name wins, as it does for
+     * a resource lookup.
+     */
+    private static void fromJar(URL root, String location, Set<String> seen, Map<String, String> found) {
+        try {
+            URLConnection connection = root.openConnection();
+            connection.setUseCaches(false);
+            try (JarFile jar = ((JarURLConnection) connection).getJarFile()) {
+                String prefix = location + "/";
+                for (JarEntry entry : Collections.list(jar.entries())) {
+                    String name = CLASSPATH + entry.getName();
+                    if (!entry.isDirectory() && entry.getName().startsWith(prefix) && entry.getName().endsWith(".sql")
+                            && seen.add(name)) {
+                        try (InputStream in = jar.getInputStream(entry)) {
+                            found.put(name, new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+            }
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
+    }
+
+    /**
+     * Adds every {@code .sql} file below the directory {@code root} names to
+     * {@code found}, and its name to {@code seen}. A file under the module
+     * directory {@code own} is the module's: it is seen, so that the line is
+     * not empty and a later root does not hold it instead, and left out.
+     */
+    private static void fromDirectory(URL root, String location, Path own, Set<String> seen,
+                                      Map<String, String> found) {
+        Path directory;
+        try {
+            directory = Path.of(root.toURI()).toAbsolutePath().normalize();
+        } catch (URISyntaxException unreadable) {
+            throw new IllegalStateException("the class path root " + root + " is no path", unreadable);
+        }
+        boolean ownFiles = directory.startsWith(own);
+        try (Stream<Path> files = Files.walk(directory)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".sql") && Files.isRegularFile(f)).sorted().toList()) {
+                String name = CLASSPATH + location + "/"
+                    + directory.relativize(file).toString().replace(File.separatorChar, '/');
+                if (seen.add(name) && !ownFiles) {
+                    found.put(name, text(file));
+                }
+            }
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
+    }
+
+    private static String strip(String path) {
+        String stripped = path.strip();
+        while (stripped.startsWith("/")) {
+            stripped = stripped.substring(1);
+        }
+        while (stripped.endsWith("/")) {
+            stripped = stripped.substring(0, stripped.length() - 1);
+        }
+        return stripped;
     }
 
     /** Every Java source under the base package of the main sources, in a stable order. */
