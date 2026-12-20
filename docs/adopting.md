@@ -54,7 +54,27 @@ departure at all is listed in [CATALOGUE.md](../CATALOGUE.md).
 The text probes read the module's files relative to the directory the build
 runs from: `src/main/java`, `src/main/resources` and `src/test/java` by default,
 each settable under `settings.SourceTree` (`mainJava`, `mainResources`,
-`testJava`, `configuration`, `migrationLines`, `declaration`, `tools`).
+`testJava`, `configuration`, `migrationLines`, `composedMigrationLines`,
+`declaration`, `tools`).
+
+`composedMigrationLines` is for an edition module that runs no migrations of
+its own and composes those of the core, which lie in a library on its class
+path: it names their location, `classpath:<path>`, several separated by
+commas, so that an applied core migration that unbinds the tenant in its own
+text can stand there as a departure of `isolation.MigrationCallbackWitnessProbe`
+with the same reason as in the core:
+
+```yaml
+settings:
+  SourceTree:
+    composedMigrationLines: classpath:db/migration
+```
+
+The kit reads the `.sql` files under each location from the class path of the
+test run, from a JAR and from a directory outside the module alike, and
+refuses a location under which the class path holds none and an entry without
+`classpath:`, naming the key. A composed line is no migration line of the
+module: `migrationLines` and every probe that reads it stay as they are.
 
 ## Which probes run: the profile's manifest
 
@@ -613,6 +633,18 @@ that deliberately is not, or that shows a row to every tenant, is a
 departure, declared under `exceptions` with the target `schema.table` and its
 reason, for `RowLevelSecurityProbe`, `FailClosedProbe` or
 `TenancyCompletenessProbe`.
+
+`isolation.MigrationCallbackWitnessProbe` witnesses the migrations as the
+image runs them and finds a command that ran without the tenant bound at the
+one migration file whose text holds its transaction: a file of the module's
+migration lines by its path relative to the module directory
+(`src/main/resources/db/migration/V3__grants.sql`), a file under a composed
+migration line (`settings.SourceTree.composedMigrationLines`) by
+`classpath:<line>/<file>` (`classpath:db/migration/V9__example.sql`), and what
+no single file holds at `migrations`. A departure is admissible only for such a
+file, as an applied migration that unbinds the tenant in its own text (C18.1):
+an edition module that composes the core's migrations declares the same
+departure as the core, by the classpath name and with the core's reason.
 
 The probe fixture adds what is the service's fact: `database.before` creates
 the roles the platform creates for a real service -- a migrator that is no

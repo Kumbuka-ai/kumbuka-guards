@@ -11,6 +11,62 @@ What changed between the released versions of the kit, for a service that
 moves its pin. Every release is published to GitHub Packages from its tag
 (see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
 
+## 0.1.9 against 0.1.8
+
+`settings.SourceTree` takes an optional key `composedMigrationLines`: the
+locations, written `classpath:<path>` and separated by commas, of the
+migrations an edition module composes from the core, which lie in a library
+on its class path. `MigrationCallbackWitnessProbe` reads them, so that an
+applied core migration that unbinds the tenant in its own text can stand in
+the edition module as a departure with the same reason as in the core.
+
+- An edition module runs no migrations of its own; its image runs those of
+  the core. Where the core declares an applied migration that unbinds the
+  tenant in its own text as a departure of `MigrationCallbackWitnessProbe`
+  (C18.1), the probe in the edition module found the same commands at
+  `migrations`, because no file of the module holds them, and admits no
+  departure there.
+- With the key, the probe searches the `.sql` files under each named location
+  as the class path of the test run resolves them -- entries of a JAR and
+  files of a directory outside the module alike -- besides the files of the
+  module's own migration lines, and names such a file
+  `classpath:<line>/<file>`. A departure is admissible for a `.sql` file under
+  a named location, as for a file of a migration line of the module. Every
+  other rule of the probe stays: a departure for `migrations` or any other
+  target is not admissible, a declared migration without a command that ran
+  without the binding is stale, and a command without the binding in a
+  migration not declared is a finding, whether the file is the module's or
+  the core's.
+- `SourceTree.composedMigrations()` refuses a location under which the class
+  path holds no `.sql` file and an entry without `classpath:`, naming the key.
+  A file of a directory under the module directory is the module's and is
+  left out, so that a migration of the module is not held twice.
+- A composed location is no migration line of the module:
+  `SourceTree.migrationLines()` and `carriesMigrationLines()` do not see it,
+  and `MigrationNamingProbe`, `ClockUsageProbe` and
+  `EnterpriseCatalogueAbsenceProbe` are unchanged.
+
+A module that does not set the key changes nothing: every probe finds what it
+found in 0.1.8 and admits the same targets. An edition module that composes
+the core's migrations from `db/migration` names the location and declares the
+core's departure by its classpath name:
+
+```yaml
+profile: edition
+service: notes
+basePackage: ai.example.notes
+exceptions:
+  - guard: MigrationCallbackWitnessProbe
+    target: classpath:db/migration/V9__example.sql
+    reason: an applied migration of the core that unbinds the tenant in its own text; an applied migration is never changed
+settings:
+  SourceTree:
+    composedMigrationLines: classpath:db/migration
+```
+
+The location must be on the class path of the run that executes the probe,
+which it is where the module depends on the core's library.
+
 ## 0.1.8 against 0.1.7
 
 The probe fixture takes an optional key `addresses.unrouted_depth`, the
