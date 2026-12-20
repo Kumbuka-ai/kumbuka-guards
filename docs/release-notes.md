@@ -15,13 +15,15 @@ moves its pin. Every release is published to GitHub Packages from its tag
 
 The probe fixture takes an optional key `addresses.unrouted_depth`, the
 number of segments below the address of an object from which a service routes
-nothing. `CheckOrderConformanceProbe` and `NotFoundIdentityProbe` ask their
-path no route carries that deep, so that a service whose addresses carry
-further objects below an object can pass them while it answers as its
-contract demands.
+nothing. `CheckOrderConformanceProbe` and `NotFoundIdentityProbe` append that
+many segments of the kit's marker to the address they ask below, so that a
+service whose addresses carry further objects below an object can pass them
+while it answers as its contract demands. The kit does not check the depth a
+service names: where the service routes something there, it does not answer
+`NOT_FOUND` 404 and the probe is red.
 
-- Both probes built the path no route carries as one segment of the kit's
-  marker below an object (`CheckOrderConformanceProbe` below an object it
+- Both probes built the path they expect no route to carry as one segment of
+  the kit's marker below an object (`CheckOrderConformanceProbe` below an object it
   creates, `NotFoundIdentityProbe` below the absent address) and expected
   `NOT_FOUND` 404 without `data` there (C8.3, C8.4). For a service whose
   addresses go deeper, that path is a routed address: a read of a part of a
@@ -36,8 +38,9 @@ contract demands.
   object's own path.
 - The key takes a whole number from 1 to 8. The kit refuses any other value
   -- 0, a negative number, more than 8, a fraction, a number written as a
-  text -- naming the resource and the field, as it refuses every other
-  defect of the fixture.
+  text, a boolean, a key that is present and null -- naming the resource and
+  the field, as it refuses every other defect of the fixture. The depth is 1
+  only where the key is absent.
 
 A service that does not set the key changes nothing: the depth is 1, and both
 probes ask the same path and expect the same answer as in 0.1.7. A service

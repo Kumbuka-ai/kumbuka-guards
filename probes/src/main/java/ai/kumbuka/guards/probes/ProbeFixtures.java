@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  * addresses:
  *   absent: notes://probe-notes/note/999999      # well formed, nothing there
  *   invisible: notes://other-notes/note/1        # an object the writer does not see
-  unrouted_depth: 1               # optional: segments below an object from which nothing is routed
+ *   unrouted_depth: 1                            # optional: marker segments below the address, the depth the service routes nothing at
  * database:
  *   before: [probe/roles.sql]       # run before the service starts
  *   after: [probe/directory.sql]    # run once it is ready
@@ -61,12 +61,14 @@ import java.util.stream.Collectors;
  * assigned: [fields.number]         # optional: members of an answer the service assigns to each object
  * </pre>
  *
- * <p>{@code addresses.unrouted_depth} is where the probes look for a path no
- * route carries: that many segments of the kit's marker below the address of
- * an object. Without it the depth is 1, one segment below the object. A
- * service whose addresses carry further objects below an object (a part of a
- * document below the document) names the depth from which nothing is routed
- * any more, 2 where one level of objects lies below an object.
+ * <p>{@code addresses.unrouted_depth} is the number of segments of the kit's
+ * marker the probes append to the REST path of an address to ask a path they
+ * expect no route to carry. Without it the depth is 1. A service whose
+ * addresses carry further objects below an object (a part of a document below
+ * the document) names the depth from which it routes nothing any more, 2 where
+ * one level of objects lies below an object. Nothing here checks that choice:
+ * where the service routes something at that depth, it does not answer
+ * {@code NOT_FOUND} 404 and the probe is red.
  */
 public final class ProbeFixtures {
 

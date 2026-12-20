@@ -69,8 +69,8 @@ public record Bindings(String scope, String address, String unique) {
 
     /**
      * A path {@code depth} segments below the REST path of {@code address}, each
-     * segment the kit's marker {@link WireRules#MARK}: the path the probes take
-     * for one no route carries.
+     * segment the kit's marker {@link WireRules#MARK}: the path the probes ask
+     * where they expect that no route carries it.
      */
     public static String below(String address, int depth) {
         if (depth < 1) {

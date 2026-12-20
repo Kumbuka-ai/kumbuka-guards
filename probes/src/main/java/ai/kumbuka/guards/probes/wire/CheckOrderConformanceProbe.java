@@ -40,11 +40,13 @@ import java.util.Map;
  * {@code data.accepts} for a method or a colon verb the address does not carry.
  * A call without a token gets the protocol's challenge, no envelope.
  *
- * <p>The path below an object is {@code addresses.unrouted_depth} segments of
- * the kit's marker below the address of an object the probe creates, one where
+ * <p>The path below an object is the REST path of an object the probe creates
+ * plus {@code addresses.unrouted_depth} segments of the kit's marker, one where
  * the probe fixture names no depth: a service whose addresses carry further
- * objects below an object names the depth from which nothing is routed. The
- * method and the colon verb not carried are tried on the object's own path.
+ * objects below an object names the depth from which it routes nothing. Where
+ * it routes something at that depth after all, it does not answer
+ * {@code NOT_FOUND} 404 and the probe is red. The method and the colon verb not
+ * carried are tried on the object's own path.
  *
  * <p>The order of permission and lock (the permission refusal before
  * {@code SCOPE_LOCKED}) depends on roles held in the service's database and is

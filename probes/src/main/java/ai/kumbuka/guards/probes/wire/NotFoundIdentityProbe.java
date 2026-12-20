@@ -39,10 +39,12 @@ import java.util.Map;
  * and the MCP text equals the REST body: a difference of one byte would tell a
  * caller which of the causes it hit.
  *
- * <p>The path no route carries is {@code addresses.unrouted_depth} segments of
- * the kit's marker below the absent address, one where the probe fixture names
- * no depth: a service whose addresses carry further objects below an object
- * names the depth from which nothing is routed.
+ * <p>The path no route carries is the REST path of the absent address plus
+ * {@code addresses.unrouted_depth} segments of the kit's marker, one where the
+ * probe fixture names no depth: a service whose addresses carry further objects
+ * below an object names the depth from which it routes nothing. Where it routes
+ * something at that depth after all, it does not answer {@code NOT_FOUND} 404
+ * and the probe is red.
  *
  * <p>Admits no declared departure: C8.4 holds for every service.
  */
