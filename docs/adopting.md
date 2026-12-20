@@ -475,6 +475,7 @@ scopes:
 addresses:
   absent: notes://probe-notes/note/999999     # well formed, nothing there
   invisible: notes://other-notes/note/1       # an object the writer does not see
+  unrouted_depth: 1                           # optional: segments below an object from which nothing is routed
 database:
   before: [probe/roles.sql]                   # run as the database owner before the service starts
   after: [probe/directory.sql]                # run once it is ready: the directory and the seed
@@ -514,13 +515,28 @@ service assigns belong here: the probe refuses a path that names an argument
 of the create or the update, or a member that holds one, since leaving it out
 could hide a finding.
 
+**The unrouted depth.** `CheckOrderConformanceProbe` and
+`NotFoundIdentityProbe` ask a path no route carries and expect `NOT_FOUND` 404
+without `data` there, byte for byte the answer of every other cause (C8.3,
+C8.4). They build that path from the address of an object and
+`addresses.unrouted_depth` segments of the kit's marker below it. Without the
+key the depth is 1: one segment below an object, which is unrouted for a
+service whose addresses end at the object. A service whose addresses carry
+further objects below an object names the depth from which nothing is routed
+any more: where a part of a document sits one segment below the document's
+address, one segment below a document is a routed address that answers its own
+refusal (a missing required argument, say, which C1.3 decides before the
+object), so that service writes `unrouted_depth: 2`. The key takes a whole
+number from 1 to 8; the path stays below a real object and carries only the
+kit's marker, so it cannot point at a route.
+
 Data a service reads but the platform writes -- the scope directory, the
 grants -- is laid down by the fixture's SQL files, written with the
 placeholders of the environment table, never by the probe. The kit refuses a
 fixture with an unknown key at any level, a missing role or field, a method
 or path that cannot be a call, a placeholder it does not know, an SQL file it
-cannot find, and an assigned member that is no path of member names, and
-names the field.
+cannot find, an assigned member that is no path of member names, and an
+unrouted depth that is no whole number from 1 to 8, and names the field.
 
 **The execution.** A service runs the black-box probes with Failsafe, in one
 execution of its own, after its image exists:

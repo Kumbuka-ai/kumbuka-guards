@@ -11,6 +11,51 @@ What changed between the released versions of the kit, for a service that
 moves its pin. Every release is published to GitHub Packages from its tag
 (see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
 
+## 0.1.8 against 0.1.7
+
+The probe fixture takes an optional key `addresses.unrouted_depth`, the
+number of segments below the address of an object from which a service routes
+nothing. `CheckOrderConformanceProbe` and `NotFoundIdentityProbe` ask their
+path no route carries that deep, so that a service whose addresses carry
+further objects below an object can pass them while it answers as its
+contract demands.
+
+- Both probes built the path no route carries as one segment of the kit's
+  marker below an object (`CheckOrderConformanceProbe` below an object it
+  creates, `NotFoundIdentityProbe` below the absent address) and expected
+  `NOT_FOUND` 404 without `data` there (C8.3, C8.4). For a service whose
+  addresses go deeper, that path is a routed address: a read of a part of a
+  document one segment below the document's address that lacks a required
+  argument answers `ARGUMENT_MISSING` 400, as C1.3 demands, and both probes
+  reported it.
+- They now ask `addresses.unrouted_depth` segments of the marker below the
+  same address. Their expectation is unchanged: `NOT_FOUND` 404 without
+  `data`, byte for byte the answer of every other cause in
+  `NotFoundIdentityProbe`, and neither probe admits a declared departure.
+  `PUT` and the colon verb of `CheckOrderConformanceProbe` stay on the
+  object's own path.
+- The key takes a whole number from 1 to 8. The kit refuses any other value
+  -- 0, a negative number, more than 8, a fraction, a number written as a
+  text -- naming the resource and the field, as it refuses every other
+  defect of the fixture.
+
+A service that does not set the key changes nothing: the depth is 1, and both
+probes ask the same path and expect the same answer as in 0.1.7. A service
+whose addresses carry objects one level below an object -- a document at
+`docs://<scope>/<folder>/<document>` and its sections at
+`docs://<scope>/<folder>/<document>/<section>`, say -- names the depth at
+which nothing is routed, one segment below the address of a section:
+
+```yaml
+addresses:
+  absent: docs://probe-docs/folder/999999
+  invisible: docs://other-docs/folder/1
+  unrouted_depth: 2
+```
+
+Code that builds `ProbeFixture.Addresses` itself keeps the two-argument
+constructor, which means a depth of 1.
+
 ## 0.1.7 against 0.1.6
 
 The canonical source `TenantRequestFilter` lets a technical failure of the

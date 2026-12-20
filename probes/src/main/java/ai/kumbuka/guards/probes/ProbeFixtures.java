@@ -31,8 +31,9 @@ import java.util.stream.Collectors;
  * the field: a missing resource, a key the format does not know at any level,
  * a missing required field, a role the probes need and the fixture lacks, an
  * HTTP method or a path that cannot be a call, a placeholder the kit does not
- * know, an SQL file that is not on the class path, and an assigned member that
- * is no path of member names.
+ * know, an SQL file that is not on the class path, an assigned member that
+ * is no path of member names, and an unrouted depth that is no whole number
+ * from 1 to 8.
  *
  * <pre>
  * scopes:
@@ -42,6 +43,7 @@ import java.util.stream.Collectors;
  * addresses:
  *   absent: notes://probe-notes/note/999999      # well formed, nothing there
  *   invisible: notes://other-notes/note/1        # an object the writer does not see
+  unrouted_depth: 1               # optional: segments below an object from which nothing is routed
  * database:
  *   before: [probe/roles.sql]       # run before the service starts
  *   after: [probe/directory.sql]    # run once it is ready
@@ -58,6 +60,13 @@ import java.util.stream.Collectors;
  *   remove: ...                     # optional
  * assigned: [fields.number]         # optional: members of an answer the service assigns to each object
  * </pre>
+ *
+ * <p>{@code addresses.unrouted_depth} is where the probes look for a path no
+ * route carries: that many segments of the kit's marker below the address of
+ * an object. Without it the depth is 1, one segment below the object. A
+ * service whose addresses carry further objects below an object (a part of a
+ * document below the document) names the depth from which nothing is routed
+ * any more, 2 where one level of objects lies below an object.
  */
 public final class ProbeFixtures {
 
@@ -69,7 +78,11 @@ public final class ProbeFixtures {
 
     private static final Set<String> TOP = Set.of("scopes", "addresses", "database", "calls", "assigned");
     private static final Set<String> SCOPES = Set.of("visible", "invisible", "locked");
-    private static final Set<String> ADDRESSES = Set.of("absent", "invisible");
+    /** The least and the greatest depth below an object at which a service may say nothing is routed. */
+    public static final int MIN_UNROUTED_DEPTH = 1;
+    public static final int MAX_UNROUTED_DEPTH = 8;
+
+    private static final Set<String> ADDRESSES = Set.of("absent", "invisible", "unrouted_depth");
     private static final Set<String> DATABASE = Set.of("before", "after", "grants");
     private static final java.util.regex.Pattern RELATION =
         java.util.regex.Pattern.compile("[a-z_][a-z0-9_]{0,62}\\.[a-z_][a-z0-9_]{0,62}");
@@ -101,7 +114,8 @@ public final class ProbeFixtures {
         unknown(resource, "addresses.", addresses, ADDRESSES);
         ProbeFixture.Addresses addressed = new ProbeFixture.Addresses(
             address(resource, "addresses.absent", addresses.get("absent")),
-            address(resource, "addresses.invisible", addresses.get("invisible")));
+            address(resource, "addresses.invisible", addresses.get("invisible")),
+            depth(resource, "addresses.unrouted_depth", addresses.get("unrouted_depth")));
         JsonNode database = object(resource, "database", root.get("database"), false);
         unknown(resource, "database.", database, DATABASE);
         JsonNode calls = object(resource, "calls", root.get("calls"), true);
@@ -250,6 +264,20 @@ public final class ProbeFixtures {
                 + "<scheme>://<scope>/...");
         }
         return address;
+    }
+
+    /** A whole number from 1 to 8, written as a number; 1 where the fixture names none. */
+    private static int depth(String resource, String field, JsonNode node) {
+        if (node == null || node.isNull()) {
+            return MIN_UNROUTED_DEPTH;
+        }
+        if (!node.isIntegralNumber() || !node.canConvertToInt() || node.intValue() < MIN_UNROUTED_DEPTH
+                || node.intValue() > MAX_UNROUTED_DEPTH) {
+            throw new ProbeFixtureException(resource, field + ": '" + node + "' is no depth; write a whole number "
+                + "from " + MIN_UNROUTED_DEPTH + " to " + MAX_UNROUTED_DEPTH + ", the segments below the address of "
+                + "an object from which the service routes nothing");
+        }
+        return node.intValue();
     }
 
     private static List<String> sql(String resource, String field, JsonNode node) {

@@ -39,6 +39,11 @@ import java.util.Map;
  * and the MCP text equals the REST body: a difference of one byte would tell a
  * caller which of the causes it hit.
  *
+ * <p>The path no route carries is {@code addresses.unrouted_depth} segments of
+ * the kit's marker below the absent address, one where the probe fixture names
+ * no depth: a service whose addresses carry further objects below an object
+ * names the depth from which nothing is routed.
+ *
  * <p>Admits no declared departure: C8.4 holds for every service.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -68,7 +73,7 @@ public final class NotFoundIdentityProbe {
             write.put("conflict_token", "stale-" + WireRules.MARK);
             writes.put(cause, writer.tool(service.tool(Role.UPDATE), write));
         });
-        overRest.put("unrouted", writer.get(Bindings.pathOf(absent) + "/" + WireRules.MARK));
+        overRest.put("unrouted", writer.get(Bindings.below(absent, service.fixture().addresses().unroutedDepth())));
 
         oneAnswer(findings, "REST read", overRest);
         oneAnswer(findings, "REST read under Kumbuka-Surface: assistant", asAssistant);
