@@ -517,9 +517,10 @@ could hide a finding.
 
 **The unrouted depth.** `CheckOrderConformanceProbe` and
 `NotFoundIdentityProbe` each ask one path below an address and expect
-`NOT_FOUND` 404 without `data` there, byte for byte the answer of every other
-cause (C8.3, C8.4). The path is the REST path of the object the probe creates
-(for `NotFoundIdentityProbe`, of the absent address) plus
+`NOT_FOUND` 404 without `data` there (C8.3); `NotFoundIdentityProbe` also
+expects that answer byte for byte the answer of every other cause (C8.4). The
+path is the REST path of the object the probe creates (for
+`NotFoundIdentityProbe`, of the absent address) plus
 `addresses.unrouted_depth` segments of the kit's marker. Without the key the
 depth is 1, one segment. The service chooses the depth as the one from which
 it routes nothing any more: where a part of a document sits one segment below
