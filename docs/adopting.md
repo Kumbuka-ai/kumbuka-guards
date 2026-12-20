@@ -71,9 +71,12 @@ settings:
 ```
 
 The kit reads the `.sql` files under each location from the class path of the
-test run, from a JAR and from a directory outside the module alike, and
+test run, from a JAR that carries directory entries for the location (a JAR
+built with Maven does) and from a directory outside the module alike, and
 refuses a location under which the class path holds none and an entry without
-`classpath:`, naming the key. A composed line is no migration line of the
+`classpath:`, naming the key. A JAR without directory entries for the location
+is not found on the class path and not read: a location whose files lie only
+in such a JAR is refused, naming the key. A composed line is no migration line of the
 module: `migrationLines` and every probe that reads it stay as they are.
 
 ## Which probes run: the profile's manifest

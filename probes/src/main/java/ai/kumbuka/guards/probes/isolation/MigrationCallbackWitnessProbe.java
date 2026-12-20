@@ -65,7 +65,10 @@ import java.util.stream.Stream;
  * too, each named {@code classpath:<line>/<file>}
  * ({@code classpath:db/migration/V9__example.sql}), so that an applied core
  * migration that unbinds the tenant in its own text can stand there as a
- * departure with the same reason as in the core. Where no single file holds
+ * departure with the same reason as in the core. A library is read where its
+ * JAR carries directory entries for the location, as a JAR built with Maven
+ * does; a location whose files lie only in a JAR without them is refused,
+ * naming the key. Where no single file holds
  * them all -- a placeholder whose value is no such run, a Java migration, a
  * group of migrations in one transaction, a migration that is no file of the
  * module and of no composed migration line -- the command is found at

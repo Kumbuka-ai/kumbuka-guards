@@ -27,8 +27,9 @@ the edition module as a departure with the same reason as in the core.
   `migrations`, because no file of the module holds them, and admits no
   departure there.
 - With the key, the probe searches the `.sql` files under each named location
-  as the class path of the test run resolves them -- entries of a JAR and
-  files of a directory outside the module alike -- besides the files of the
+  as the class path of the test run resolves them -- entries of a JAR that
+  carries directory entries for the location (a JAR built with Maven does)
+  and files of a directory outside the module alike -- besides the files of the
   module's own migration lines, and names such a file
   `classpath:<line>/<file>`. A departure is admissible for a `.sql` file under
   a named location, as for a file of a migration line of the module. Every
@@ -39,6 +40,9 @@ the edition module as a departure with the same reason as in the core.
   the core's.
 - `SourceTree.composedMigrations()` refuses a location under which the class
   path holds no `.sql` file and an entry without `classpath:`, naming the key.
+  A JAR without directory entries for the location is not found on the class
+  path and not read; a location whose files lie only in such a JAR is refused
+  the same way, and the refusal names this cause.
   A file of a directory under the module directory is the module's and is
   left out, so that a migration of the module is not held twice.
 - A composed location is no migration line of the module:

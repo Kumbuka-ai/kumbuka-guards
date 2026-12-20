@@ -32,8 +32,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code .sql} files the class path of the test run holds under each, from a
  * JAR and from a directory outside the module alike, named
  * {@code classpath:<line>/<file>}; a file of the module is left out, and a
- * line under which the class path holds nothing, or an entry that is no
- * {@code classpath:} location, is refused naming the key. The migration lines
+ * line under which the class path holds nothing -- a JAR without directory
+ * entries for the line among it -- or an entry that is no {@code classpath:}
+ * location, is refused naming the key. The migration lines
  * of the module stay as they are.
  */
 class ComposedMigrationsTest {
@@ -81,6 +82,19 @@ class ComposedMigrationsTest {
         assertThatThrownBy(() -> composed(classPath, module, "classpath:db/migration, classpath:db/elsewhere"))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("classpath:db/elsewhere (" + KEY + ") holds no .sql file on the class path");
+    }
+
+    @Test
+    void a_jar_without_directory_entries_for_the_line_is_refused_naming_the_key_and_the_missing_entries()
+            throws IOException {
+        Path module = module();
+        URL[] classPath = {jarWithoutDirectories()};
+
+        assertThatThrownBy(() -> composed(classPath, module, "classpath:db/migration"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("classpath:db/migration (" + KEY + ") holds no .sql file on the class path")
+            .hasMessageContaining("a probe over an empty line would pass whatever the composed image does")
+            .hasMessageContaining("a JAR without directory entries for the location is not read");
     }
 
     @Test
@@ -153,6 +167,15 @@ class ComposedMigrationsTest {
                 entry(out, "db/migration/README.txt", "not a migration\n");
                 entry(out, "db/other/V1__elsewhere.sql", "CREATE TABLE core.other (id uuid);\n");
             }
+        }
+        return jar.toUri().toURL();
+    }
+
+    /** A JAR that holds a migration below the line but no directory entry for it or its parent. */
+    private URL jarWithoutDirectories() throws IOException {
+        Path jar = work.resolve("bare.jar");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+            entry(out, "db/migration/V1__a.sql", "CREATE TABLE core.a (id uuid);\n");
         }
         return jar.toUri().toURL();
     }

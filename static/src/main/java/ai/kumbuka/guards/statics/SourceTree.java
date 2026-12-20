@@ -219,14 +219,17 @@ public final class SourceTree {
 
     /**
      * The text of every {@code .sql} file under the composed migration lines,
-     * as the class path of the test run resolves them -- entries of a JAR and
-     * files of a directory alike, below each line at any depth -- by its name
-     * {@code classpath:<line>/<path below the line>}, in a stable order. A
-     * file of a directory under the module directory is the module's own and
-     * is left out, so that a migration of the module is not held twice. A
-     * line under which the class path holds no {@code .sql} file is refused:
-     * a probe over it would find nothing, and finding nothing reads as a clean
-     * bill of health.
+     * as the class path of the test run resolves them -- entries of a JAR that
+     * carries directory entries for the line (a JAR built with Maven does) and
+     * files of a directory outside the module alike, below each line at any
+     * depth -- by its name {@code classpath:<line>/<path below the line>}, in a
+     * stable order. A file of a directory under the module directory is the
+     * module's own and is left out, so that a migration of the module is not
+     * held twice. A line under which the class path holds no {@code .sql} file
+     * is refused, naming the key: a probe over it would find nothing, and
+     * finding nothing reads as a clean bill of health. A JAR without directory
+     * entries for the line is not found by the class path and so not read; a
+     * line whose files lie only in such a JAR is refused the same way.
      */
     public Map<String, String> composedMigrations() {
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
@@ -253,7 +256,9 @@ public final class SourceTree {
             if (seen.isEmpty()) {
                 throw new IllegalStateException("the composed migration line " + line
                     + " (settings.SourceTree.composedMigrationLines) holds no .sql file on the class path of the "
-                    + "test run; a probe over an empty line would pass whatever the composed image does");
+                    + "test run; a probe over an empty line would pass whatever the composed image does. A JAR is "
+                    + "found only where it carries directory entries for the location, as a JAR built with Maven "
+                    + "does; a JAR without directory entries for the location is not read");
             }
         }
         return migrations;
