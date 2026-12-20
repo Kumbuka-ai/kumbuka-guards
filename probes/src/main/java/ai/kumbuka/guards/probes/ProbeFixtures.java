@@ -266,9 +266,12 @@ public final class ProbeFixtures {
         return address;
     }
 
-    /** A whole number from 1 to 8, written as a number; 1 where the fixture names none. */
+    /**
+     * A whole number from 1 to 8, written as a number; 1 only where the key is absent. A key that is
+     * present and null is refused like any other value that is no depth.
+     */
     private static int depth(String resource, String field, JsonNode node) {
-        if (node == null || node.isNull()) {
+        if (node == null) {
             return MIN_UNROUTED_DEPTH;
         }
         if (!node.isIntegralNumber() || !node.canConvertToInt() || node.intValue() < MIN_UNROUTED_DEPTH

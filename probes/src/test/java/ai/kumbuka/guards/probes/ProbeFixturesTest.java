@@ -99,6 +99,21 @@ class ProbeFixturesTest {
     }
 
     @Test
+    void refuses_an_unrouted_depth_named_as_null() {
+        refusedDepth("fixtures/unrouted-depth-null.yaml", "null");
+    }
+
+    @Test
+    void refuses_an_unrouted_depth_named_as_tilde() {
+        refusedDepth("fixtures/unrouted-depth-tilde.yaml", "null");
+    }
+
+    @Test
+    void refuses_an_unrouted_depth_named_as_boolean() {
+        refusedDepth("fixtures/unrouted-depth-true.yaml", "true");
+    }
+
+    @Test
     void refuses_a_missing_role_or_field() {
         refused("fixtures/missing-read.yaml", "calls.read: required; the probes need the call that plays this role");
         refused("fixtures/missing-visible.yaml", "scopes.visible: required and must not be empty");
@@ -118,6 +133,11 @@ class ProbeFixturesTest {
     void refuses_an_sql_file_it_cannot_find_and_a_fixture_that_is_absent() {
         refused("fixtures/missing-sql.yaml", "database.after[0]: 'fixtures/absent.sql' is not on the class path");
         refused("fixtures/absent.yaml", "probe fixture 'fixtures/absent.yaml': not found on the class path");
+    }
+
+    private static void refusedDepth(String resource, String given) {
+        refused(resource, "probe fixture '" + resource + "': addresses.unrouted_depth: '" + given
+            + "' is no depth; write a whole number from 1 to 8");
     }
 
     private static void refused(String resource, String message) {
