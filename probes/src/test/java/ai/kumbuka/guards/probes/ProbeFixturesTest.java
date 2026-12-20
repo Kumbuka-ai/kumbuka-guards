@@ -78,6 +78,27 @@ class ProbeFixturesTest {
     }
 
     @Test
+    void reads_the_unrouted_depth_and_takes_one_where_it_is_not_named() {
+        assertThat(ProbeFixtures.load("fixtures/good.yaml").addresses().unroutedDepth()).as("not named").isEqualTo(1);
+        assertThat(ProbeFixtures.load("fixtures/unrouted-depth-2.yaml").addresses().unroutedDepth()).isEqualTo(2);
+        assertThat(ProbeFixtures.load("fixtures/unrouted-depth-8.yaml").addresses().unroutedDepth()).isEqualTo(8);
+        assertThat(new ProbeFixture.Addresses("notes://probe-notes/note/999", "notes://other-notes/note/1")
+            .unroutedDepth()).as("the two-argument form").isEqualTo(1);
+    }
+
+    @Test
+    void refuses_an_unrouted_depth_that_is_no_whole_number_from_one_to_eight() {
+        for (String given : java.util.List.of("0", "9", "negative", "text", "fraction")) {
+            String resource = "fixtures/unrouted-depth-" + given + ".yaml";
+            refused(resource, "probe fixture '" + resource + "': addresses.unrouted_depth: ");
+            refused(resource, "is no depth; write a whole number from 1 to 8");
+        }
+        refused("fixtures/unrouted-depth-text.yaml", "addresses.unrouted_depth: '\"2\"' is no depth");
+        refused("fixtures/unrouted-depth-fraction.yaml", "addresses.unrouted_depth: '1.5' is no depth");
+        refused("fixtures/unrouted-depth-negative.yaml", "addresses.unrouted_depth: '-1' is no depth");
+    }
+
+    @Test
     void refuses_a_missing_role_or_field() {
         refused("fixtures/missing-read.yaml", "calls.read: required; the probes need the call that plays this role");
         refused("fixtures/missing-visible.yaml", "scopes.visible: required and must not be empty");

@@ -63,6 +63,9 @@ class ProfilesTest {
             "fixture.scope_directory", "fixture.scope_access");
         assertThat(ProbeFixtures.load("kumbuka-guards-probe-without-remove.yaml").call(ProbeFixture.Role.REMOVE))
             .isEmpty();
+        assertThat(sound.addresses().unroutedDepth()).isEqualTo(1);
+        assertThat(ProbeFixtures.load("kumbuka-guards-probe-unrouted-depth.yaml").addresses().unroutedDepth())
+            .isEqualTo(2);
         assertThat(ProbeFixtures.load("kumbuka-guards-probe-exempt-migrator.yaml").database().before())
             .containsExactly("probe/roles-exempt-migrator.sql");
     }

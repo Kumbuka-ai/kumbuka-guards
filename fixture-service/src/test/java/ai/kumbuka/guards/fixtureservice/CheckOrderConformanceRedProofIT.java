@@ -19,6 +19,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 class CheckOrderConformanceRedProofIT {
 
+    /** The probe fixture that puts the path no route carries two segments below an object. */
+    private static final String DEPTH_TWO = "kumbuka-guards-probe-unrouted-depth.yaml";
+
     @Test
     void red_against_check_order() {
         RedProof.red(CheckOrderConformanceProbe.class, "profiles/check-order.yaml",
@@ -29,6 +32,18 @@ class CheckOrderConformanceRedProofIT {
     @Test
     void green_against_the_sound_service() {
         RedProof.green(CheckOrderConformanceProbe.class);
+    }
+
+    @Test
+    void green_against_the_sound_service_with_an_unrouted_depth_of_two() {
+        RedProof.green(CheckOrderConformanceProbe.class, DEPTH_TWO);
+    }
+
+    @Test
+    void red_against_its_defect_with_an_unrouted_depth_of_two() {
+        RedProof.red(CheckOrderConformanceProbe.class, "profiles/check-order.yaml", DEPTH_TWO,
+            "REST update of the invisible object without a conflict token: answered 428",
+            "without a conflict token: answered");
     }
 
     @Test

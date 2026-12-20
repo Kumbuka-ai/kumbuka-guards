@@ -23,6 +23,15 @@ class BindingsTest {
     }
 
     @Test
+    void puts_a_path_the_given_number_of_marker_segments_below_an_object() {
+        String address = "notes://probe-notes/note/7";
+        assertThat(Bindings.below(address, 1)).isEqualTo(Bindings.pathOf(address) + "/" + WireRules.MARK)
+            .isEqualTo("/api/probe-notes/note/7/zzprobe7781");
+        assertThat(Bindings.below(address, 2)).isEqualTo("/api/probe-notes/note/7/zzprobe7781/zzprobe7781");
+        assertThatThrownBy(() -> Bindings.below(address, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void renders_each_placeholder_and_a_fresh_unique_value_each_time() {
         Bindings bindings = new Bindings("probe-notes", "notes://probe-notes/note/7", "u1");
         assertThat(bindings.render("{path}:withdraw {scope} {unique} {address}"))
