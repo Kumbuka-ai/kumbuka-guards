@@ -34,11 +34,15 @@ class CheckOrderConformanceRedProofIT {
         RedProof.green(CheckOrderConformanceProbe.class);
     }
 
+    // The fixture service routes nothing below an object at any depth, so this case shows only that depth 2
+    // changes nothing here; that the probe uses the depth is shown by UnroutedDepthTest alone.
     @Test
     void green_against_the_sound_service_with_an_unrouted_depth_of_two() {
         RedProof.green(CheckOrderConformanceProbe.class, DEPTH_TWO);
     }
 
+    // The fixture service routes nothing below an object at any depth, so this case shows only that the red proof
+    // stays red with depth 2; that the probe uses the depth is shown by UnroutedDepthTest alone.
     @Test
     void red_against_its_defect_with_an_unrouted_depth_of_two() {
         RedProof.red(CheckOrderConformanceProbe.class, "profiles/check-order.yaml", DEPTH_TWO,
