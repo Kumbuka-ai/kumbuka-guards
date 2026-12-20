@@ -41,9 +41,10 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * service the test serves itself whose addresses carry one level of objects
  * below an object: one segment below an object is a routed address whose read
  * lacks a required argument and answers {@code ARGUMENT_MISSING} 400, as C1.3
- * requires; two segments below, nothing is routed and the answer is
- * {@code NOT_FOUND} 404 without {@code data}, byte for byte the answer of every
- * other cause.
+ * requires; two segments below, nothing is routed and both probes expect
+ * {@code NOT_FOUND} 404 without {@code data} there (C8.3);
+ * {@code NotFoundIdentityProbe} also expects that answer byte for byte the
+ * answer of every other cause (C8.4).
  */
 class UnroutedDepthTest {
 
