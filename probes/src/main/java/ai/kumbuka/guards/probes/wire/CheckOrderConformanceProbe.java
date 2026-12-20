@@ -40,6 +40,14 @@ import java.util.Map;
  * {@code data.accepts} for a method or a colon verb the address does not carry.
  * A call without a token gets the protocol's challenge, no envelope.
  *
+ * <p>The path below an object is the REST path of an object the probe creates
+ * plus {@code addresses.unrouted_depth} segments of the kit's marker, one where
+ * the probe fixture names no depth: a service whose addresses carry further
+ * objects below an object names the depth from which it routes nothing. Where
+ * it routes something at that depth after all, it does not answer
+ * {@code NOT_FOUND} 404 and the probe is red. The method and the colon verb not
+ * carried are tried on the object's own path.
+ *
  * <p>The order of permission and lock (the permission refusal before
  * {@code SCOPE_LOCKED}) depends on roles held in the service's database and is
  * not measured here.
@@ -151,8 +159,9 @@ public final class CheckOrderConformanceProbe {
 
     /** A path below an object answers NOT_FOUND; a method and a colon verb not carried, VERB_NOT_CARRIED. */
     private static void unrouted(Findings findings, ServiceUnderTest service, Caller writer) {
-        String path = Bindings.pathOf((String) service.create().get("address"));
-        Answer below = writer.get(path + "/" + WireRules.MARK);
+        String address = (String) service.create().get("address");
+        String path = Bindings.pathOf(address);
+        Answer below = writer.get(Bindings.below(address, service.fixture().addresses().unroutedDepth()));
         if (below.status() != 404 || !WireRules.notFoundOffences(below.map()).isEmpty()) {
             findings.add("REST GET below an object", "answered " + below + " where the framework's 404 is due as "
                 + "NOT_FOUND without data (C8.3, C8.4)");

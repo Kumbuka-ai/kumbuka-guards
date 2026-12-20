@@ -19,6 +19,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 class NotFoundIdentityRedProofIT {
 
+    /** The probe fixture that puts the path no route carries two segments below an object. */
+    private static final String DEPTH_TWO = "kumbuka-guards-probe-unrouted-depth.yaml";
+
     @Test
     void red_against_not_found_data() {
         RedProof.red(NotFoundIdentityProbe.class, "profiles/not-found-data.yaml",
@@ -29,6 +32,22 @@ class NotFoundIdentityRedProofIT {
     @Test
     void green_against_the_sound_service() {
         RedProof.green(NotFoundIdentityProbe.class);
+    }
+
+    // The fixture service routes nothing below an object at any depth, so this case shows only that depth 2
+    // changes nothing here; that the probe uses the depth is shown by UnroutedDepthTest alone.
+    @Test
+    void green_against_the_sound_service_with_an_unrouted_depth_of_two() {
+        RedProof.green(NotFoundIdentityProbe.class, DEPTH_TWO);
+    }
+
+    // The fixture service routes nothing below an object at any depth, so this case shows only that the red proof
+    // stays red with depth 2; that the probe uses the depth is shown by UnroutedDepthTest alone.
+    @Test
+    void red_against_its_defect_with_an_unrouted_depth_of_two() {
+        RedProof.red(NotFoundIdentityProbe.class, "profiles/not-found-data.yaml", DEPTH_TWO,
+            "REST read of the invisible address: answered 404",
+            "data");
     }
 
     @Test

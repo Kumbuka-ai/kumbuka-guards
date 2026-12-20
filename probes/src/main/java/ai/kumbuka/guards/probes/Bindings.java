@@ -67,6 +67,18 @@ public record Bindings(String scope, String address, String unique) {
         return "/api/" + address.substring(address.indexOf("://") + 3);
     }
 
+    /**
+     * A path {@code depth} segments below the REST path of {@code address}, each
+     * segment the kit's marker {@link WireRules#MARK}: the path the probes ask
+     * where they expect that no route carries it.
+     */
+    public static String below(String address, int depth) {
+        if (depth < 1) {
+            throw new IllegalArgumentException("a path below an object is at least one segment deep, not " + depth);
+        }
+        return pathOf(address) + ("/" + WireRules.MARK).repeat(depth);
+    }
+
     /** The scope of a complete address: its first segment after the scheme. */
     public static String scopeOf(String address) {
         String rest = address.substring(address.indexOf("://") + 3);

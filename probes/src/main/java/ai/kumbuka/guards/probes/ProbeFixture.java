@@ -31,7 +31,8 @@ import java.util.Optional;
  *
  * @param resource  the class path resource the fixture was read from
  * @param scopes    the visible and the invisible scope
- * @param addresses an absent and an invisible address
+ * @param addresses an absent and an invisible address, and the depth below an
+ *                  object from which nothing is routed
  * @param database  the SQL files run before and after the service starts
  * @param calls     per role, the call on both surfaces
  * @param assigned  the members of an answer the service assigns to each object
@@ -72,10 +73,28 @@ public record ProbeFixture(String resource, Scopes scopes, Addresses addresses, 
     }
 
     /**
-     * A well-formed address in the visible scope at which nothing is, and the
-     * address of an object that exists in the invisible scope.
+     * A well-formed address in the visible scope at which nothing is, the
+     * address of an object that exists in the invisible scope, and the number
+     * of segments below the address of an object from which the service routes
+     * nothing. That is one for a service whose addresses end at the object; a
+     * service whose addresses carry further objects below an object names the
+     * depth at which nothing is routed any more.
+     *
+     * @param unroutedDepth from {@value ProbeFixtures#MIN_UNROUTED_DEPTH} to {@value ProbeFixtures#MAX_UNROUTED_DEPTH}
      */
-    public record Addresses(String absent, String invisible) {
+    public record Addresses(String absent, String invisible, int unroutedDepth) {
+
+        public Addresses {
+            if (unroutedDepth < ProbeFixtures.MIN_UNROUTED_DEPTH || unroutedDepth > ProbeFixtures.MAX_UNROUTED_DEPTH) {
+                throw new IllegalArgumentException("the unrouted depth is " + unroutedDepth + ", not from "
+                    + ProbeFixtures.MIN_UNROUTED_DEPTH + " to " + ProbeFixtures.MAX_UNROUTED_DEPTH);
+            }
+        }
+
+        /** Addresses of a service that routes nothing below the address of an object. */
+        public Addresses(String absent, String invisible) {
+            this(absent, invisible, ProbeFixtures.MIN_UNROUTED_DEPTH);
+        }
     }
 
     /**

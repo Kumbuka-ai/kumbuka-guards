@@ -68,6 +68,14 @@ final class RedProof {
         assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.PASSED);
     }
 
+    /** {@code probe} is green against the sound fixture service run with the probe fixture {@code fixture}. */
+    static void green(Class<?> probe, String fixture) {
+        ProbeOutcome outcome = withFixture(probe, fixture);
+        assertThat(outcome.failures()).as("%s against the sound service with %s", probe.getSimpleName(), fixture)
+            .isEmpty();
+        assertThat(outcome.verdict()).isEqualTo(ProbeOutcome.Verdict.PASSED);
+    }
+
     /** {@code probe} reports the departure its declared profile declares, with {@code expected}. */
     static void declared(Class<?> probe, String expected) {
         ProbeOutcome outcome = ProbeRunner.run(probe, "profiles/declared/" + probe.getSimpleName() + ".yaml");
