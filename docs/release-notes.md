@@ -19,9 +19,9 @@ The schema of a service declaration (`declaration-shape.schema.json`, read by
 level, each checked in its form where a build names it:
 
 - `permissions`, the permissions a build checks without a call of their own:
-  a list of at least one text, each of lower-case words separated by dots,
-  where a word after the first may carry hyphens (`example.field.reveal`,
-  `example.entry.read-text`).
+  a list of at least one text, each of two or more lower-case words
+  separated by dots, where a word after the first may carry hyphens
+  (`example.field.reveal`, `example.entry.read-text`).
 - `value_forms`, the forms a build answers in place of a value: a list of at
   least one object with exactly the members `form`, an object whose content
   is left open, and `description`, a text; both are required, and any other
