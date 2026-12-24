@@ -11,6 +11,44 @@ What changed between the released versions of the kit, for a service that
 moves its pin. Every release is published to GitHub Packages from its tag
 (see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
 
+## 0.1.10 against 0.1.9
+
+The schema of a service declaration (`declaration-shape.schema.json`, read by
+`DeclarationShape.violations`, which `DeclarationShapeProbe` and
+`DeclarationAccessProbe` both call) admits two optional members at the top
+level, each checked in its form where a build names it:
+
+- `permissions`, the permissions a build checks without a call of their own:
+  a list of at least one text, each of two or more lower-case words
+  separated by dots, where a word after the first may carry hyphens
+  (`example.field.reveal`, `example.entry.read-text`).
+- `value_forms`, the forms a build answers in place of a value: a list of at
+  least one object with exactly the members `form`, an object whose content
+  is left open, and `description`, a text; both are required, and any other
+  member of an entry is a finding.
+
+An empty list of either member is a finding (`fewer than 1 items`): a build
+that names none leaves the member out. The top level stays closed, so any
+other member is still a finding
+(`is not a member of this level`), and `shape_version` stays `"3"`. A
+service whose declaration carries neither member changes nothing: both
+probes find what they found in 0.1.9. A declaration that names both:
+
+```json
+{
+  "shape_version": "3",
+  "permissions": ["example.field.reveal", "example.entry.read-text"],
+  "value_forms": [
+    {
+      "form": { "type": "object", "properties": { "masked": { "type": "boolean" } } },
+      "description": "The value is withheld; this form stands in its place."
+    }
+  ]
+}
+```
+
+The members the contract requires are left out of the example.
+
 ## 0.1.9 against 0.1.8
 
 `settings.SourceTree` takes an optional key `composedMigrationLines`: the
