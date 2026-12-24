@@ -1,5 +1,5 @@
 {
-  "$comment": "The shape of a service declaration: rules C5.3, C5.4, C5.5 and C5.8 of the platform service contract (platform-specs code-conventions/service-contract.md). Held in the kit so that the expectation does not come from the declaration it checks; read by ai.kumbuka.guards.statics.declaration.DeclarationShape, which reads exactly the keywords used here and refuses any other. Admitted per argument beyond the members C5.4 enumerates: 'description', which the bundle ArgumentDescriptions of C12.2 publishes through the declaration. The members of a call's answer are not enumerated by the contract and are left open. Beyond what the keywords say, DeclarationShape holds: no member carries null; an argument's default is a value of its own type; value_descriptions names the values in their order; a selector's values are written with hyphens; a reason's message_pattern is the template of its first message.",
+  "$comment": "The shape of a service declaration: rules C5.3, C5.4, C5.5 and C5.8 of the platform service contract (platform-specs code-conventions/service-contract.md). Held in the kit so that the expectation does not come from the declaration it checks; read by ai.kumbuka.guards.statics.declaration.DeclarationShape, which reads exactly the keywords used here and refuses any other. Admitted at the top level beside the members C5.3 enumerates, both optional and left out by a build that names none: 'permissions', the permissions a build checks without a call of their own, and 'value_forms', the forms a build answers in place of a value, each with its description; an empty list of either is a finding. Admitted per argument beyond the members C5.4 enumerates: 'description', which the bundle ArgumentDescriptions of C12.2 publishes through the declaration. The members of a call's answer are not enumerated by the contract and are left open. Beyond what the keywords say, DeclarationShape holds: no member carries null; an argument's default is a value of its own type; value_descriptions names the values in their order; a selector's values are written with hyphens; a reason's message_pattern is the template of its first message.",
   "type": "object",
   "required": [
     "version",
@@ -48,6 +48,34 @@
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]+(\\.[a-z]+(-[a-z]+)*)+$"
+      }
+    },
+    "value_forms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "form",
+          "description"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "type": "object"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
       }
     },
     "calls": {

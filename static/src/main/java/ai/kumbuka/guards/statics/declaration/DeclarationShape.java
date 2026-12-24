@@ -25,7 +25,11 @@ import java.util.regex.Pattern;
  * <p>The schema is {@code declaration-shape.schema.json} beside this class,
  * written from the contract and from nothing a service produces. It closes
  * every level the contract enumerates, so a member the contract does not name
- * is reported as much as one it requires and that is missing. The validator
+ * is reported as much as one it requires and that is missing. Beside the
+ * members C5.3 enumerates, the top level admits two optional ones, each checked
+ * in its shape where a build names it: {@code permissions} and
+ * {@code value_forms}; an empty list of either is reported, since a build that
+ * names none leaves the member out. The validator
  * reads the keywords the schema uses and no others -- {@code type},
  * {@code required}, {@code properties}, {@code additionalProperties},
  * {@code items}, {@code minItems}, {@code enum}, {@code const}, {@code pattern}
