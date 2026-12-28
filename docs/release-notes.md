@@ -7,9 +7,11 @@ repository root for the full licence text.
 -->
 # Release notes
 
-What changed between the released versions of the kit, for a service that
-moves its pin. Every release is published to GitHub Packages from its tag
-(see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
+What changed between the released versions of the kit up to 0.1.10, for a
+service that moves its pin. Every release is published to GitHub Packages from
+its tag (see the [releases](https://github.com/Kumbuka-ai/kumbuka-guards/releases)).
+From the release after 0.1.10 on, [CHANGELOG.md](../CHANGELOG.md) holds the
+section of each release.
 
 ## 0.1.10 against 0.1.9
 
