@@ -365,6 +365,9 @@ security gates (Semgrep, Trivy, Gitleaks) run in
 tag (`-Drevision`), the suite runs again at the tag, the build that passed is
 deployed to GitHub Packages, and the GitHub release is created last. A
 published version is never published again. What changed between versions:
+[CHANGELOG.md](CHANGELOG.md) from the release after 0.1.10 on, whose section
+of the tag becomes the text of the GitHub release, and a tag without its
+section is refused before anything is built; up to 0.1.10,
 [docs/release-notes.md](docs/release-notes.md).
 
 <details>
