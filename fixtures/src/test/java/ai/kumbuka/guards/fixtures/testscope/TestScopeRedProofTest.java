@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * Copyright (c) 2026-2027 JBAConsult - Architekturberatung Johannes Bayer-Albert
  * SPDX-License-Identifier: AGPL-3.0-only
  * This file is part of Kumbuka and is licensed under the GNU Affero
  * General Public License v3.0 only. See the LICENSE file in the
@@ -252,7 +252,7 @@ class TestScopeRedProofTest {
         write(app.resolve("app/kumbuka-guards-fixture-1.0.0.jar"), jar(Map.of(OWN + ".class", new byte[] {1},
             OWN + "$Title.class", new byte[] {1})));
         write(app.resolve("quarkus/generated-bytecode.jar"), jar(Map.of(OWN + "_Bean.class", new byte[] {1})));
-        write(app.resolve("lib/main/io.quarkus.quarkus-core-3.33.4.jar"),
+        write(app.resolve("lib/main/io.quarkus.quarkus-core-3.33.5.1.jar"),
             jar(Map.of("io/quarkus/runtime/Quarkus.class", new byte[] {1})));
         for (Map.Entry<String, byte[]> entry : more.entrySet()) {
             write(app.resolve(entry.getKey()), entry.getValue());
